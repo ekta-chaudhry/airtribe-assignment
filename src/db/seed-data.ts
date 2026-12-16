@@ -41,6 +41,20 @@ Fee: listed at ₹1,75,000, with a special price of ₹1,49,999 for a limited nu
   },
 ];
 
+/** Neither sample visitor has given a detail or asked to join yet. */
+const onlyAsked = {
+  wantsProgram: null,
+  details: {
+    name: null,
+    email: null,
+    phone: null,
+    yearsOfExperience: null,
+    currentRole: null,
+  },
+  callTime: null,
+  asksWhichProgram: false,
+};
+
 type SampleTurn = { text: string; understood: Understanding; reply: string };
 
 type Person = {
@@ -85,6 +99,7 @@ export const readyMadePeople: Person[] = [
           needs: ["greeting", "program_question"],
           programs: ["Backend Engineering"],
           missingFact: null,
+          ...onlyAsked,
         },
         reply:
           "Hi Karthik! The classes are live and online on weekends, and you get the recording if you miss one.",
@@ -104,6 +119,7 @@ export const readyMadePeople: Person[] = [
           needs: ["program_question"],
           programs: ["Product Management"],
           missingFact: null,
+          ...onlyAsked,
         },
         reply:
           "No, you don't need an MBA or a technical background for it. Would you like to know what it covers?",

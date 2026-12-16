@@ -12,7 +12,7 @@ beforeAll(migrateDatabase);
 
 beforeEach(async () => {
   await getDb().execute(
-    sql`truncate llm_calls, messages, decisions, conversations, contacts, programs restart identity cascade`
+    sql`truncate leads, llm_calls, messages, decisions, conversations, contacts, programs restart identity cascade`
   );
 });
 

@@ -63,6 +63,10 @@ export async function readConversation(id: number) {
           createdAt: conversations.createdAt,
           phone: contacts.phone,
           name: contacts.name,
+          email: contacts.email,
+          preferredPhone: contacts.preferredPhone,
+          yearsOfExperience: contacts.yearsOfExperience,
+          currentRole: contacts.currentRole,
           enrolledProgram: programs.name,
           cohort: contacts.cohort,
         })

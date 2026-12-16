@@ -10,9 +10,11 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { LlmOutcome } from "@/llm";
+import type { Done } from "@/bot/save";
 import type { Understanding } from "@/bot/understand";
 
 const id = () =>
@@ -35,6 +37,8 @@ export const contacts = pgTable(
     id: id(),
     /** Always in the international format, such as +919876543210. */
     phone: text().notNull().unique(),
+    /** Another number to call them on. It doesn't change who they are. */
+    preferredPhone: text("preferred_phone"),
     name: text(),
     email: text(),
     yearsOfExperience: numeric("years_of_experience", {
@@ -66,6 +70,12 @@ export const conversations = pgTable(
     contactId: bigint("contact_id", { mode: "number" })
       .notNull()
       .references(() => contacts.id),
+    /** The program they want to join. Only asking about one doesn't set it. */
+    programId: bigint("program_id", { mode: "number" }).references(
+      () => programs.id
+    ),
+    /** When they want to be called, kept here until there is a lead. */
+    callTime: text("call_time"),
     /** The busy mark: until when one reply, the owner, has this chat to itself. */
     busyUntil: timestamp("busy_until", { withTimezone: true }),
     busyOwner: uuid("busy_owner"),
@@ -73,6 +83,7 @@ export const conversations = pgTable(
   },
   (table) => [
     index("conversations_contact_id_idx").on(table.contactId),
+    index("conversations_program_id_idx").on(table.programId),
     check(
       "conversations_busy_until_and_owner_together",
       sql`(${table.busyUntil} is null) = (${table.busyOwner} is null)`
@@ -90,6 +101,8 @@ export const decisions = pgTable(
       .references(() => conversations.id),
     /** What the LLM understood, without its reply. Empty when it failed. */
     understood: jsonb().$type<Understanding>(),
+    /** What our code then saved, refused or created. */
+    done: jsonb().$type<Done>(),
     /** "working" until the reply is saved. It stays so if that never happens. */
     outcome: text().$type<"working" | "replied" | "failed">().notNull(),
     error: text(),
@@ -116,6 +129,8 @@ export const messages = pgTable(
       .references(() => conversations.id),
     sender: text().$type<"contact" | "bot">().notNull(),
     text: text().notNull(),
+    /** Answers to the bot's question that a screen can offer. Typing works too. */
+    choices: jsonb().$type<string[]>(),
     /** The decision that answered this message, or that wrote it. A contact's message without one is unanswered. */
     decisionId: bigint("decision_id", { mode: "number" }).references(
       () => decisions.id
@@ -129,6 +144,38 @@ export const messages = pgTable(
     ),
     index("messages_decision_id_idx").on(table.decisionId),
     check("messages_sender", sql`${table.sender} in ('contact', 'bot')`),
+  ]
+);
+
+/**
+ * A contact's interest in one program. Their details stay on the contact, so a
+ * lead always shows the latest ones (ADR 0003). Only createLead adds a row.
+ */
+export const leads = pgTable(
+  "leads",
+  {
+    id: id(),
+    contactId: bigint("contact_id", { mode: "number" })
+      .notNull()
+      .references(() => contacts.id),
+    programId: bigint("program_id", { mode: "number" })
+      .notNull()
+      .references(() => programs.id),
+    /** The message that completed the lead. */
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => messages.id),
+    /** When they would like to be called, in words. Not a booking. */
+    callTime: text("call_time"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique("leads_contact_id_program_id_unique").on(
+      table.contactId,
+      table.programId
+    ),
+    index("leads_program_id_idx").on(table.programId),
+    index("leads_message_id_idx").on(table.messageId),
   ]
 );
 

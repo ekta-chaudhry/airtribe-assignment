@@ -39,6 +39,26 @@ export async function takeTurn(conversationId: number): Promise<Turn | null> {
   return taken.length > 0 ? { conversationId, owner } : null;
 }
 
+const stillMine = (turn: Turn) =>
+  and(
+    eq(conversations.id, turn.conversationId),
+    eq(conversations.busyOwner, turn.owner),
+    gt(conversations.busyUntil, sql`now()`)
+  );
+
+/**
+ * Keeps the busy mark, and stops another reply from taking it until this
+ * transaction ends. Returns false if it is already lost.
+ */
+export async function holdTurn(tx: Transaction, turn: Turn) {
+  const held = await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(stillMine(turn))
+    .for("no key update");
+  return held.length > 0;
+}
+
 /**
  * Removes the busy mark. Returns false if it ran out or another reply took
  * over: then the caller may not save anything.
@@ -47,13 +67,7 @@ export async function endTurn(db: Db, turn: Turn) {
   const ended = await db
     .update(conversations)
     .set({ busyUntil: null, busyOwner: null })
-    .where(
-      and(
-        eq(conversations.id, turn.conversationId),
-        eq(conversations.busyOwner, turn.owner),
-        gt(conversations.busyUntil, sql`now()`)
-      )
-    )
+    .where(stillMine(turn))
     .returning({ id: conversations.id });
   return ended.length > 0;
 }

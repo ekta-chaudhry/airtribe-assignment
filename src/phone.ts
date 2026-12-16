@@ -6,3 +6,14 @@ export function normalizePhone(written: string): string | null {
   const phone = parsePhoneNumberFromString(written, "IN");
   return phone?.isValid() ? phone.number : null;
 }
+
+/** A saved number the way people write it, such as +91 98765 43210. */
+export function formatPhone(phone: string): string {
+  return parsePhoneNumberFromString(phone)?.formatInternational() ?? phone;
+}
+
+/** Whether a text has this number in it, with or without the country code. */
+export function mentionsPhone(text: string, phone: string): boolean {
+  const number = parsePhoneNumberFromString(phone)?.nationalNumber ?? phone;
+  return text.replace(/\D/g, "").includes(number);
+}

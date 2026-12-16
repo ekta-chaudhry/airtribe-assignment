@@ -8,7 +8,7 @@ import { POST as send } from "@/app/api/conversations/[id]/messages/route";
 import { POST as reply } from "@/app/api/conversations/[id]/reply/route";
 import { DELETE as removeKey, POST as addKey } from "@/app/api/key/route";
 import { getDb } from "@/db";
-import { seedProgram } from "./helpers";
+import { nothing, seedProgram } from "./helpers";
 
 const KEY = "sk-or-v1-a-very-secret-key";
 
@@ -34,9 +34,8 @@ const answerWith = (reply: string) => ({
       finish_reason: "stop",
       message: {
         content: JSON.stringify({
+          ...nothing,
           needs: ["greeting"],
-          programs: [],
-          missingFact: null,
           reply,
         }),
       },
