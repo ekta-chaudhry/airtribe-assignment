@@ -106,7 +106,8 @@ export function openRouter(apiKey: string): Llm {
         return fail("invalid_answer", "The answer was cut off");
       }
       const filledIn = parseJson(answer);
-      if (answer?.trim() && filledIn === null) {
+      // A form that is only broken starts with a bracket.
+      if (filledIn === null && answer && /^\s*[^\s{]/.test(answer)) {
         return fail("declined", "It wrote a sentence instead of the form");
       }
       const value = form.safeParse(filledIn);

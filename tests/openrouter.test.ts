@@ -147,6 +147,7 @@ describe("calling OpenRouter", () => {
 
   it.each([
     ["doesn't fit the form", answer('{"mood":"confused"}')],
+    ["is broken", answer('{"mood":"go')],
     ["is empty", answer(null)],
     ["was cut off", answer('{"mood":"good"}', "length")],
   ])(

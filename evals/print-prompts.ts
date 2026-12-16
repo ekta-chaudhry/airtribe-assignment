@@ -95,6 +95,7 @@ const nothingDone: Done = {
   missing: [],
   lead: null,
   corrected: [],
+  optedOut: null,
   callTime: null,
   asks: [],
   asksToJoin: null,
@@ -216,7 +217,7 @@ const cases: {
     },
   },
   {
-    name: "A lead corrects their email, and asks for someone else",
+    name: "Corrects an email after the lead, and asks for someone else",
     situation: situation(
       [
         ["contact", "accountant, 3 years"],

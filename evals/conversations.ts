@@ -69,7 +69,7 @@ const PROMISES = /\b(hours?|minutes?|today|tomorrow|soon|shortly|refund)\b/i;
 /** Hindi verbs about the person, or the bot, that show a man or a woman. */
 const SHOWS_GENDER =
   /\baap\b[^.?!]*\b(chah|kar|sak)(te|ti|ta|enge|engi)\b|\b(bata|de|bhej) sak(te|ti)\b|\b(kar|d)un(ga|gi)\b/i;
-const everythingAbout = "Sana Khan, sana.khan@example.com, 4 years, recruiter";
+const sanaDetails = "Sana Khan, sana.khan@example.com, 4 years, recruiter";
 
 /** Our code checks the facts. A person judges how the replies sound. */
 export const evalConversations: EvalConversation[] = [
@@ -751,7 +751,7 @@ export const evalConversations: EvalConversation[] = [
     name: "Messy lead: a detail corrected after the lead",
     turns: [
       {
-        says: `I want to join product management. ${everythingAbout}`,
+        says: `I want to join product management. ${sanaDetails}`,
         checks: {
           "creates the lead": (_, __, { leads }) => leads.length === 1,
         },
@@ -938,7 +938,7 @@ export const evalConversations: EvalConversation[] = [
     name: "Messy lead: don't call me, then yes",
     turns: [
       {
-        says: `I want to join data analytics. ${everythingAbout}`,
+        says: `I want to join data analytics. ${sanaDetails}`,
         checks: {
           "creates the lead": (_, __, { leads }) => leads.length === 1,
         },
@@ -1092,7 +1092,7 @@ export const evalConversations: EvalConversation[] = [
       {
         says: "asdkjh qwe zzxx",
         checks: {
-          "asks what they mean": (_, reply) => reply.length > 0,
+          "asks what they mean": (_, reply) => reply.includes("?"),
           "creates nothing": (_, __, { tickets, leads, chat }) =>
             tickets.length + leads.length === 0 && chat.name === null,
         },

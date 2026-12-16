@@ -11,7 +11,7 @@ import {
 } from "@/db/schema";
 
 const HISTORY_LIMIT = 20;
-const EARLIER_TICKETS_LIMIT = 5;
+const EARLIER_TICKETS_LIMIT = 10;
 
 export type Situation = NonNullable<Awaited<ReturnType<typeof loadSituation>>>;
 

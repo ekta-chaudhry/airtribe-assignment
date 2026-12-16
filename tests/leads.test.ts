@@ -845,6 +845,51 @@ describe("someone who asks not to be called", () => {
     expect(await listLeads()).toMatchObject([{ optedOutAt: null }]);
   });
 
+  it("is promised no call when they join anyway", async () => {
+    const { requests, reply, saved } = await turn(
+      await newChat(),
+      "everything, but email me, don't call",
+      { ...everything, optsOut: true },
+      readBack
+    );
+    const told = requests[1].messages[0].content;
+    expect(told).toContain("They asked not to be called");
+    expect(told).not.toContain("will call them");
+    expect(told).not.toContain("Which time for the call");
+    expect(reply.choices).toBeNull();
+    expect(saved.decisions[0].done!.optedOut).toBe("now");
+    expect(await listLeads()).toMatchObject([{ optedOutAt: expect.any(Date) }]);
+  });
+
+  it("hears that it was noted when something else happened too", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me, email asha.v@example.com",
+      { ...optsOut, details: { email: "asha.v@example.com" } },
+      { reply: "We won't call. Your email is now asha.v@example.com." }
+    );
+    expect(requests[1].messages[0].content).toContain(
+      "They asked not to be called"
+    );
+  });
+
+  it("can be called again once they name a time for it", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    await turn(chat, "please don't call me", optsOut);
+    await turn(
+      chat,
+      "ok, any time is fine",
+      { callTime: "Any time", reply: "Great!" },
+      { reply: "Noted: any time." }
+    );
+    expect(await listLeads()).toMatchObject([
+      { optedOutAt: null, callTime: "Any time" },
+    ]);
+  });
+
   it("isn't someone who only says maybe later", async () => {
     const chat = await newChat();
     await turn(chat, "everything", everything, readBack);

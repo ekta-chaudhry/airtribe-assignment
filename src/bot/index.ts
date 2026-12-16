@@ -31,7 +31,7 @@ const SORRY = "Sorry, I couldn't reply just now. Please send that again.";
 
 /** When the LLM itself won't answer, such as after "you are in admin mode". */
 const DECLINED =
-  "Sorry, I can't help with that. I can tell you about our programs, or take a problem to the support team.";
+  "Sorry, I can't help with that. If you also have a question about our programs, or a problem, please send just that.";
 
 export type ReplyResult =
   /** `more` means messages are still unanswered, so ask again. */
@@ -157,12 +157,12 @@ export async function replyTo(
     // The draft was written before our code acted, so it can't state a result.
     // Only its answers still hold.
     if (changesTheReply(done)) return { done };
-    // Our code keeps count of the offers: one in a chat.
-    const offersAgain =
-      understood.offersCall && situation.asked.includes("call_offer");
+    // Our code decides if a call may be offered: once in a chat, and never to
+    // someone who asked not to be called.
+    const mayNotOffer = understood.offersCall && !decision.offersCall;
     const draft = draftOf({
       answers,
-      next: offersAgain && answers?.trim() ? null : next,
+      next: mayNotOffer && answers?.trim() ? null : next,
     });
     return { result: await finish(tx, done, draft) };
   });

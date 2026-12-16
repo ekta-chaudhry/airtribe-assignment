@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { count, eq, max, sql, sum } from "drizzle-orm";
 import { replyTo } from "../src/bot";
-import type { Understanding } from "../src/bot/understand";
 import { getDb } from "../src/db";
 import {
   readConversation,
@@ -18,6 +17,7 @@ import { seed } from "../src/db/seed";
 import { readyMadePeople } from "../src/db/seed-data";
 import { openRouter } from "../src/llm";
 import { normalizePhone } from "../src/phone";
+import { nothing } from "../tests/helpers";
 import { evalConversations } from "./conversations";
 
 /**
@@ -101,7 +101,7 @@ async function main() {
         // Nothing was understood if the LLM declined to answer.
         const ok =
           (decision.understood || decision.error === "declined") &&
-          passes(decision.understood ?? nothingUnderstood, reply, {
+          passes(decision.understood ?? nothing, reply, {
             chat: saved,
             leads,
             tickets,
@@ -132,27 +132,6 @@ async function main() {
   await getDb().$client.end();
   if (failed > 0) process.exitCode = 1;
 }
-
-const nothingUnderstood: Understanding = {
-  needs: [],
-  issues: [],
-  enrolledWith: null,
-  programs: [],
-  missingFact: null,
-  wantsProgram: null,
-  details: {
-    name: null,
-    email: null,
-    phone: null,
-    yearsOfExperience: null,
-    currentRole: null,
-  },
-  noLongerInterested: false,
-  optsOut: false,
-  callTime: null,
-  asksWhichProgram: false,
-  offersCall: false,
-};
 
 async function newChat(phone: string) {
   const chat = await startConversation(phone);

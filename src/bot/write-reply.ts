@@ -130,16 +130,25 @@ function results(done: Done, now: Date) {
   }
   if (lead?.status === "created") {
     const facts = readBack(lead).join("\n");
+    const result = done.optedOut
+      ? {
+          forTheLlm: `The team now has their details for ${lead.program}.`,
+          fixed: `Thanks, ${lead.name}! The team has your details for ${lead.program}.`,
+        }
+      : {
+          forTheLlm: `The team now has their details and will call them about ${lead.program}.`,
+          fixed: `Thanks, ${lead.name}! The team will call you about ${lead.program}.`,
+        };
     happened.push({
-      forTheLlm: `The team now has their details and will call them about ${lead.program}. Show the details by copying these lines exactly, with an empty line before and after:\n${facts}`,
-      fixed: `Thanks, ${lead.name}! The team will call you about ${lead.program}. Here's what they have:\n\n${facts}\n\n`,
+      forTheLlm: `${result.forTheLlm} Show the details by copying these lines exactly, with an empty line before and after:\n${facts}`,
+      fixed: `${result.fixed} Here's what they have:\n\n${facts}\n\n`,
     });
     asks.push({
       forTheLlm: "To tell you if a detail is wrong.",
       fixed: "Tell me if anything is wrong.",
     });
     if (lead.callTime) happened.push(noted(lead.callTime));
-    else {
+    else if (!done.optedOut) {
       asks.push({
         forTheLlm: `Which time for the call suits them: ${slots}, or another time.`,
         fixed: `When should they call: ${slots}? Another time is fine too.`,
@@ -150,6 +159,12 @@ function results(done: Done, now: Date) {
     happened.push({
       forTheLlm: `The team already had their details for ${lead.program}, so nothing new was created.`,
       fixed: `The team already has your details for ${lead.program}.`,
+    });
+  }
+  if (done.optedOut === "now") {
+    happened.push({
+      forTheLlm: "They asked not to be called, and the team can see that.",
+      fixed: "The team can see that you don't want to be called.",
     });
   }
   for (const { detail, value } of corrected) {

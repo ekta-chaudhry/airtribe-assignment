@@ -17,8 +17,10 @@ export type Done = {
   missing: Missing[];
   /** A lead this reply created, or found although it didn't know of one. */
   lead: LeadResult | null;
-  /** Details they changed after they became a lead, with the new value. */
+  /** Details they changed after there was a lead, with the new value. */
   corrected: Corrected[];
+  /** Set if they asked not to be called, so the reply can't promise a call. */
+  optedOut: "now" | "before" | null;
   /** A call time added to a lead that was already there. */
   callTime: string | null;
   /** What this reply asks that may be asked only once in a chat. */
@@ -55,10 +57,11 @@ export async function save(
   const { profile, rejected, programId, callTime } = decision;
   const saved = Object.keys(profile);
   const changes: Partial<typeof contacts.$inferInsert> = { ...profile };
-  if (decision.optsOut === true && !person.optedOutAt) {
+  const { contactWish } = decision;
+  if (contactWish === "dont_call" && !person.optedOutAt) {
     changes.optedOutAt = new Date();
   }
-  if (decision.optsOut === false && person.optedOutAt) {
+  if (contactWish === "call_again" && person.optedOutAt) {
     changes.optedOutAt = null;
   }
   if (Object.keys(changes).length > 0) {
@@ -81,6 +84,12 @@ export async function save(
     missing: [],
     lead: null,
     corrected: [],
+    optedOut:
+      contactWish === "dont_call"
+        ? "now"
+        : person.optedOutAt && !contactWish
+          ? "before"
+          : null,
     callTime: null,
     asks: [],
     asksToJoin: null,

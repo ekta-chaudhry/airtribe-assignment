@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db";
 import { readConversation } from "@/db/conversations";
-import { contacts } from "@/db/schema";
+import { contacts, conversations } from "@/db/schema";
 import { listTickets } from "@/db/tickets";
 import { listLeads } from "@/db/leads";
 import {
@@ -965,6 +965,14 @@ it("makes no lead for the program an enrolled learner is already in", async () =
     reply: "You're already in it, in Cohort 12.",
   });
   expect(reply.text).toBe("You're already in it, in Cohort 12.");
+  expect(await listLeads()).toEqual([]);
+
+  // They may have wanted it before they were enrolled.
+  await getDb().update(conversations).set({ programId: 1 });
+  await turn(chat, "I have 3 years now", {
+    details: { yearsOfExperience: 3 },
+    reply: "Thanks!",
+  });
   expect(await listLeads()).toEqual([]);
 });
 

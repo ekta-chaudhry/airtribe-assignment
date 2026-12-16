@@ -98,7 +98,7 @@ export function understand(llm: AskLlm, situation: Situation) {
           })
         )
         .describe(
-          "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own batch such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, the number or email they enrolled with, or that a ticket from an earlier chat is solved."
+          "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, the number or email they enrolled with, or that a ticket from an earlier chat is solved."
         ),
       enrolledWith: given(
         "The phone number or email they say they enrolled or paid with. If they say it was the number they write from, their phone."
@@ -112,7 +112,7 @@ export function understand(llm: AskLlm, situation: Situation) {
         .string()
         .nullable()
         .describe(
-          "The fact about a program that they asked for and you don't know, in a few words, like 'class size'. Null if there is none, or if it is about their own batch."
+          "The fact about a program that they asked for and you don't know, in a few words, like 'class size'. Null if there is none, or if it is about their own cohort."
         ),
       wantsProgram: z
         .enum(programNames)
@@ -148,7 +148,7 @@ export function understand(llm: AskLlm, situation: Situation) {
       optsOut: z
         .boolean()
         .describe(
-          "True if they ask not to be called or contacted, or if the team already has their details and they don't want to join any more. False for 'maybe later', and for a no to your offer of a call."
+          "True if they ask not to be called or contacted, or if the team already has their details and they no longer want its call. False for 'maybe later', a no to your offer of a call, or a change of program."
         ),
       callTime: given(
         `When they want to be called, with a real date. "${nextCallTimes(situation.now).join('" or "')}" if they choose one of these. Else in the same style, like "Fri 18 Dec, 3 PM" or "Any time".`
@@ -259,7 +259,7 @@ function instructions(situation: Situation) {
 - If the answer depends on the program, and neither the chat nor "The person" shows which, ask that next instead.
 - If they don't know which program to choose, suggest the one that fits what they do or like, and say why. If you don't know what they do or like, ask that next instead.
 - If they ask for a program that isn't below, say plainly that we don't offer it, and name the ones we do.
-- If they ask about their own batch, say the support team can tell them, and don't guess from the program details.
+- If they ask about their own cohort, say the support team can tell them, and don't guess from the program details.
 - If they ask how to join, say that the team calls them once it has a few details. That is the only way: there is no sign-up page, form or link.
 - If they ask about a ticket, give its number, say what it is about, and that the support team has it. You don't know more than that, or when it will be solved. If they ask about a ticket and none is listed, say you can't see one.
 - If they ask when the team will call, say that it needs their details first, if any are missing. Else say you don't know exactly, or that the time they asked for isn't confirmed.
