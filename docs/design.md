@@ -1,0 +1,89 @@
+# How the app looks and works
+
+Agreed on a clickable mockup with recorded chats (#7), built in #8. None of the mockup's code goes into the app.
+
+## One idea
+
+The chat is the product. Beside it, the app shows what the team gets and how each reply was made, so a reviewer can check the bot without asking. Colour is used for one thing only: what the bot did.
+
+## Screens
+
+**Top bar, on every page.** Name, Chats, Leads, Tickets, "This demo is open to everyone. Don't enter real details.", and Add key or Remove key. Leads and Tickets show a count in a small badge; the Leads count leaves out unfinished people. Below 1120 px the warning moves to New chat and to an empty chat.
+
+**Chats** opens on a finished sample chat, in three parts:
+
+- **Left:** New chat, then every chat with its name or phone number, "Lead" or ticket numbers, and the last message.
+- **Middle:** who it is, the messages, the message box. The visitor is on the right in near-black, the bot on the left in grey, each with a small pointer on the last bubble of a run. Answer buttons sit under the bot's message. The sample has "Start your own chat".
+- **Right:** "What the team gets" (the lead or ticket, with "Not given yet" for what is missing), then "How this reply was made" for the chosen reply: What they wrote, What the bot understood, What the bot did, time and cost, and the LLM calls with their Prompt and Answer. The whole chat's cost and calls stay at the bottom.
+
+Choosing a bot message shows how that reply was made.
+
+The sample chat is read-only, so everyone sees the same example. Its Send button says "This sample chat has ended. Start your own chat to write."
+
+**Cards in the chat** are for the visitor, so they never use the team's words:
+
+- **Call request**, "With the sales team", then the six details.
+- **Payment problem** (or Login, Recording; "Support request" for Other), "With the support team", and the ticket number. Never the ticket's summary: it is written for the support team and calls the visitor "they".
+
+**Leads, Tickets and New chat share one list.** The group sits in the left margin with a near-black icon and stays in view while its rows scroll. The rows sit in one bordered box, all the same height. A whole row is the link.
+
+| Page              | Groups                                                                                  | Row                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Leads             | Each picked call time, Ready to call ("No time picked"), Unfinished ("Details missing") | Initials, name, role and experience, program, phone and email                            |
+| Leads, unfinished |                                                                                         | A ring for how many of the six details we have, name, phone, program, "No email or role" |
+| Tickets           | Login, Recording, Payment, Other; the group with the newest ticket first                | Number, problem, who, program and cohort                                                 |
+| New chat          | Your own, Try a case, Chat as someone                                                   | Name and one line about it                                                               |
+
+- A row opens the chat at the message behind the lead or ticket. Phone numbers and emails are links.
+- Unfinished lists people who said they want to join a program but haven't given all six details. Only asking about a program doesn't put someone there.
+- Someone who asked not to be called shows "Asked not to be called" in place of the phone number, last in Unfinished.
+- A ticket from a number we don't know says "Enrollment not found", and below it what they say they used.
+
+**On a phone** (under 800 px) one part shows at a time: the chat, with a back arrow to the list, and a bar under the name ("Lead ready: Meera Iyer", "2 of 6 details") that opens the right-hand part. In lists, the group sits above its rows and the details stack.
+
+## Awkward moments
+
+| Moment                 | What shows                                                                                                                                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No key                 | Everything can be read. The key box takes the place of the message box: "Add your OpenRouter key to chat. Looking around works without one. We keep it encrypted in a cookie for 7 days, never in our database." |
+| Empty chat             | "You're a new visitor" (or the person's name). "Start with one of these, or type anything." Explore programs, Report a problem                                                                                   |
+| Bot typing             | Three dots. The message box stays open: "Keep writing, the bot reads it all"                                                                                                                                     |
+| Reply failed           | The bot says "Sorry, I couldn't reply just now." in a red outline. Under it, the reason and Ask again. No second notice                                                                                          |
+| Key out of credit      | Notice above the message box, Use another key, Ask again                                                                                                                                                         |
+| Message not sent       | The text stays in the box, with a notice and Try again                                                                                                                                                           |
+| Lead or ticket created | The card slides in, and new details are tinted for two seconds on the right                                                                                                                                      |
+| No leads, no tickets   | "No leads yet. When someone gives all six details, they show up here, ready to call." / "No tickets yet. When a learner reports a problem, the bot creates a ticket and it shows up here." New chat              |
+
+A button that can't be used yet stays focusable and says why: "Write a message first.", "Paste your key first."
+
+## Look
+
+- **Type:** Instrument Sans. 34 page title (28 on a phone), 22 record title, 17 names and groups, 16 messages, 15 details, 13 to 14 small labels. Weights 400, 600, 700. Inputs at least 16, so phones don't zoom.
+- **Spacing:** steps of 4. Rows at least 76 high, 91 for tickets. Corners 8 for buttons and inputs, 12 for cards and icons, 14 for bubbles and lists.
+- **Motion:** a new card rises 8 px in 0.35 s, new details fade from the tint in 2 s, hovers take 0.12 s. None of it with reduced motion.
+
+| Colour           | Value                  | Used for                                           | Contrast on its background    |
+| ---------------- | ---------------------- | -------------------------------------------------- | ----------------------------- |
+| Ink              | `#1b1c1f`              | Text, main buttons, visitor's bubbles, group icons | 17.0                          |
+| Grey text        | `#5f6268`              | Labels, second lines                               | 6.1 on white, 5.4 on a bubble |
+| Plum on its tint | `#6a2c58` on `#f4ebf1` | Only what the bot did                              | 8.5                           |
+| Red              | `#9c2f1c`              | Errors, "Asked not to be called"                   | 7.4                           |
+| Bubble           | `#f1f1ed`              | Bot's messages                                     |                               |
+| Line             | `#e6e6e3`              | Dividers and boxes                                 |                               |
+| Control border   | `#8c8f93`              | Inputs, buttons, arrows                            | 3.2                           |
+
+## Parts
+
+Buttons, inputs and tooltips come from shadcn/ui, copied into the project and restyled to the values above. The messages, cards and lists are our own.
+
+## Keyboard and screen readers
+
+Checked against WCAG 2.1 AA on every screen at 1280, 390 and 320 px with axe, plus the tab order. No violations are left. Not yet tried with a real screen reader.
+
+- **Bot messages are text, with a separate button over them** ("How reply 2 was made"). A button's own label would be read in place of the message.
+- **List rows:** the link is the name or the problem, stretched over the row. Phone and email links sit above it.
+- "Skip to the messages" comes first on Chats, because the chat list is long.
+- The messages are a log that announces new ones; "The bot is typing" is a status; a failed reply is an alert. Only add a message to the log, never redraw it.
+- After sending, focus stays in the message box. After removing the key, it goes to the key box.
+- The reason for a button that can't be used is linked to it only while it can't.
+- Links and small buttons are at least 24 px high. The back arrow is 40 by 44.
