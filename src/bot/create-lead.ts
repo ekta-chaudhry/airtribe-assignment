@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { contacts, leads } from "@/db/schema";
-import { normalizePhone } from "@/phone";
+import { normalizePhone, phoneToCall } from "@/phone";
 import { isEmail } from "./decide";
 import type { Transaction } from "./turn";
 
@@ -15,7 +15,7 @@ function missingDetails(person: Contact, programId: number | null): Missing[] {
     program: programId !== null,
     name: Boolean(person.name?.trim()),
     email: person.email !== null && isEmail(person.email),
-    phone: normalizePhone(person.preferredPhone ?? person.phone) !== null,
+    phone: normalizePhone(phoneToCall(person)) !== null,
     yearsOfExperience: person.yearsOfExperience !== null,
     currentRole: Boolean(person.currentRole?.trim()),
   };
@@ -50,12 +50,12 @@ export async function createLead(
     .insert(leads)
     .values({ ...lead, programId })
     .onConflictDoNothing()
-    .returning({ id: leads.id });
-  if (created) return { status: "created" as const, person };
+    .returning();
+  if (created) return { status: "created" as const, person, lead: created };
 
   const [existing] = await tx
-    .select({ id: leads.id })
+    .select()
     .from(leads)
     .where(and(eq(leads.contactId, person.id), eq(leads.programId, programId)));
-  return { status: "already_there" as const, leadId: existing.id };
+  return { status: "already_there" as const, person, lead: existing };
 }

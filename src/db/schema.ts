@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { LlmOutcome } from "@/llm";
+import type { Asked } from "@/bot/decide";
 import type { Done } from "@/bot/save";
 import type { Understanding } from "@/bot/understand";
 
@@ -76,6 +77,8 @@ export const conversations = pgTable(
     ),
     /** When they want to be called, kept here until there is a lead. */
     callTime: text("call_time"),
+    /** What the bot may ask only once in a chat, and has asked. */
+    asked: jsonb().$type<Asked[]>().notNull().default([]),
     /** The busy mark: until when one reply, the owner, has this chat to itself. */
     busyUntil: timestamp("busy_until", { withTimezone: true }),
     busyOwner: uuid("busy_owner"),

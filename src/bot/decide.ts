@@ -1,11 +1,14 @@
 import { z } from "zod";
 import type { contacts } from "@/db/schema";
-import { normalizePhone } from "@/phone";
+import { normalizePhone, phoneToCall } from "@/phone";
 import { hasPassed } from "./call-times";
 import type { Situation } from "./situation";
 import type { Understanding } from "./understand";
 
 type Contact = typeof contacts.$inferSelect;
+
+/** Questions the bot may ask only once in a chat. */
+export type Asked = "call_offer";
 
 /** Something they gave that we won't save, so the bot asks again. */
 export type Rejected = {
@@ -25,7 +28,13 @@ export type Decision = {
   rejected: Rejected[];
   /** The program they want to join, if they have said so in this chat. */
   programId: number | null;
+  /** A time for the call they chose just now. */
   callTime: string | null;
+  /** The same, or one they chose earlier in this chat that is still ahead. */
+  knownCallTime: string | null;
+  asked: Asked[];
+  /** The message to point to if this reply creates a lead. */
+  completedBy: string;
 };
 
 const MAX_YEARS = 60;
@@ -35,8 +44,9 @@ export const isEmail = (text: string) => z.email().safeParse(text).success;
 
 export function decide(
   { details, wantsProgram, ...understood }: Understanding,
-  { person, programs, programId, now, ...before }: Situation
+  situation: Situation
 ): Decision {
+  const { person, programs, now, unanswered } = situation;
   const profile: Decision["profile"] = {};
   const rejected: Rejected[] = [];
 
@@ -56,7 +66,7 @@ export function decide(
   if (phone) {
     const number = normalizePhone(phone);
     if (!number) rejected.push({ detail: "phone", written: phone });
-    else if (number !== (person.preferredPhone ?? person.phone)) {
+    else if (number !== phoneToCall(person)) {
       profile.preferredPhone = number;
     }
   }
@@ -72,8 +82,6 @@ export function decide(
   }
 
   let callTime = understood.callTime?.trim().slice(0, MAX_LENGTH) || null;
-  // The LLM may repeat the time they chose earlier. That is nothing new.
-  if (callTime === before.callTime) callTime = null;
   if (callTime && hasPassed(callTime, now)) {
     rejected.push({ detail: "callTime", written: callTime });
     callTime = null;
@@ -82,6 +90,35 @@ export function decide(
   for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
     if (profile[key] === person[key]) delete profile[key];
   }
+  const { noLongerInterested, offersCall } = understood;
   const wanted = programs.find((program) => program.name === wantsProgram);
-  return { profile, rejected, programId: wanted?.id ?? programId, callTime };
+  const earlier = noLongerInterested
+    ? { programId: null, callTime: null }
+    : situation;
+  const stillAhead =
+    earlier.callTime && !hasPassed(earlier.callTime, now)
+      ? earlier.callTime
+      : null;
+
+  // Several messages can come in at once, such as the details and then "thanks".
+  const given = [...Object.values(details), wantsProgram]
+    .filter((value) => value !== null)
+    .map((value) => String(value).toLowerCase());
+  const completedBy =
+    unanswered.findLast(({ text }) =>
+      given.some((value) => text.toLowerCase().includes(value))
+    ) ?? unanswered.at(-1)!;
+
+  return {
+    profile,
+    rejected,
+    programId: wanted?.id ?? earlier.programId,
+    callTime,
+    knownCallTime: callTime ?? stillAhead,
+    asked:
+      offersCall && !situation.asked.includes("call_offer")
+        ? [...situation.asked, "call_offer"]
+        : situation.asked,
+    completedBy: completedBy.id,
+  };
 }

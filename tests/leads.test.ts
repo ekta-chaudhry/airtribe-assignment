@@ -250,7 +250,11 @@ describe("a lead", () => {
         ...everything,
         details: { ...asha, yearsOfExperience: 0, currentRole: "Fresher" },
       },
-      readBack
+      {
+        reply: readBack.reply
+          .replace("3 years", "0 years")
+          .replace("Accountant", "Fresher"),
+      }
     );
     expect(await listLeads()).toMatchObject([
       { yearsOfExperience: 0, currentRole: "Fresher" },
@@ -316,6 +320,13 @@ describe("a lead", () => {
     ]);
   });
 
+  it("points to the message with the details, not to small talk after it", async () => {
+    const chat = await newChat();
+    const id = await say(chat, "Asha Verma, asha@example.com, accountant, 3y");
+    await turn(chat, "lol thanks", everything, readBack);
+    expect(await listLeads()).toMatchObject([{ messageId: id }]);
+  });
+
   it("is created once by two chats that finish at the same moment", async () => {
     const chats = [await newChat(), await newChat()];
     for (const chat of chats) await say(chat, "everything");
@@ -373,16 +384,52 @@ describe("a lead", () => {
   });
 });
 
+describe("interest in a program", () => {
+  it("can be withdrawn, so details given later create no lead", async () => {
+    const chat = await newChat();
+    await turn(chat, "I want to join data analytics", {
+      wantsProgram: "Data Analytics",
+      reply: "What's your name and email?",
+    });
+    await turn(chat, "forget it, don't call me", {
+      noLongerInterested: true,
+      reply: "No problem!",
+    });
+    await turn(chat, "Asha, accountant... is product management live?", {
+      details: asha,
+      reply: "Yes, on weekends.",
+    });
+    expect(await listLeads()).toEqual([]);
+  });
+
+  it("is asked about once in a chat: a call is offered, then never again", async () => {
+    const chat = await newChat();
+    const first = await turn(chat, "how long is data analytics?", {
+      offersCall: true,
+      reply: "12 weeks. Would you like the team to call you about it?",
+    });
+    expect(first.requests[0].messages[0].content).not.toContain(
+      "You already offered a call from the team"
+    );
+    const second = await turn(chat, "no thanks. is it live?", {
+      reply: "Yes, it is.",
+    });
+    expect(second.requests[0].messages[0].content).toContain(
+      "You already offered a call from the team"
+    );
+    const third = await turn(chat, "ok", { reply: "Anything else?" });
+    expect(third.requests[0].messages[0].content).toContain(
+      "You already offered a call from the team"
+    );
+  });
+});
+
 describe("the reply after a lead is created", () => {
+  const noEmail =
+    "Thanks, Asha Verma! 98765 43210, Data Analytics, 3 years, Accountant.";
   it.each([
     ["fails", ["timeout", "timeout"] as const],
-    [
-      "leaves out the email",
-      [
-        { reply: "Thanks, Asha Verma! 98765 43210, Data Analytics." },
-        { reply: "Thanks, Asha Verma! 98765 43210, Data Analytics." },
-      ] as const,
-    ],
+    ["leaves out the email", [{ reply: noEmail }, { reply: noEmail }] as const],
   ])("is a fixed sentence when the second call %s", async (_, answers) => {
     const chat = await newChat();
     const { result, saved, reply } = await turn(
@@ -436,6 +483,41 @@ describe("the reply after a lead is created", () => {
   });
 });
 
+describe("a second reply that says something untrue", () => {
+  it.each([
+    readBack.reply.replace("3 years", "9 years"),
+    readBack.reply.replace("Accountant", "Engineer"),
+    `${readBack.reply} Your call is booked!`,
+  ])("isn't sent after a lead is created: %s", async (untrue) => {
+    const chat = await newChat();
+    const { reply } = await turn(
+      chat,
+      "everything",
+      everything,
+      { reply: untrue },
+      { reply: untrue }
+    );
+    expect(reply.text).not.toBe(untrue);
+    expect(reply.text).toContain("3 years");
+  });
+
+  it.each(["Great, I've saved asha@gmail!", "The team has your details."])(
+    "isn't sent after a detail was refused: %s",
+    async (untrue) => {
+      const chat = await newChat();
+      const { reply } = await turn(
+        chat,
+        "asha@gmail",
+        { details: { email: "asha@gmail" }, reply: "Thanks!" },
+        { reply: untrue },
+        { reply: untrue }
+      );
+      expect(reply.text).not.toBe(untrue);
+      expect(reply.text).toContain("send it again");
+    }
+  );
+});
+
 describe("a reply that outlives its busy mark", () => {
   it("saves no detail and no lead", async () => {
     const chat = await newChat();
@@ -465,6 +547,16 @@ describe("a reply that outlives its busy mark", () => {
     expect((await readConversation(chat))!.messages).toMatchObject([
       { text: "everything", decisionId: null },
     ]);
+
+    // The person hasn't heard about the lead yet, so it is still read back.
+    const next = fakeLlm(everything, readBack);
+    await replyTo(chat, next.llm);
+    const saved = (await readConversation(chat))!;
+    expect(saved.messages.at(-1)).toMatchObject({
+      text: readBack.reply,
+      choices: [expect.any(String), expect.any(String)],
+    });
+    expect(await listLeads()).toHaveLength(1);
   });
 });
 
@@ -482,6 +574,21 @@ describe("choices for a screen to offer", () => {
       reply: "Good choice! What's your name and email?",
     });
     expect(next.choices).toBeNull();
+  });
+
+  it("don't come with a rewritten reply that asks something else", async () => {
+    const chat = await newChat();
+    const { reply } = await turn(
+      chat,
+      "how do i join? asha@gmail",
+      {
+        details: { email: "asha@gmail" },
+        asksWhichProgram: true,
+        reply: "Which program?",
+      },
+      { reply: "That email looks incomplete. Could you send it again?" }
+    );
+    expect(reply.choices).toBeNull();
   });
 });
 
@@ -600,6 +707,63 @@ describe("the time for a call", () => {
       "Thu 17 Dec, 1–6 PM",
     ]);
     expect(await listLeads()).toMatchObject([{ callTime: null }]);
+  });
+
+  it.each(["Wed 16 Dec, 1–6 PM", "Wed 16 Dec, after 7 PM"])(
+    "isn't used once it has passed before the lead is complete (%s)",
+    async (callTime) => {
+      at("11:30");
+      const chat = await newChat();
+      await turn(chat, "call me today about data analytics", {
+        wantsProgram: "Data Analytics",
+        callTime,
+        reply: "Sure! What's your name and email?",
+      });
+      at("10:00", 18);
+      const { reply } = await turn(
+        chat,
+        "Asha...",
+        { details: asha, reply: "Ok" },
+        "timeout",
+        "timeout"
+      );
+      expect(await listLeads()).toMatchObject([{ callTime: null }]);
+      expect(reply.text).not.toContain("16 Dec");
+      expect(reply.choices).toHaveLength(2);
+    }
+  );
+
+  it("can go back to an earlier choice after another chat changed it", async () => {
+    const [friday, monday] = ["Fri 18 Dec, after 7 PM", "Mon 21 Dec, 10 AM"];
+    const [one, two] = [await newChat(), await newChat()];
+    await turn(one, "everything", everything, readBack);
+    for (const [chat, callTime] of [
+      [one, friday],
+      [two, monday],
+      [one, friday],
+    ] as const) {
+      await turn(
+        chat,
+        callTime,
+        { callTime, reply: "Okay!" },
+        { reply: `I've noted ${callTime}.` }
+      );
+      expect(await listLeads()).toMatchObject([{ callTime }]);
+    }
+  });
+
+  it("may be written with 'to' by the second call", async () => {
+    at("11:30");
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const said = "Noted: Thu 17 Dec, 11 AM to 1 PM.";
+    const { reply } = await turn(
+      chat,
+      "tomorrow 11-1",
+      { callTime: "Thu 17 Dec, 11 AM–1 PM", reply: "Okay!" },
+      { reply: said }
+    );
+    expect(reply.text).toBe(said);
   });
 
   it("isn't asked for if they gave it before the lead was complete", async () => {

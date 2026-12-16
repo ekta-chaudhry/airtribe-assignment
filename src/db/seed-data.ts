@@ -51,8 +51,10 @@ const onlyAsked = {
     yearsOfExperience: null,
     currentRole: null,
   },
+  noLongerInterested: false,
   callTime: null,
   asksWhichProgram: false,
+  offersCall: false,
 };
 
 type SampleTurn = { text: string; understood: Understanding; reply: string };

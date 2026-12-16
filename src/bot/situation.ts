@@ -23,6 +23,7 @@ export async function loadSituation(conversationId: number) {
           person: contacts,
           programId: conversations.programId,
           callTime: conversations.callTime,
+          asked: conversations.asked,
         })
         .from(conversations)
         .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -33,6 +34,7 @@ export async function loadSituation(conversationId: number) {
           id: leads.id,
           programId: leads.programId,
           callTime: leads.callTime,
+          messageId: leads.messageId,
         })
         .from(leads)
         .innerJoin(conversations, eq(conversations.contactId, leads.contactId))

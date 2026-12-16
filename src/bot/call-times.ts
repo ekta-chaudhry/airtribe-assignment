@@ -45,11 +45,18 @@ export const sayCallTimes = (now: Date) =>
     .map((slot) => slot.said)
     .join(" or ");
 
-/** Whether this is one of our slots, offered in the last month, and now over. */
+/**
+ * Whether a time like "Wed 16 Dec, 1–6 PM" is over: its slot has ended, or its
+ * day was in the last month. Words without a date can't be checked.
+ */
 export function hasPassed(callTime: string, now: Date): boolean {
-  return Array.from({ length: 31 }, (_, days) => slotsOn(now, -days))
-    .flat()
-    .some((slot) => slot.label === callTime && slot.isOver);
+  if (slotsOn(now, 0).some((slot) => slot.label === callTime && slot.isOver)) {
+    return true;
+  }
+  const today = inIndia(now).getTime();
+  return Array.from({ length: 31 }, (_, i) =>
+    dayLabel(new Date(today - (i + 1) * 24 * HOUR))
+  ).some((day) => callTime.startsWith(day));
 }
 
 /** Such as "Wed 16 Dec, 16:05", so the LLM knows what "tomorrow" means. */
