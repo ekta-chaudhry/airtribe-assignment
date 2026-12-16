@@ -3,6 +3,7 @@ import type { AskLlm, LlmRequest } from "@/llm";
 import { phoneToCall } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { nextCallTimes, timeInIndia } from "./call-times";
+import { decide } from "./decide";
 import { isHindi, NO_GENDER } from "./hindi";
 import { programsForACall, type Situation } from "./situation";
 
@@ -195,12 +196,14 @@ export function understand(llm: AskLlm, situation: Situation) {
         ),
     })
     // The LLM never sees this rule: it isn't part of the form we send.
-    .refine(
-      ({ introduction, answers, next }) =>
-        joined(situation.isFirstReply ? introduction : null, answers, next) !==
-        "",
-      "The reply is blank"
-    );
+    .refine((filled) => {
+      const { introduction, answers, next } = filled;
+      const intro = situation.isFirstReply ? introduction : null;
+      if (joined(intro, answers, next) !== "") return true;
+      // The question alone is a reply too, if our code is going to send it.
+      const { detailsQuestion, vagueIssue } = decide(filled, situation);
+      return detailsQuestion !== null && vagueIssue === null;
+    }, "The reply is blank");
   const chat: LlmRequest<unknown>["messages"] = situation.history.map(
     ({ sender, text }) => ({
       role: sender === "bot" ? "assistant" : "user",
@@ -270,7 +273,7 @@ function instructions(situation: Situation) {
 
 # Introduction
 - Only if "Right now" says this is your first reply, write introduction. Say hi and that you are the program assistant.
-- If their messages already name a program, ask something or mention a problem, that one short line is all. The rest of this form works as usual.
+- If their messages already name a program, ask something or mention a problem, that one short line is all, without a question. The rest of this form works as usual.
 - If they only greet you, also say that you can tell them about our programs, with their names, or help if something is wrong with theirs, and ask what brings them here. Then leave answers and next null.
 
 # Answers
@@ -310,7 +313,7 @@ function instructions(situation: Situation) {
 - Once the chat is about a program, always write detailsQuestion, also if they only say ok or thanks, or if it doesn't seem to fit. Our system decides if it is sent.
 - It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program. If they ask about several now, only ask which one they'd like our team to call them about.
 - It asks for the first two of "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
-- If they only ask about the program, it is like "If you'd like our team to call you about <program>, what's your <detail> and <detail>?" If they want to join it, it is like "What's your <detail> and <detail>, so the team can call you about <program>?" If no detail is missing, it asks if they'd like that call.
+- If they only ask about the program, it is like "If you'd like our team to call you about <program>, what's your <detail> and <detail>?" If they want to join it, it is like "What's your <detail> and <detail>, so the team can call you about <program>?" If no detail is missing, also when they just gave the last ones, it only asks "Would you like our team to call you about <program>?"
 
 ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})\n${program.summary}`).join("\n\n")}`;
 

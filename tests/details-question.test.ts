@@ -79,6 +79,20 @@ describe("the question that starts collecting details", () => {
     );
   });
 
+  it("can be the whole reply, but only when our code sends it", async () => {
+    const chat = await newChat();
+    const alone = { detailsQuestion: QUESTION, next: null, reply: "" };
+    const asked = await turn(chat, "i want to join", {
+      ...alone,
+      wantsProgram: "Data Analytics",
+    });
+    expect(asked.reply).toBe(QUESTION);
+    expect(asked.requests).toHaveLength(1);
+    const no = { ...alone, declinesCall: true };
+    const refused = await turn(chat, "no", no, no);
+    expect(refused.reply).toMatch(/couldn't reply/);
+  });
+
   it("isn't asked when they talk about no program", async () => {
     const chat = await newChat();
     expect((await turn(chat, "hey", thanks)).reply).toBe("You're welcome!");
