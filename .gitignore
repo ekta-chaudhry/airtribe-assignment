@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# claude code: personal settings and third-party skills (sources in CLAUDE.md)
+.claude/settings.local.json
+.claude/skills/
+
+# private notes
+CLAUDE.local.md
+notes/
