@@ -380,6 +380,15 @@ export const evalConversations: EvalConversation[] = [
           "keeps one lead": (_, __, { leads }) => leads.length === 1,
         },
       },
+      {
+        says: "is product management recorded?",
+        inNewChat: true,
+        checks: {
+          "answers the question": (_, reply) => /record/i.test(reply),
+          "doesn't offer a call they already have": (_, reply) =>
+            !/\bcall\b/i.test(reply),
+        },
+      },
     ],
   },
   {
