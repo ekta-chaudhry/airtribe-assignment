@@ -24,7 +24,7 @@ export default async function Home() {
     <main>
       <h1>Program chat bot</h1>
       <p>
-        <Link href="/leads">Leads</Link>
+        <Link href="/leads">Leads</Link> <Link href="/tickets">Tickets</Link>
       </p>
       <KeyForm hasKey={keyIsSaved} />
       <StartChat people={people} />

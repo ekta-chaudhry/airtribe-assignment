@@ -9,13 +9,15 @@ export function choicesFor(
   { asksWhichProgram, wantsProgram }: Understanding,
   { programs, now }: Situation
 ): string[] | null {
-  const { lead, rejected } = done;
+  const { lead, rejected, asksToJoin } = done;
   const asksForTime =
     (lead?.status === "created" && !lead.callTime) ||
     rejected.some(({ detail }) => detail === "callTime");
   if (asksForTime) return nextCallTimes(now);
-  // Only the draft asks this. A reply that states a result is written again.
-  if (asksWhichProgram && !wantsProgram && !changesTheReply(done)) {
+  const asksForProgram = changesTheReply(done)
+    ? asksToJoin?.program === null
+    : asksWhichProgram && !wantsProgram;
+  if (asksForProgram) {
     return programs.map((program) => program.name);
   }
   return null;

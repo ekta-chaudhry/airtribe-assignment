@@ -11,6 +11,7 @@ import {
 } from "../src/db/conversations";
 import { migrateDatabase } from "../src/db/migrate";
 import { listLeads } from "../src/db/leads";
+import { listTickets } from "../src/db/tickets";
 import { contacts, llmCalls } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { openRouter } from "../src/llm";
@@ -75,6 +76,9 @@ async function main() {
       const leads = (await listLeads()).filter(
         ({ phone }) => phone === saved?.phone
       );
+      const tickets = (await listTickets()).filter(
+        (ticket) => ticket.conversationId === conversationId
+      );
 
       console.log(`Person: ${[says].flat().join("\n        ")}`);
       if (result.status !== "replied" || !saved || !decision?.understood) {
@@ -91,6 +95,7 @@ async function main() {
         const ok = passes(decision.understood, reply, {
           chat: saved,
           leads,
+          tickets,
           choices,
         });
         if (ok) passed++;

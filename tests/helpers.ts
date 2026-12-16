@@ -23,6 +23,8 @@ export const nothing = {
   callTime: null,
   asksWhichProgram: false,
   offersCall: false,
+  issues: [],
+  enrolledWith: null,
 } satisfies Understanding;
 
 type Understood = Partial<Omit<Understanding, "details">> & {

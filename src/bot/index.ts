@@ -1,7 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { decisions, llmCalls, messages } from "@/db/schema";
+import { conversations, decisions, llmCalls, messages } from "@/db/schema";
 import {
   isAboutTheKey,
   withinReplyLimits,
@@ -112,6 +112,14 @@ export async function replyTo(
   ): Promise<ReplyResult> => {
     if (!(await endTurn(tx, turn))) return { status: "busy" };
     await log(tx, { outcome: "replied" });
+    // Saved with the reply that asks, so a question nobody saw isn't counted.
+    await tx
+      .update(conversations)
+      .set({
+        asked: [...new Set([...situation.asked, ...done.asks])],
+        vagueIssue: decision.vagueIssue,
+      })
+      .where(eq(conversations.id, conversationId));
     await say(tx, reply, choicesFor(done, understood, situation));
     // Only what the LLM has read. Anything that arrived later stays unanswered.
     await tx

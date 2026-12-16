@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   date,
   index,
@@ -8,6 +9,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -15,8 +17,9 @@ import {
 } from "drizzle-orm/pg-core";
 import type { LlmOutcome } from "@/llm";
 import type { Asked } from "@/bot/decide";
+import type { VagueIssue } from "@/bot/decide-tickets";
 import type { Done } from "@/bot/save";
-import type { Understanding } from "@/bot/understand";
+import type { Category, Understanding } from "@/bot/understand";
 
 const id = () =>
   bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity();
@@ -79,6 +82,8 @@ export const conversations = pgTable(
     callTime: text("call_time"),
     /** What the bot may ask only once in a chat, and has asked. */
     asked: jsonb().$type<Asked[]>().notNull().default([]),
+    /** An issue too vague for a ticket. Their next message makes it one. */
+    vagueIssue: jsonb("vague_issue").$type<VagueIssue>(),
     /** The busy mark: until when one reply, the owner, has this chat to itself. */
     busyUntil: timestamp("busy_until", { withTimezone: true }),
     busyOwner: uuid("busy_owner"),
@@ -179,6 +184,56 @@ export const leads = pgTable(
     ),
     index("leads_program_id_idx").on(table.programId),
     index("leads_message_id_idx").on(table.messageId),
+  ]
+);
+
+/** One issue for the support team. The person is the conversation's contact. */
+export const tickets = pgTable(
+  "tickets",
+  {
+    /** Shown as a number such as T-1001. */
+    id: bigint({ mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity({ startWith: 1001 }),
+    conversationId: bigint("conversation_id", { mode: "number" })
+      .notNull()
+      .references(() => conversations.id),
+    /** The message that made our code create it. */
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => messages.id),
+    category: text().$type<Category>().notNull(),
+    summary: text().notNull(),
+    /** What the contact record said at the time, never what the person said. */
+    wasEnrolled: boolean("was_enrolled").notNull(),
+    /** The number or email they say they enrolled with. Nobody has checked it. */
+    enrolledWith: text("enrolled_with"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("tickets_conversation_id_idx").on(table.conversationId),
+    index("tickets_message_id_idx").on(table.messageId),
+    check(
+      "tickets_category",
+      sql`${table.category} in ('Login', 'Payment', 'Recording', 'Other')`
+    ),
+  ]
+);
+
+/** The person's own words about a ticket, without copying them. */
+export const ticketMessages = pgTable(
+  "ticket_messages",
+  {
+    ticketId: bigint("ticket_id", { mode: "number" })
+      .notNull()
+      .references(() => tickets.id),
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => messages.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.ticketId, table.messageId] }),
+    index("ticket_messages_message_id_idx").on(table.messageId),
   ]
 );
 
