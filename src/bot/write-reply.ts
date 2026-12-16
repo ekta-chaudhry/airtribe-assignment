@@ -6,7 +6,7 @@ import type { Missing } from "./create-lead";
 import type { Asked } from "./decide";
 import type { CreatedLead, Done } from "./save";
 import type { Situation } from "./situation";
-import { NO_GENDER } from "./understand";
+import { NO_GENDER } from "./hindi";
 
 /**
  * The second LLM call (ADR 0002). It knows what our code did, so it can say so.
@@ -90,7 +90,7 @@ function instructions(
       ? `# Then ask\n${list(asks.map(({ forTheLlm }) => forTheLlm))}`
       : `# Then stop\nAsk and offer nothing.`,
     `# How to write
-- Write in ${language.trim().slice(0, MAX_LANGUAGE) || "English"}. ${NO_GENDER}
+- Write in ${language.trim().slice(0, MAX_LANGUAGE) || "English"}.${/hind|hing/i.test(language) ? ` ${NO_GENDER}` : ""}
 - Write names, emails, numbers, roles, programs and times exactly as given above.
 - Write short, friendly sentences in plain text, like a person typing in a chat. If they have a problem, be kind about it. If they are upset, start with a short sorry for the trouble.
 - Add no other facts, and never say that a call time is booked or confirmed.

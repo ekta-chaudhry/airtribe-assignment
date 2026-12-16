@@ -75,6 +75,33 @@ describe("calling OpenRouter", () => {
     expect(call.prompt).toEqual(body);
   });
 
+  it("marks where the part that every chat shares ends, so it costs less", async () => {
+    const request = fakeOpenRouter(200, answer('{"mood":"good"}'));
+    await openRouter(KEY).fillIn({
+      purpose: "understand",
+      shared: "The rules.",
+      messages: [
+        { role: "system", content: "The rules. It is 5 PM." },
+        { role: "user", content: "hello" },
+      ],
+      form,
+    });
+    expect(JSON.parse(request().body as string).messages).toEqual([
+      {
+        role: "system",
+        content: [
+          {
+            type: "text",
+            text: "The rules.",
+            prompt_cache_breakpoint: { mode: "explicit" },
+          },
+          { type: "text", text: " It is 5 PM." },
+        ],
+      },
+      { role: "user", content: "hello" },
+    ]);
+  });
+
   it("sends the key in a header and never returns it", async () => {
     const request = fakeOpenRouter(400, {
       error: { code: 400, message: `Something about ${KEY}` },

@@ -548,3 +548,44 @@ it("doesn't offer a call a second time, even if the draft does", async () => {
   expect(messages[1].text).toBe("It runs for 12 weeks. Would you like a call?");
   expect(messages[3].text).toBe("It runs for 12 weeks.");
 });
+
+describe("the prompt", () => {
+  beforeEach(async () => {
+    await seedProgram();
+  });
+
+  async function promptsFor(text: string, language: string) {
+    const chat = await newChat();
+    await say(chat, text);
+    const { llm, requests } = fakeLlm(
+      { details: { email: "asha@work" }, language, reply: "Ok" },
+      { reply: "asha@work isn't complete." }
+    );
+    await replyTo(chat, llm);
+    return requests;
+  }
+
+  it("has the rule about gender only for someone who writes Hindi", async () => {
+    const RULE = "a man or a woman";
+    for (const { messages } of await promptsFor("asha@work", "English")) {
+      expect(messages[0].content).not.toContain(RULE);
+    }
+    const hindi = await promptsFor(
+      "mera email asha@work hai",
+      "Hindi in English letters"
+    );
+    expect(hindi).toHaveLength(2);
+    for (const { messages } of hindi) {
+      expect(messages[0].content).toContain(RULE);
+    }
+  });
+
+  it("begins the same in every chat, up to what is about this person", async () => {
+    const [first] = await promptsFor("asha@work", "English");
+    const [second] = await promptsFor("mera email asha@work hai", "Hindi");
+    expect(first.shared).toBeTruthy();
+    expect(first.shared).toBe(second.shared);
+    expect(first.messages[0].content.startsWith(first.shared!)).toBe(true);
+    expect(first.shared).toContain("Runs for 12 weeks.");
+  });
+});

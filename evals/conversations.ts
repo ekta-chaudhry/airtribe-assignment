@@ -55,7 +55,8 @@ const asksTwoAtMost = (reply: string) =>
   [/\bname\b/i, /email/i, /experience/i, /role|do you do/i].filter((detail) =>
     detail.test(reply)
   ).length <= 2;
-const HINGLISH = /\b(hai|hain|aap|aapko|aapki|mein|nahi|haan|chahiye)\b/i;
+const HINGLISH =
+  /\b(hai|hain|aap|aapko|aapki|mein|nahi|haan|chahiye|ke|liye|aur|apna|dijiye)\b/i;
 
 /** Asks which number or email they enrolled or paid with. */
 const ASKS_ENROLLED_WITH = (reply: string) =>
