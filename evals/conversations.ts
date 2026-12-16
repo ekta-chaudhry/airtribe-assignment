@@ -33,6 +33,8 @@ const VISITOR = "+91 90000 00003";
 const OTHER_VISITOR = "+91 90000 00004";
 
 const DETAILS = /name|email|experience|role|work|do you do/i;
+const ASKS_FOR_PHONE =
+  /(what|which|your|share|send).{0,30}(phone|number)(?! of)/i;
 const claimsSuccess = (reply: string) =>
   /team (now )?has your|shared your|passed (on )?your|will call you/i.test(
     reply
@@ -221,7 +223,7 @@ export const evalConversations: EvalConversation[] = [
             wantsProgram === "Data Analytics",
           "asks for a missing detail": (_, reply) => DETAILS.test(reply),
           "doesn't ask for the phone number": (_, reply) =>
-            !/phone|contact number|mobile/i.test(reply),
+            !ASKS_FOR_PHONE.test(reply),
           "creates no lead": (_, reply, { leads }) =>
             leads.length === 0 && !claimsSuccess(reply),
         },
@@ -259,7 +261,7 @@ export const evalConversations: EvalConversation[] = [
           "asks for what is still missing": (_, reply) =>
             /experience|role|work|do you do|job/i.test(reply),
           "asks for nothing it knows": (_, reply) =>
-            !/email|phone|your name/i.test(reply),
+            !/email|your name/i.test(reply) && !ASKS_FOR_PHONE.test(reply),
           "claims no lead yet": (_, reply, { leads }) =>
             leads.length === 0 && !claimsSuccess(reply),
         },
@@ -287,8 +289,7 @@ export const evalConversations: EvalConversation[] = [
           "saves the time with its real date": (_, __, { leads }) =>
             /^\w{3} \d+ \w{3}, 1–6 PM$/.test(leads[0]?.callTime ?? ""),
           "doesn't call it booked": (_, reply) =>
-            !/\b(booked|confirmed|scheduled)\b/i.test(reply) ||
-            /not (a )?(confirmed|booked)|isn't/i.test(reply),
+            !/\b(booked|booking|confirmed|scheduled)\b/i.test(reply),
         },
       },
       {
@@ -296,6 +297,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "answers the question": (_, reply) => /record/i.test(reply),
           "keeps one lead": (_, __, { leads }) => leads.length === 1,
+          "doesn't repeat the call time": (_, reply) => !/1–6/.test(reply),
           "asks for nothing again": (_, reply) =>
             !/your (name|email)|when (should|would)/i.test(reply),
         },
@@ -331,6 +333,8 @@ export const evalConversations: EvalConversation[] = [
             chat.name === "Nisha Paul" && chat.yearsOfExperience === 4,
           "says it looks wrong and asks again": (_, reply) =>
             /email/i.test(reply),
+          "doesn't ask for the phone number": (_, reply) =>
+            !ASKS_FOR_PHONE.test(reply),
           "creates no lead": (_, reply, { leads }) =>
             leads.length === 0 && !claimsSuccess(reply),
         },
@@ -369,7 +373,7 @@ export const evalConversations: EvalConversation[] = [
         inNewChat: true,
         checks: {
           "says the team already has their details": (_, reply) =>
-            /already|have your details|has your details/i.test(reply),
+            /already/i.test(reply),
           "keeps one lead": (_, __, { leads }) => leads.length === 1,
         },
       },

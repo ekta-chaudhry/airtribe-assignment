@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AskLlm, LlmRequest } from "@/llm";
 import { mentionsPhone } from "@/phone";
-import { nextCallTimes } from "./call-times";
+import { sayCallTimes } from "./call-times";
 import type { CreatedLead, Done } from "./save";
 import type { Situation } from "./situation";
 
@@ -56,7 +56,7 @@ ${results(done, now)
   .map((result) => `- ${result.forTheLlm}`)
   .join("\n")}
 
-This draft was written before the result was known. Keep its answers to their questions and drop anything that doesn't fit the result:
+This draft was written before the result was known. Keep only its answers to questions they asked in their latest messages, and drop the rest:
 """
 ${draft}
 """
@@ -75,7 +75,7 @@ const fixedReply = (done: Done, now: Date) =>
 
 /** Each result in words: for the LLM, and as the sentence to send without it. */
 function results({ lead, rejected, callTime }: Done, now: Date) {
-  const slots = nextCallTimes(now).join(" or ");
+  const slots = sayCallTimes(now);
   const found: { forTheLlm: string; fixed: string }[] = [];
   if (lead?.status === "created") {
     const facts = readBack(lead);
@@ -87,7 +87,7 @@ function results({ lead, rejected, callTime }: Done, now: Date) {
       lead.callTime
         ? noted(lead.callTime)
         : {
-            forTheLlm: `No time for the call is known. End by asking when suits them: ${slots}, or another time.`,
+            forTheLlm: `No time for the call is known. End by asking which suits them: ${slots}, or another time.`,
             fixed: `When should they call: ${slots}? Another time is fine too.`,
           }
     );
@@ -122,7 +122,7 @@ function results({ lead, rejected, callTime }: Done, now: Date) {
 
 /** A wish, not a booking: nobody has confirmed it. */
 const noted = (callTime: string) => ({
-  forTheLlm: `Their preferred time for the call was noted: ${callTime}. It isn't a confirmed booking. Give the time exactly like this.`,
+  forTheLlm: `Their preferred time for the call was noted: ${callTime}. Call it their preferred time, never booked or confirmed. Give the time exactly like this.`,
   fixed: `I've noted ${callTime} as your preferred time for the call.`,
 });
 

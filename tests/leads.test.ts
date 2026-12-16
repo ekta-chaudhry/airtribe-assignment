@@ -495,24 +495,41 @@ describe("the time for a call", () => {
   afterEach(() => void vi.useRealTimers());
 
   it.each([
-    ["09:00", ["Wed 16 Dec, 11 AM–1 PM", "Wed 16 Dec, 1–6 PM"]],
-    ["11:30", ["Wed 16 Dec, 1–6 PM", "Thu 17 Dec, 11 AM–1 PM"]],
-    ["17:00", ["Thu 17 Dec, 11 AM–1 PM", "Thu 17 Dec, 1–6 PM"]],
-    ["00:30", ["Wed 16 Dec, 11 AM–1 PM", "Wed 16 Dec, 1–6 PM"]],
-  ])("is asked for with the next two slots (at %s)", async (time, slots) => {
-    at(time);
-    const { reply, requests } = await turn(
-      await newChat(),
-      "everything",
-      everything,
-      readBack
-    );
-    expect(reply.choices).toEqual(slots);
-    for (const slot of slots) {
-      expect(requests[1].messages[0].content).toContain(slot);
+    [
+      "09:00",
+      ["Wed 16 Dec, 11 AM–1 PM", "Wed 16 Dec, 1–6 PM"],
+      "today 11 AM–1 PM or today 1–6 PM",
+    ],
+    [
+      "11:30",
+      ["Wed 16 Dec, 1–6 PM", "Thu 17 Dec, 11 AM–1 PM"],
+      "today 1–6 PM or tomorrow 11 AM–1 PM",
+    ],
+    [
+      "17:00",
+      ["Thu 17 Dec, 11 AM–1 PM", "Thu 17 Dec, 1–6 PM"],
+      "tomorrow 11 AM–1 PM or tomorrow 1–6 PM",
+    ],
+    [
+      "00:30",
+      ["Wed 16 Dec, 11 AM–1 PM", "Wed 16 Dec, 1–6 PM"],
+      "today 11 AM–1 PM or today 1–6 PM",
+    ],
+  ])(
+    "is asked for with the next two slots (at %s)",
+    async (time, slots, said) => {
+      at(time);
+      const { reply, requests } = await turn(
+        await newChat(),
+        "everything",
+        everything,
+        readBack
+      );
+      expect(reply.choices).toEqual(slots);
+      expect(requests[1].messages[0].content).toContain(said);
+      expect(await listLeads()).toMatchObject([{ callTime: null }]);
     }
-    expect(await listLeads()).toMatchObject([{ callTime: null }]);
-  });
+  );
 
   it("goes on the lead, and the reply says what was noted", async () => {
     at("11:30");
@@ -531,6 +548,24 @@ describe("the time for a call", () => {
     expect(await listLeads()).toMatchObject([
       { callTime: "Thu 17 Dec, 11 AM–1 PM" },
     ]);
+  });
+
+  it("isn't noted again when the LLM repeats it", async () => {
+    const callTime = "Fri 18 Dec, after 7 PM";
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    await turn(
+      chat,
+      "friday after 7",
+      { callTime, reply: "Okay!" },
+      { reply: `I've noted ${callTime}.` }
+    );
+    const { requests, reply } = await turn(chat, "thanks, is it recorded?", {
+      callTime,
+      reply: "Yes, it is.",
+    });
+    expect(requests).toHaveLength(1);
+    expect(reply.text).toBe("Yes, it is.");
   });
 
   it("can be in their own words, and can be changed later", async () => {

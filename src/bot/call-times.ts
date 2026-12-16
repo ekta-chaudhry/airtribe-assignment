@@ -23,19 +23,27 @@ function slotsOn(now: Date, daysFromNow: number) {
   day.setUTCHours(daysFromNow * 24, 0, 0, 0);
   return SLOTS.map(({ from, to, hours }) => ({
     label: `${dayLabel(day)}, ${hours}`,
+    said: `${daysFromNow === 0 ? "today" : "tomorrow"} ${hours}`,
     hasStarted: clock.getTime() >= day.getTime() + from * HOUR,
     isOver: clock.getTime() >= day.getTime() + to * HOUR,
   }));
 }
 
-/** The next two slots that haven't started, such as "Thu 17 Dec, 1–6 PM". */
-export function nextCallTimes(now: Date): string[] {
-  return [0, 1]
+const nextSlots = (now: Date) =>
+  [0, 1]
     .flatMap((days) => slotsOn(now, days))
     .filter((slot) => !slot.hasStarted)
-    .slice(0, 2)
-    .map((slot) => slot.label);
-}
+    .slice(0, 2);
+
+/** The next two slots that haven't started, such as "Thu 17 Dec, 1–6 PM". */
+export const nextCallTimes = (now: Date) =>
+  nextSlots(now).map((slot) => slot.label);
+
+/** The same two as people say them: "today 1–6 PM or tomorrow 11 AM–1 PM". */
+export const sayCallTimes = (now: Date) =>
+  nextSlots(now)
+    .map((slot) => slot.said)
+    .join(" or ");
 
 /** Whether this is one of our slots, offered in the last month, and now over. */
 export function hasPassed(callTime: string, now: Date): boolean {

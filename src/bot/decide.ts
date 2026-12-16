@@ -35,7 +35,7 @@ export const isEmail = (text: string) => z.email().safeParse(text).success;
 
 export function decide(
   { details, wantsProgram, ...understood }: Understanding,
-  { person, programs, programId, now }: Situation
+  { person, programs, programId, now, ...before }: Situation
 ): Decision {
   const profile: Decision["profile"] = {};
   const rejected: Rejected[] = [];
@@ -72,6 +72,8 @@ export function decide(
   }
 
   let callTime = understood.callTime?.trim().slice(0, MAX_LENGTH) || null;
+  // The LLM may repeat the time they chose earlier. That is nothing new.
+  if (callTime === before.callTime) callTime = null;
   if (callTime && hasPassed(callTime, now)) {
     rejected.push({ detail: "callTime", written: callTime });
     callTime = null;
