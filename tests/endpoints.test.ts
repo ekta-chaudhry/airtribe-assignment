@@ -143,7 +143,7 @@ describe("chatting", () => {
       request("POST", undefined, cookie),
       inChat(chat)
     );
-    expect(await response.json()).toEqual({ status: "replied" });
+    expect(await response.json()).toEqual({ status: "replied", more: false });
 
     const saved = await (await read(request("GET"), inChat(chat))).json();
     expect(saved.messages.map((m: { text: string }) => m.text)).toEqual([
@@ -151,6 +151,20 @@ describe("chatting", () => {
       "Hi there!",
     ]);
     expect(saved.decisions[0].calls[0].costUsd).toBe(0.000125);
+  });
+
+  it("tells the second of two tabs that a reply is on its way", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await startChat();
+    await sendMessage(chat, "hello");
+    openRouterAnswers(filledInForm);
+    const ask = () => reply(request("POST", undefined, cookie), inChat(chat));
+    const responses = await Promise.all([ask(), ask()]);
+    const bodies = await Promise.all(responses.map((r) => r.json()));
+
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    expect(bodies).toContainEqual({ status: "replied", more: false });
+    expect(bodies).toContainEqual({ status: "busy" });
   });
 
   it("without a key, keeps the message, shows the chat and asks for a key", async () => {

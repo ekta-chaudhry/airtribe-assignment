@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import * as bot from "@/bot";
 import { getDb } from "@/db";
 import { saveMessage, startConversation } from "@/db/conversations";
 import { programs } from "@/db/schema";
@@ -46,6 +47,10 @@ export function fakeLlm(
   };
   return { llm, requests };
 }
+
+/** The bot's entry function, without the wait for more messages. */
+export const replyTo: typeof bot.replyTo = (id, llm, options) =>
+  bot.replyTo(id, llm, { waitMs: 0, ...options });
 
 export async function seedProgram(
   name = "Data Analytics",

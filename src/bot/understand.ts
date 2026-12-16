@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Llm, LlmRequest } from "@/llm";
+import type { AskLlm, LlmRequest } from "@/llm";
 
 const needs = [
   "greeting",
@@ -27,7 +27,7 @@ export type Situation = {
 };
 
 /** The first LLM call: what does the person need, and a draft reply. */
-export function understand(llm: Llm, situation: Situation) {
+export function understand(llm: AskLlm, situation: Situation) {
   const form = z.object({
     needs: z
       .array(z.enum(needs))

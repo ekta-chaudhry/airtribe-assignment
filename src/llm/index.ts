@@ -28,6 +28,8 @@ export type LlmRequest<T> = {
   messages: { role: "system" | "user" | "assistant"; content: string }[];
   /** The form the LLM must fill in. */
   form: z.ZodType<T>;
+  /** The most time the call may take. */
+  timeoutMs?: number;
 };
 
 export type LlmResult<T> =
@@ -39,4 +41,12 @@ export interface Llm {
   fillIn<T>(request: LlmRequest<T>): Promise<LlmResult<T>>;
 }
 
+/** An LLM that logs its own calls, so only the answer comes back. */
+export interface AskLlm {
+  fillIn<T>(
+    request: LlmRequest<T>
+  ): Promise<{ ok: true; value: T } | { ok: false; reason: LlmFailure }>;
+}
+
 export { checkKey, openRouter } from "./openrouter";
+export { isAboutTheKey, withinReplyLimits } from "./reply-limits";

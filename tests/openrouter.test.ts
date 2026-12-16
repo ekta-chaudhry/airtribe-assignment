@@ -4,8 +4,9 @@ import { checkKey, openRouter } from "@/llm";
 
 const KEY = "sk-or-v1-secret";
 const form = z.object({ mood: z.enum(["good", "bad"]) });
-const ask = () =>
+const ask = (timeoutMs?: number) =>
   openRouter(KEY).fillIn({
+    timeoutMs,
     purpose: "understand",
     messages: [{ role: "user", content: "hello" }],
     form,
@@ -132,7 +133,10 @@ describe("calling OpenRouter", () => {
     expect(await ask()).toMatchObject({ ok: false, reason: "unavailable" });
   });
 
-  it("gives up after 10 seconds", async () => {
+  it.each([
+    ["after 10 seconds", undefined, 10_000],
+    ["sooner when there is less time left", 6_000, 6_000],
+  ])("gives up %s", async (_, timeoutMs, givesUpAfter) => {
     vi.useFakeTimers();
     vi.stubGlobal(
       "fetch",
@@ -141,11 +145,11 @@ describe("calling OpenRouter", () => {
           signal!.addEventListener("abort", () => reject(signal!.reason))
         )
     );
-    const result = ask();
+    const result = ask(timeoutMs);
     const settled = vi.fn();
     void result.then(settled);
 
-    await vi.advanceTimersByTimeAsync(9_900);
+    await vi.advanceTimersByTimeAsync(givesUpAfter - 100);
     expect(settled).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(200);
     expect(await result).toMatchObject({

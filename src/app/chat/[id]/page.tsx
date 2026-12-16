@@ -46,6 +46,7 @@ export default async function Chat({ params }: PageProps<"/chat/[id]">) {
       </ul>
       <MessageBox
         conversationId={chat.id}
+        hasKey={keyIsSaved}
         hasUnanswered={chat.messages.some((message) => !message.decisionId)}
       />
 

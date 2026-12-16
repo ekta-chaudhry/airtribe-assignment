@@ -15,6 +15,13 @@
       "when": 1797409119728,
       "tag": "0001_decision_outcome",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797414235995,
+      "tag": "0002_busy_mark",
+      "breakpoints": true
     }
   ]
 }

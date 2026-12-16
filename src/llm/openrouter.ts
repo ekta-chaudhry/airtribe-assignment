@@ -46,7 +46,7 @@ export function openRouter(apiKey: string): Llm {
   const withoutKey = (text: string) => text.replaceAll(apiKey, "[key]");
 
   return {
-    async fillIn({ purpose, messages, form }) {
+    async fillIn({ purpose, messages, form, timeoutMs }) {
       const prompt = {
         model: model(),
         messages,
@@ -66,6 +66,7 @@ export function openRouter(apiKey: string): Llm {
       const response = await request(apiKey, "/chat/completions", {
         method: "POST",
         body: JSON.stringify(prompt),
+        timeoutMs,
       });
       const body = completion.safeParse(response.body).data;
       const choice = body?.choices?.[0];
@@ -134,10 +135,10 @@ type Response = {
 async function request(
   apiKey: string,
   path: string,
-  init?: RequestInit
+  { timeoutMs = TIMEOUT_MS, ...init }: RequestInit & { timeoutMs?: number } = {}
 ): Promise<Response> {
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => stop.abort(), timeoutMs);
   try {
     const response = await fetch(API + path, {
       ...init,
@@ -173,7 +174,7 @@ async function request(
     return {
       body: null,
       failure: stop.signal.aborted
-        ? { reason: "timeout", error: `No answer in ${TIMEOUT_MS} ms` }
+        ? { reason: "timeout", error: `No answer in ${timeoutMs} ms` }
         : { reason: "unavailable", error: String(error) },
     };
   } finally {

@@ -63,16 +63,18 @@ async function main() {
         await getDb().$client.end();
         return stop(`Stopped: the $${limit} limit is used up`);
       }
-      await saveMessage({ id: randomUUID(), conversationId, text: says });
+      for (const text of [says].flat()) {
+        await saveMessage({ id: randomUUID(), conversationId, text });
+      }
       const result = await replyTo(conversationId, llm);
       const saved = await readConversation(conversationId);
       const decision = saved?.decisions.at(-1);
       const reply = saved?.messages.at(-1)?.text ?? "";
 
-      console.log(`Person: ${says}`);
+      console.log(`Person: ${[says].flat().join("\n        ")}`);
       if (result.status !== "replied" || !decision?.understood) {
         failed += Object.keys(checks).length;
-        console.log(`FAIL  no reply: ${decision?.calls[0]?.error}`);
+        console.log(`FAIL  no reply: ${decision?.calls.at(-1)?.error}`);
         continue;
       }
       console.log(`Bot:    ${reply}`);
