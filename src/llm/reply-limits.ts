@@ -1,6 +1,6 @@
 import type { AskLlm, Llm, LlmCall, LlmFailure, LlmRequest } from ".";
+import { TIMEOUT_MS } from "./openrouter";
 
-const CALL_LIMIT_MS = 10_000;
 const REPLY_LIMIT_MS = 25_000;
 const MAX_CALLS = 3;
 /** With less time than this left, a call would most likely be paid for nothing. */
@@ -26,7 +26,7 @@ export function withinReplyLimits(
         calls++;
         const result = await llm.fillIn({
           ...request,
-          timeoutMs: Math.min(CALL_LIMIT_MS, Math.floor(timeLeft)),
+          timeoutMs: Math.min(TIMEOUT_MS, Math.floor(timeLeft)),
         });
         await reply.log({ ...result.call, attempt });
         if (result.ok) return { ok: true, value: result.value };

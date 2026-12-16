@@ -67,7 +67,11 @@ export default async function Chat({ params }: PageProps<"/chat/[id]">) {
             )}
           </pre>
           {decision.calls.length === 0 ? (
-            <p>No LLM call: this is a sample chat.</p>
+            <p>
+              {decision.outcome === "working"
+                ? "No LLM call has finished yet."
+                : "No LLM call: this is a sample chat."}
+            </p>
           ) : null}
           {decision.calls.map((call) => (
             <div key={call.id}>

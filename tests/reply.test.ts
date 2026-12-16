@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db";
 import { readConversation, saveMessage } from "@/db/conversations";
@@ -167,6 +168,27 @@ describe("replying", () => {
     const saved = await readConversation(chat);
     expect(saved?.messages.map(({ text }) => text)).toEqual(["hello", SORRY]);
     expect(saved?.decisions).toHaveLength(2);
+  });
+
+  it("says sorry again when something new was written during a second failure", async () => {
+    const chat = await newChat();
+    await say(chat, "hello");
+    await replyTo(chat, fakeLlm("timeout", "timeout").llm);
+    let written = false;
+    await replyTo(
+      chat,
+      meanwhile(fakeLlm("timeout", "timeout").llm, async () => {
+        if (!written) await say(chat, "are you there?");
+        written = true;
+      })
+    );
+    const saved = await readConversation(chat);
+    expect(saved?.messages.map(({ text }) => text)).toEqual([
+      "hello",
+      SORRY,
+      "are you there?",
+      SORRY,
+    ]);
   });
 
   it("keeps the cost of a call even if saving the reply fails", async () => {
@@ -388,20 +410,94 @@ describe("one reply at a time", () => {
     expect(saved?.decisions[0].understood).toBeNull();
   });
 
-  it("leaves the reply that took over alone", async () => {
+  it("saves nothing while another reply that took over is still working", async () => {
     const chat = await newChat();
     await say(chat, "hello");
     const late = { ...greeting, reply: "Too late" };
-    const slow = meanwhile(fakeLlm(late).llm, async () => {
-      await letTheMarkExpire();
-      await replyTo(chat, fakeLlm(greeting).llm);
-    });
+    let finishLateOne = () => {};
+    const held = new Promise<void>((done) => (finishLateOne = done));
 
-    expect(await replyTo(chat, slow)).toEqual({ status: "busy" });
+    let second: Promise<unknown> | undefined;
+    const first = await replyTo(
+      chat,
+      meanwhile(fakeLlm(late).llm, async () => {
+        await letTheMarkExpire();
+        // Takes over, then waits for its own LLM until the late one is done.
+        await new Promise<void>((started) => {
+          second = replyTo(
+            chat,
+            meanwhile(fakeLlm(greeting).llm, () => {
+              started();
+              return held;
+            })
+          );
+        });
+      })
+    );
+    expect(first).toEqual({ status: "busy" });
+    finishLateOne();
+
+    expect(await second).toEqual(replied);
     const saved = await readConversation(chat);
     expect(saved?.messages.map(({ text }) => text)).toEqual([
       "hello",
       greeting.reply,
     ]);
+  });
+
+  it("keeps the mark for longer than the 25 seconds a reply may take", async () => {
+    const chat = await newChat();
+    await say(chat, "hello");
+    let secondsLeft = 0;
+    await replyTo(
+      chat,
+      meanwhile(fakeLlm(greeting).llm, async () => {
+        const [{ busyUntil }] = await getDb().select().from(conversations);
+        secondsLeft = (busyUntil!.getTime() - Date.now()) / 1000;
+      })
+    );
+    expect(secondsLeft).toBeGreaterThan(30);
+  });
+
+  it("counts the wait for more messages in the 25 seconds", async () => {
+    const chat = await newChat();
+    await say(chat, "hello");
+    const { llm, requests } = fakeLlm("timeout", greeting);
+    const realNow = performance.now.bind(performance);
+    let passed = 0;
+    const clock = vi
+      .spyOn(performance, "now")
+      .mockImplementation(() => realNow() + passed);
+    await replyTo(
+      chat,
+      meanwhile(llm, async () => void (passed = 20_000)),
+      { waitMs: 1_000 }
+    );
+    clock.mockRestore();
+    expect(requests[1].timeoutMs).toBeLessThanOrEqual(4_000);
+    expect(requests[1].timeoutMs).toBeGreaterThan(3_000);
+  });
+
+  it("leaves a message unanswered if it turned up late, behind newer ones", async () => {
+    const chat = await newChat();
+    await say(chat, "second");
+    const { llm } = fakeLlm(greeting);
+    // Two tabs: "first" got its place in the order earlier, but was saved later.
+    const result = await replyTo(
+      chat,
+      meanwhile(llm, () =>
+        getDb().execute(
+          sql`insert into messages (id, position, conversation_id, sender, text)
+              overriding system value
+              values (gen_random_uuid(), 0, ${chat}, 'contact', 'first')`
+        )
+      )
+    );
+    expect(result).toEqual({ status: "replied", more: true });
+    const saved = await readConversation(chat);
+    expect(saved?.messages[0]).toMatchObject({
+      text: "first",
+      decisionId: null,
+    });
   });
 });

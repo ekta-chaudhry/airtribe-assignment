@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Llm, LlmCall, LlmFailure } from ".";
 
 const API = "https://openrouter.ai/api/v1";
-const TIMEOUT_MS = 10_000;
+/** The most time one call may take. */
+export const TIMEOUT_MS = 10_000;
 const MAX_OUTPUT_TOKENS = 600;
 
 /** The one place that sets the model. */

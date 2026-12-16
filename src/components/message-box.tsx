@@ -36,11 +36,13 @@ export function MessageBox({
     isReplying.current = true;
     setReplying(true);
     setError(null);
-    for (let askAgain = true; askAgain;) {
+    let askAgain: boolean;
+    do {
       sentMeanwhile.current = false;
       const result = await callApi<ReplyResult>("POST", `${path}/reply`);
       if (result.data?.status === "busy") {
         await new Promise((done) => setTimeout(done, BUSY_WAIT_MS));
+        askAgain = true;
         continue;
       }
       setError(result.error);
@@ -49,7 +51,7 @@ export function MessageBox({
         result.error === null &&
         (sentMeanwhile.current ||
           (result.data.status === "replied" && result.data.more));
-    }
+    } while (askAgain);
     isReplying.current = false;
     setReplying(false);
   }
@@ -59,7 +61,7 @@ export function MessageBox({
   const answerWhatIsLeft = useEffectEvent(() => void askForReply());
   useEffect(() => {
     if (!canAnswer) return;
-    // Just after the render, so showing the chat never waits for this.
+    // React runs effects twice in development. The timer makes it ask once.
     const timer = setTimeout(answerWhatIsLeft);
     return () => clearTimeout(timer);
   }, [canAnswer]);

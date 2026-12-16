@@ -3,11 +3,13 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
 import { conversations, messages } from "@/db/schema";
 
-/** Longer than the slowest allowed reply, so only a crashed one runs out. */
+/** Must be longer than the 25 seconds a reply may take, so only a crashed one runs out. */
 const BUSY_SECONDS = 40;
 
-type Db = ReturnType<typeof getDb>;
-export type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Transaction = Parameters<
+  Parameters<ReturnType<typeof getDb>["transaction"]>[0]
+>[0];
+type Db = ReturnType<typeof getDb> | Transaction;
 
 /** One reply's turn in a conversation (ADR 0004). */
 export type Turn = { conversationId: number; owner: string };
@@ -41,7 +43,7 @@ export async function takeTurn(conversationId: number): Promise<Turn | null> {
  * Removes the busy mark. Returns false if it ran out or another reply took
  * over: then the caller may not save anything.
  */
-export async function endTurn(db: Db | Transaction, turn: Turn) {
+export async function endTurn(db: Db, turn: Turn) {
   const ended = await db
     .update(conversations)
     .set({ busyUntil: null, busyOwner: null })
@@ -56,10 +58,7 @@ export async function endTurn(db: Db | Transaction, turn: Turn) {
   return ended.length > 0;
 }
 
-export async function hasUnanswered(
-  db: Db | Transaction,
-  conversationId: number
-) {
+export async function hasUnanswered(db: Db, conversationId: number) {
   const found = await db
     .select({ id: messages.id })
     .from(messages)

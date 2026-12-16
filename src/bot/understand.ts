@@ -41,7 +41,11 @@ export function understand(llm: AskLlm, situation: Situation) {
       .describe(
         "The fact they asked for that you don't know, in a few words, like 'class size'. Else null."
       ),
-    reply: z.string().describe("The reply to send."),
+    // The LLM never sees this rule: it isn't part of the form we send.
+    reply: z
+      .string()
+      .refine((text) => text.trim() !== "", "The reply is blank")
+      .describe("The reply to send."),
   });
   const messages: LlmRequest<unknown>["messages"] = [
     { role: "system", content: instructions(situation) },
