@@ -2,14 +2,45 @@ import { randomUUID } from "node:crypto";
 import * as bot from "@/bot";
 import { getDb } from "@/db";
 import { saveMessage, startConversation } from "@/db/conversations";
-import { programs } from "@/db/schema";
+import { conversations, programs } from "@/db/schema";
 import type { Llm, LlmFailure, LlmRequest } from "@/llm";
 import type { Understanding } from "@/bot/understand";
 
+/** What the LLM fills in when a message holds nothing for our code to act on. */
+export const nothing = {
+  needs: [],
+  programs: [],
+  missingFact: null,
+  wantsProgram: null,
+  details: {
+    name: null,
+    email: null,
+    phone: null,
+    yearsOfExperience: null,
+    currentRole: null,
+  },
+  noLongerInterested: false,
+  callTime: null,
+  asksWhichProgram: false,
+  offersCall: false,
+} satisfies Understanding;
+
+type Understood = Partial<Omit<Understanding, "details">> & {
+  details?: Partial<Understanding["details"]>;
+  reply: string;
+};
+
+/** A filled-in form: only what matters to the test, and the draft reply. */
+export function form({ details, ...understood }: Understood) {
+  return {
+    ...nothing,
+    ...understood,
+    details: { ...nothing.details, ...details },
+  };
+}
+
 /** An LLM that gives the chosen answers in order and remembers what it was asked. */
-export function fakeLlm(
-  ...answers: ((Understanding & { reply: string }) | LlmFailure)[]
-) {
+export function fakeLlm(...answers: (Understood | LlmFailure)[]) {
   const requests: LlmRequest<unknown>[] = [];
   const llm: Llm = {
     async fillIn<T>(request: LlmRequest<T>) {
@@ -33,9 +64,23 @@ export function fakeLlm(
           call: { ...call, outcome: answer, error: "details", answer: null },
         };
       }
+      // The second call's form only has a reply, so the rest is left out there.
+      const value = request.form.safeParse(form(answer));
+      if (!value.success) {
+        return {
+          ok: false as const,
+          reason: "invalid_answer" as const,
+          call: {
+            ...call,
+            outcome: "invalid_answer" as const,
+            error: "details",
+            answer: JSON.stringify(answer),
+          },
+        };
+      }
       return {
         ok: true as const,
-        value: request.form.parse(answer),
+        value: value.data,
         call: {
           ...call,
           outcome: "ok" as const,
@@ -79,3 +124,19 @@ export async function say(conversationId: number, text: string) {
   await saveMessage({ id, conversationId, text });
   return id;
 }
+
+/** An LLM during whose call something else happens. */
+export function meanwhile(llm: Llm, happens: () => Promise<unknown>): Llm {
+  return {
+    async fillIn(request) {
+      await happens();
+      return llm.fillIn(request);
+    },
+  };
+}
+
+/** Makes the busy mark run out, as if 40 seconds had passed. */
+export const letTheMarkExpire = () =>
+  getDb()
+    .update(conversations)
+    .set({ busyUntil: new Date(Date.now() - 1_000) });

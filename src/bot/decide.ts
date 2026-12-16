@@ -1,0 +1,124 @@
+import { z } from "zod";
+import type { contacts } from "@/db/schema";
+import { normalizePhone, phoneToCall } from "@/phone";
+import { hasPassed } from "./call-times";
+import type { Situation } from "./situation";
+import type { Understanding } from "./understand";
+
+type Contact = typeof contacts.$inferSelect;
+
+/** Questions the bot may ask only once in a chat. */
+export type Asked = "call_offer";
+
+/** Something they gave that we won't save, so the bot asks again. */
+export type Rejected = {
+  detail: "email" | "phone" | "yearsOfExperience" | "callTime";
+  written: string;
+};
+
+/** What our code will do. This step only calculates: no database, no LLM. */
+export type Decision = {
+  /** Only valid details that differ from what we have. */
+  profile: Partial<
+    Pick<
+      Contact,
+      "name" | "email" | "preferredPhone" | "yearsOfExperience" | "currentRole"
+    >
+  >;
+  rejected: Rejected[];
+  /** The program they want to join, if they have said so in this chat. */
+  programId: number | null;
+  /** A time for the call they chose just now. */
+  callTime: string | null;
+  /** The same, or one they chose earlier in this chat that is still ahead. */
+  knownCallTime: string | null;
+  asked: Asked[];
+  /** The message to point to if this reply creates a lead. */
+  completedBy: string;
+};
+
+const MAX_YEARS = 60;
+const MAX_LENGTH = 100;
+
+export const isEmail = (text: string) => z.email().safeParse(text).success;
+
+export function decide(
+  { details, wantsProgram, ...understood }: Understanding,
+  situation: Situation
+): Decision {
+  const { person, programs, now, unanswered } = situation;
+  const profile: Decision["profile"] = {};
+  const rejected: Rejected[] = [];
+
+  const name = details.name?.trim().slice(0, MAX_LENGTH);
+  if (name) profile.name = name;
+
+  const currentRole = details.currentRole?.trim().slice(0, MAX_LENGTH);
+  if (currentRole) profile.currentRole = currentRole;
+
+  const email = details.email?.trim();
+  if (email) {
+    if (isEmail(email)) profile.email = email;
+    else rejected.push({ detail: "email", written: email });
+  }
+
+  const phone = details.phone?.trim();
+  if (phone) {
+    const number = normalizePhone(phone);
+    if (!number) rejected.push({ detail: "phone", written: phone });
+    else if (number !== phoneToCall(person)) {
+      profile.preferredPhone = number;
+    }
+  }
+
+  const years = details.yearsOfExperience;
+  if (years !== null) {
+    // The column keeps one decimal, such as 2.5.
+    if (years >= 0 && years <= MAX_YEARS) {
+      profile.yearsOfExperience = Math.round(years * 10) / 10;
+    } else {
+      rejected.push({ detail: "yearsOfExperience", written: String(years) });
+    }
+  }
+
+  let callTime = understood.callTime?.trim().slice(0, MAX_LENGTH) || null;
+  if (callTime && hasPassed(callTime, now)) {
+    rejected.push({ detail: "callTime", written: callTime });
+    callTime = null;
+  }
+
+  for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
+    if (profile[key] === person[key]) delete profile[key];
+  }
+  const { noLongerInterested, offersCall } = understood;
+  const wanted = programs.find((program) => program.name === wantsProgram);
+  const earlier = noLongerInterested
+    ? { programId: null, callTime: null }
+    : situation;
+  const stillAhead =
+    earlier.callTime && !hasPassed(earlier.callTime, now)
+      ? earlier.callTime
+      : null;
+
+  // Several messages can come in at once, such as the details and then "thanks".
+  const given = [...Object.values(details), wantsProgram]
+    .filter((value) => value !== null)
+    .map((value) => String(value).toLowerCase());
+  const completedBy =
+    unanswered.findLast(({ text }) =>
+      given.some((value) => text.toLowerCase().includes(value))
+    ) ?? unanswered.at(-1)!;
+
+  return {
+    profile,
+    rejected,
+    programId: wanted?.id ?? earlier.programId,
+    callTime,
+    knownCallTime: callTime ?? stillAhead,
+    asked:
+      offersCall && !situation.asked.includes("call_offer")
+        ? [...situation.asked, "call_offer"]
+        : situation.asked,
+    completedBy: completedBy.id,
+  };
+}

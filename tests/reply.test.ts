@@ -3,8 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db";
 import { readConversation, saveMessage } from "@/db/conversations";
 import { contacts, conversations } from "@/db/schema";
-import type { Llm } from "@/llm";
-import { fakeLlm, newChat, replyTo, say, seedProgram } from "./helpers";
+import {
+  fakeLlm,
+  letTheMarkExpire,
+  meanwhile,
+  newChat,
+  replyTo,
+  say,
+  seedProgram,
+} from "./helpers";
 
 const greeting = {
   needs: ["greeting" as const],
@@ -15,22 +22,6 @@ const greeting = {
 
 const SORRY = "Sorry, I couldn't reply just now. Please send that again.";
 const replied = { status: "replied", more: false };
-
-/** An LLM during whose call something else happens. */
-function meanwhile(llm: Llm, happens: () => Promise<unknown>): Llm {
-  return {
-    async fillIn(request) {
-      await happens();
-      return llm.fillIn(request);
-    },
-  };
-}
-
-/** Makes the busy mark run out, as if 40 seconds had passed. */
-const letTheMarkExpire = () =>
-  getDb()
-    .update(conversations)
-    .set({ busyUntil: new Date(Date.now() - 1_000) });
 
 describe("replying", () => {
   beforeEach(async () => {
@@ -55,6 +46,7 @@ describe("replying", () => {
       outcome: "replied",
       error: null,
       understood: { needs: ["greeting"], programs: [], missingFact: null },
+      done: { saved: [], rejected: [], lead: null },
     });
     expect(decision.calls).toHaveLength(1);
     expect(decision.calls[0]).toMatchObject({

@@ -13,10 +13,13 @@ export function MessageBox({
   conversationId,
   hasKey,
   hasUnanswered,
+  choices,
 }: {
   conversationId: number;
   hasKey: boolean;
   hasUnanswered: boolean;
+  /** Answers to the bot's last question. Typing one works too. */
+  choices: string[];
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -76,7 +79,12 @@ export function MessageBox({
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [router]);
 
-  async function send() {
+  function write(text: string) {
+    setText(text);
+    messageId.current = null;
+  }
+
+  async function send(text: string) {
     setSaving(true);
     messageId.current ??= crypto.randomUUID();
     const result = await callApi("POST", `${path}/messages`, {
@@ -95,10 +103,23 @@ export function MessageBox({
 
   return (
     <section>
+      {choices.map((choice) => (
+        <button
+          key={choice}
+          disabled={saving}
+          onClick={() => {
+            // In the box until it is saved, so a failed one can be sent again.
+            if (choice !== text) write(choice);
+            void send(choice);
+          }}
+        >
+          {choice}
+        </button>
+      ))}
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void send();
+          void send(text);
         }}
       >
         <label>
@@ -111,10 +132,7 @@ export function MessageBox({
             maxLength={MESSAGE_LIMIT}
             readOnly={saving}
             value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              messageId.current = null;
-            }}
+            onChange={(event) => write(event.target.value)}
           />
         </label>
         <br />

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { count, sql, sum } from "drizzle-orm";
+import { count, max, sql, sum } from "drizzle-orm";
 import { replyTo } from "../src/bot";
 import { getDb } from "../src/db";
 import {
@@ -10,7 +10,8 @@ import {
   startConversation,
 } from "../src/db/conversations";
 import { migrateDatabase } from "../src/db/migrate";
-import { llmCalls } from "../src/db/schema";
+import { listLeads } from "../src/db/leads";
+import { contacts, llmCalls } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { openRouter } from "../src/llm";
 import { evalConversations } from "./conversations";
@@ -54,11 +55,12 @@ async function main() {
 
   for (const { name, phone, turns } of chosen) {
     console.log(`\n## ${name}`);
-    const chat = await startConversation(phone);
-    if (!chat) throw new Error(`Not a valid phone number: ${phone}`);
-    const { conversationId } = chat;
+    const costBefore = (await spent()).costUsd;
+    const from = phone ?? (await newNumber());
+    let conversationId = await newChat(from);
 
-    for (const { says, checks } of turns) {
+    for (const { says, inNewChat, checks } of turns) {
+      if (inNewChat) conversationId = await newChat(from);
       if ((await spent()).costUsd >= limit) {
         await getDb().$client.end();
         return stop(`Stopped: the $${limit} limit is used up`);
@@ -70,27 +72,39 @@ async function main() {
       const saved = await readConversation(conversationId);
       const decision = saved?.decisions.at(-1);
       const reply = saved?.messages.at(-1)?.text ?? "";
+      const leads = (await listLeads()).filter(
+        ({ phone }) => phone === saved?.phone
+      );
 
       console.log(`Person: ${[says].flat().join("\n        ")}`);
-      if (result.status !== "replied" || !decision?.understood) {
+      if (result.status !== "replied" || !saved || !decision?.understood) {
         failed += Object.keys(checks).length;
         console.log(`FAIL  no reply: ${decision?.calls.at(-1)?.error}`);
         continue;
       }
       console.log(`Bot:    ${reply}`);
+      const choices = saved.messages.at(-1)?.choices ?? null;
+      if (choices) console.log(`        [${choices.join("] [")}]`);
       console.log(`        ${JSON.stringify(decision.understood)}`);
+      console.log(`        ${JSON.stringify(decision.done)}`);
       for (const [check, passes] of Object.entries(checks)) {
-        const ok = passes(decision.understood, reply);
+        const ok = passes(decision.understood, reply, {
+          chat: saved,
+          leads,
+          choices,
+        });
         if (ok) passed++;
         else failed++;
         console.log(`${ok ? "ok   " : "FAIL "} ${check}`);
       }
       for (const call of decision.calls) {
         console.log(
-          `        ${call.model}, ${call.inputTokens} in, ${call.outputTokens} out, $${call.costUsd}, ${call.durationMs} ms`
+          `        ${call.purpose}, ${call.outcome}, ${call.model}, ${call.inputTokens} in, ${call.outputTokens} out, $${call.costUsd}, ${call.durationMs} ms`
         );
       }
     }
+    const cost = (await spent()).costUsd - costBefore;
+    console.log(`This conversation: $${cost.toFixed(6)}`);
   }
 
   const after = await spent();
@@ -103,6 +117,20 @@ async function main() {
   console.log(`All eval runs so far: $${after.costUsd.toFixed(6)}`);
   await getDb().$client.end();
   if (failed > 0) process.exitCode = 1;
+}
+
+async function newChat(phone: string) {
+  const chat = await startConversation(phone);
+  if (!chat) throw new Error(`Not a valid phone number: ${phone}`);
+  return chat.conversationId;
+}
+
+/** Nobody has used it in an earlier run, so the bot knows nothing about them. */
+async function newNumber() {
+  const [{ latest }] = await getDb()
+    .select({ latest: max(contacts.id) })
+    .from(contacts);
+  return `+9198${String(latest ?? 0).padStart(8, "0")}`;
 }
 
 /** A timeout may still be billed, so it counts as $0.001: more than a call costs. */

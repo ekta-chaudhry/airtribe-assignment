@@ -61,8 +61,13 @@ export async function readConversation(id: number) {
         .select({
           id: conversations.id,
           createdAt: conversations.createdAt,
+          asked: conversations.asked,
           phone: contacts.phone,
           name: contacts.name,
+          email: contacts.email,
+          preferredPhone: contacts.preferredPhone,
+          yearsOfExperience: contacts.yearsOfExperience,
+          currentRole: contacts.currentRole,
           enrolledProgram: programs.name,
           cohort: contacts.cohort,
         })

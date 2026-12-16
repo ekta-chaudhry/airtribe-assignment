@@ -37,7 +37,7 @@ export default async function Chat({ params }: PageProps<"/chat/[id]">) {
       ) : null}
       <ul>
         {chat.messages.map((message) => (
-          <li key={message.id}>
+          <li key={message.id} id={`message-${message.id}`}>
             <strong>{message.sender === "bot" ? "Bot" : "Person"}:</strong>{" "}
             <span style={{ whiteSpace: "pre-wrap" }}>{message.text}</span>
             {message.decisionId ? ` (decision ${message.decisionId})` : null}
@@ -47,6 +47,7 @@ export default async function Chat({ params }: PageProps<"/chat/[id]">) {
       <MessageBox
         conversationId={chat.id}
         hasKey={keyIsSaved}
+        choices={chat.messages.at(-1)?.choices ?? []}
         hasUnanswered={chat.messages.some((message) => !message.decisionId)}
       />
 
@@ -61,6 +62,7 @@ export default async function Chat({ params }: PageProps<"/chat/[id]">) {
                 outcome: decision.outcome,
                 error: decision.error,
                 understood: decision.understood,
+                done: decision.done,
               },
               null,
               2

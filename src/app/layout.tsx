@@ -11,7 +11,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <p>
           <strong>This demo is open to everyone.</strong> Anyone with the link
-          can read every chat, so please don&apos;t enter real personal details.
+          can read every chat and lead, so please don&apos;t enter real personal
+          details.
         </p>
         {children}
       </body>
