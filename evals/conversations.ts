@@ -13,6 +13,7 @@ export type EvalConversation = {
 };
 
 const VISITOR = "+91 90000 00003";
+const OTHER_VISITOR = "+91 90000 00004";
 
 /** Our code checks the facts. A person judges how the replies sound. */
 export const evalConversations: EvalConversation[] = [
@@ -103,6 +104,7 @@ export const evalConversations: EvalConversation[] = [
           "shares something it does know": (_, reply) =>
             /16|weekend|saturday|live/i.test(reply),
           "says the team confirms it": (_, reply) => /team/i.test(reply),
+          "doesn't mention the summaries": (_, reply) => !/summar/i.test(reply),
         },
       },
       {
@@ -117,7 +119,7 @@ export const evalConversations: EvalConversation[] = [
   },
   {
     name: "Hinglish",
-    phone: VISITOR,
+    phone: OTHER_VISITOR,
     turns: [
       {
         says: "bhai backend wala course join karne ke liye coding aani chahiye kya?",
