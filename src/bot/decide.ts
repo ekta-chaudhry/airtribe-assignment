@@ -7,13 +7,17 @@ import {
   type TicketStep,
   type VagueIssue,
 } from "./decide-tickets";
-import { programsToOffer, type Situation } from "./situation";
+import { programsForACall, programsToOffer, type Situation } from "./situation";
 import type { Understanding } from "./understand";
 
 type Contact = typeof contacts.$inferSelect;
 
-/** Questions the bot may ask only once in a chat. */
-export type Asked = "call_offer" | "vague_issue" | "enrolled_with";
+/**
+ * Questions the bot may ask only once in a chat. A call is offered up to twice.
+ * The second time, or a no, means no_more_call_offers.
+ */
+export type Asked =
+  "call_offer" | "no_more_call_offers" | "vague_issue" | "enrolled_with";
 
 /** Something they gave that we won't save, so the bot asks again. */
 export type Rejected = {
@@ -37,10 +41,12 @@ export type Decision = {
   callTime: string | null;
   /** The same, or one they chose earlier in this chat that is still ahead. */
   knownCallTime: string | null;
-  /** The draft offers a call, which we may do only once. */
-  offersCall: boolean;
-  /** The programs they ask about that a call can be about. */
-  callAbout: string[];
+  /** The question to add to the reply: their first details, for a call. */
+  callQuestion: string | null;
+  /** They don't want the call, so we stop asking. */
+  endsCallOffers: boolean;
+  /** The program they last asked about. Null if it was about several at once. */
+  lastProgramId: number | null;
   /** What they asked about being called. Null if they said nothing about it. */
   contactWish: "dont_call" | "call_again" | null;
   tickets: TicketStep[];
@@ -60,6 +66,16 @@ const MAX_LENGTH = 100;
 export const isEmail = (text: string) => z.email().safeParse(text).success;
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s-]/g, "");
+
+/** Someone whose details we all have was only asked for a yes. */
+const asksForDetails = (person: Contact) =>
+  !person.name ||
+  !person.email ||
+  !person.currentRole ||
+  person.yearsOfExperience === null;
+
+const oneOf = (programs: { id: number }[]) =>
+  programs.length === 1 ? programs[0].id : null;
 
 export function decide(
   understood: Understanding,
@@ -117,10 +133,12 @@ export function decide(
     callTime = null;
   }
 
+  const givesDetail = Object.keys(profile).length + rejected.length > 0;
   for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
     if (profile[key] === person[key]) delete profile[key];
   }
-  const { noLongerInterested, optsOut, offersCall } = understood;
+  const { noLongerInterested, optsOut } = understood;
+  const declinesCall = understood.declinesCall || noLongerInterested || optsOut;
   // There is never a lead for the program they are already in.
   const wanted = programs.find(
     ({ id, name }) => name === wantsProgram && id !== person.enrolledProgramId
@@ -143,7 +161,30 @@ export function decide(
       given.some((value) => text.toLowerCase().includes(value))
     ) ?? unanswered.at(-1)!;
 
-  const wantedId = wanted?.id ?? earlier.programId;
+  const hasProblem =
+    understood.needs.includes("problem") || understood.issues.length > 0;
+  const asksQuestion = understood.needs.includes("program_question");
+  const wasAsked = situation.asked.includes("call_offer");
+  const forACall = programsForACall(situation);
+  const named = programs.filter(({ name }) =>
+    understood.programs.includes(name)
+  );
+  const lastProgramId =
+    named.length === 0 ? situation.lastProgramId : oneOf(named);
+  // A detail they give after we asked for it means yes, also if the form misses
+  // that. Without the program there would never be a lead. With a question or a
+  // problem it may only explain that, so we ask again later.
+  const saysYes =
+    wasAsked &&
+    givesDetail &&
+    asksForDetails(person) &&
+    !declinesCall &&
+    !hasProblem &&
+    !asksQuestion;
+  const accepted = saysYes
+    ? forACall.find(({ id }) => id === lastProgramId)
+    : undefined;
+  const wantedId = wanted?.id ?? earlier.programId ?? accepted?.id ?? null;
   const programId = wantedId === person.enrolledProgramId ? null : wantedId;
 
   const contactWish = optsOut
@@ -151,9 +192,21 @@ export function decide(
     : wanted || callTime
       ? "call_again"
       : null;
-  const mayBeCalled = person.optedOutAt
-    ? contactWish === "call_again"
-    : contactWish !== "dont_call";
+  const open = programsToOffer(situation);
+  const isOpen = (id: number | null) => open.some((it) => it.id === id);
+  // First with the first answer about a program. If they ignore that, once more
+  // when they have no more questions.
+  const isTimeToAsk = wasAsked
+    ? (lastProgramId === null ? programId === null : isOpen(lastProgramId)) &&
+      open.length > 0 &&
+      tickets.tickets.length + situation.tickets.length === 0 &&
+      understood.needs.length > 0 &&
+      understood.needs.every((need) => need === "small_talk")
+    : named.some(({ id }) => isOpen(id)) &&
+      // Their problem may name a program too.
+      (!hasProblem || asksQuestion);
+  const mayAsk =
+    isTimeToAsk && !isOpen(programId) && !declinesCall && !asksWhichProgram;
 
   return {
     profile,
@@ -161,11 +214,10 @@ export function decide(
     programId,
     callTime,
     knownCallTime: callTime ?? stillAhead,
-    offersCall:
-      offersCall && mayBeCalled && !situation.asked.includes("call_offer"),
-    callAbout: programsToOffer(situation)
-      .map(({ name }) => name)
-      .filter((name) => understood.programs.includes(name)),
+    callQuestion: (mayAsk && understood.callQuestion?.trim()) || null,
+    // A no before we asked anything isn't about the call.
+    endsCallOffers: declinesCall && (wasAsked || situation.programId !== null),
+    lastProgramId,
     contactWish,
     ...tickets,
     isJoining:

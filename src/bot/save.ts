@@ -27,8 +27,6 @@ export type Done = {
   asks: Asked[];
   /** What a rewritten reply asks for, so they can join this program. */
   asksToJoin: { program: string | null; details: Missing[] } | null;
-  /** What a call offer in a rewritten reply is about. */
-  callAbout: string[];
 };
 
 export type Corrected = { detail: Exclude<Missing, "program">; value: string };
@@ -93,7 +91,6 @@ export async function save(
     callTime: null,
     asks: [],
     asksToJoin: null,
-    callAbout: decision.callAbout,
   };
   const isUnanswered = (messageId: string) =>
     unanswered.some(({ id }) => id === messageId);
@@ -142,16 +139,18 @@ export async function save(
 function nextQuestion(
   done: Done,
   { person, asked, programs, tickets }: Situation,
-  { vagueIssue, offersCall, enrolledWith, isJoining, programId }: Decision
+  { vagueIssue, callQuestion, enrolledWith, isJoining, programId }: Decision
 ): Pick<Done, "asks" | "asksToJoin"> {
   const ask = (...asks: Asked[]) => ({ asks, asksToJoin: null });
-  if (!changesTheReply(done)) {
+  const offerCall = () => {
+    if (!callQuestion) return ask();
     return ask(
-      ...(vagueIssue ? (["vague_issue"] as const) : []),
-      ...(offersCall ? (["call_offer"] as const) : [])
+      asked.includes("call_offer") ? "no_more_call_offers" : "call_offer"
     );
-  }
+  };
+  // Problems come first.
   if (vagueIssue) return ask("vague_issue");
+  if (!changesTheReply(done)) return offerCall();
 
   const asksAgain = done.rejected.length > 0;
   const hasTicket = done.tickets.length > 0 || tickets.length > 0;
@@ -170,7 +169,7 @@ function nextQuestion(
     const details = program ? done.missing.slice(0, 2) : [];
     return { asks: [], asksToJoin: { program, details } };
   }
-  return offersCall ? ask("call_offer") : ask();
+  return offerCall();
 }
 
 function correctedDetails(profile: Decision["profile"]): Corrected[] {

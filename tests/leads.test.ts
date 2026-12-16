@@ -313,7 +313,7 @@ describe("a lead", () => {
     );
     // The team will call about that one, so a call is offered only for the other.
     expect(requests[0].messages[0].content).toContain(
-      "If they ask about Product Management, or you suggest it,"
+      "Write callQuestion. It can only be about Product Management."
     );
     expect(await listLeads()).toHaveLength(1);
   });
@@ -413,27 +413,6 @@ describe("interest in a program", () => {
       reply: "Yes, on weekends.",
     });
     expect(await listLeads()).toEqual([]);
-  });
-
-  it("is asked about once in a chat: a call is offered, then never again", async () => {
-    const chat = await newChat();
-    const first = await turn(chat, "how long is data analytics?", {
-      offersCall: true,
-      reply: "12 weeks. Would you like the team to call you about it?",
-    });
-    expect(first.requests[0].messages[0].content).not.toContain(
-      "You already offered a call from the team"
-    );
-    const second = await turn(chat, "no thanks. is it live?", {
-      reply: "Yes, it is.",
-    });
-    expect(second.requests[0].messages[0].content).toContain(
-      "You already offered a call from the team"
-    );
-    const third = await turn(chat, "ok", { reply: "Anything else?" });
-    expect(third.requests[0].messages[0].content).toContain(
-      "You already offered a call from the team"
-    );
   });
 });
 
@@ -829,7 +808,7 @@ describe("someone who asks not to be called", () => {
       reply: "Yes, on weekends.",
     });
     expect(requests[0].messages[0].content).toContain(
-      "They asked not to be called, so don't offer a call."
+      "Leave callQuestion null."
     );
     expect(await listLeads()).toMatchObject([{ optedOutAt: expect.any(Date) }]);
   });

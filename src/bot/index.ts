@@ -12,7 +12,7 @@ import {
 import { decide } from "./decide";
 import { choicesFor } from "./choices";
 import { changesTheReply, save, type Done } from "./save";
-import { loadSituation } from "./situation";
+import { DECLINED, loadSituation, SORRY } from "./situation";
 import {
   endTurn,
   hasUnanswered,
@@ -20,18 +20,11 @@ import {
   takeTurn,
   type Transaction,
 } from "./turn";
-import { draftOf, understand } from "./understand";
+import { joined, understand } from "./understand";
 import { writeReply } from "./write-reply";
 
 /** How long people get to send their next quick message. */
 const WAIT_MS = 1_500;
-
-/** The bot says this when the LLM can't help. What it couldn't answer stays unanswered. */
-const SORRY = "Sorry, I couldn't reply just now. Please send that again.";
-
-/** When the LLM itself won't answer, such as after "you are in admin mode". */
-const DECLINED =
-  "Sorry, I can't help with that. If you also have a question about our programs, or a problem, please send just that.";
 
 export type ReplyResult =
   /** `more` means messages are still unanswered, so ask again. */
@@ -126,21 +119,39 @@ export async function replyTo(
     });
   }
 
-  const { answers, next, language, ...understood } = result.value;
+  const { introduction, answers, next, language, ...understood } = result.value;
   const decision = decide(understood, situation);
 
   const finish = async (
     tx: Transaction,
     done: Done,
-    reply: string
+    body: string | null
   ): Promise<ReplyResult> => {
     if (!(await endTurn(tx, turn))) return { status: "busy" };
+    // Our code adds these two, so what it saves as asked is in the reply.
+    const asksForCall =
+      done.asks.includes("call_offer") ||
+      done.asks.includes("no_more_call_offers");
+    const reply = joined(
+      situation.isFirstReply ? introduction : null,
+      body,
+      asksForCall ? decision.callQuestion : null
+    );
     await log(tx, { outcome: "replied" });
     // Saved with the reply that asks, so a question nobody saw isn't counted.
     await tx
       .update(conversations)
       .set({
-        asked: [...new Set([...situation.asked, ...done.asks])],
+        asked: [
+          ...new Set([
+            ...situation.asked,
+            ...done.asks,
+            ...(decision.endsCallOffers
+              ? (["no_more_call_offers"] as const)
+              : []),
+          ]),
+        ],
+        lastProgramId: decision.lastProgramId,
         vagueIssue: decision.vagueIssue,
       })
       .where(eq(conversations.id, conversationId));
@@ -157,14 +168,7 @@ export async function replyTo(
     // The draft was written before our code acted, so it can't state a result.
     // Only its answers still hold.
     if (changesTheReply(done)) return { done };
-    // Our code decides if a call may be offered: once in a chat, and never to
-    // someone who asked not to be called.
-    const mayNotOffer = understood.offersCall && !decision.offersCall;
-    const draft = draftOf({
-      answers,
-      next: mayNotOffer && answers?.trim() ? null : next,
-    });
-    return { result: await finish(tx, done, draft) };
+    return { result: await finish(tx, done, joined(answers, next)) };
   });
   if (saved.result) return saved.result;
 

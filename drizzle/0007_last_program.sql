@@ -1,0 +1,3 @@
+ALTER TABLE "conversations" ADD COLUMN "last_program_id" bigint;--> statement-breakpoint
+ALTER TABLE "conversations" ADD CONSTRAINT "conversations_last_program_id_programs_id_fk" FOREIGN KEY ("last_program_id") REFERENCES "public"."programs"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "conversations_last_program_id_idx" ON "conversations" USING btree ("last_program_id");
