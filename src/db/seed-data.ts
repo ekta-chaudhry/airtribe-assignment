@@ -1,30 +1,43 @@
 import type { Understanding } from "@/bot/understand";
 
 /**
- * Written in our own words from the company's public program pages. Fees and
- * dates are left out on purpose: they change, and the team confirms them.
+ * Written in our own words from the company's public program pages. Fees are the
+ * listed ones on the day we checked. Start dates and enrolment deadlines are
+ * left out on purpose: they change every few weeks, so the team confirms them.
  */
 export const programSummaries = [
   {
     name: "Product Management",
     source: "https://www.airtribe.live/courses/product-management-launchpad",
     checkedOn: "2026-12-16",
-    summary:
-      "Offered as AI-First Product Management. 16 weeks, about 10 to 12 hours a week, with live online classes on weekends and recordings if you miss one. Covers finding and researching problems, product strategy, writing product specs, design basics, metrics, and building AI products and prototypes. You do an assignment for each module and a final project that you present at a demo day. No MBA or technical background is needed. You get a certificate of completion, and help with resumes, mock interviews and referrals if you meet the conditions. A job is not guaranteed.",
+    summary: `Offered as AI-First Product Management.
+Length and timing: 16 weeks, about 10 to 12 hours a week. Live online classes on Saturdays and Sundays, 11 AM to 1 PM IST, and a question session on Saturdays, 5 to 6:30 PM. Attending live is recommended, not required: there are recordings, which you can watch for 1 year from the start.
+Content: finding and researching problems, product strategy, writing product specs, design basics, metrics, and building AI products and prototypes. An assignment for each module and a final project presented at a demo day.
+Who it's for: no MBA or technical background is needed.
+After it: a certificate of completion, and help with resumes, mock interviews and referrals if you meet the conditions. A job is not guaranteed.
+Fee: listed at ₹1,75,000, with a special price of ₹1,44,999 for a limited number of seats. No-cost EMI over 3, 6, 9 or 12 months. Cards, UPI and net banking work. Some partial scholarships, including up to ₹10,000 for college students.`,
   },
   {
     name: "Data Analytics",
-    source: "https://www.airtribe.live",
+    source: "https://www.airtribe.live/courses/data-analytics-launchpad",
     checkedOn: "2026-12-16",
-    summary:
-      "There was no public page for this program when we checked, so its topics, length, schedule, requirements, projects and certificate are not known here. The team can confirm them.",
+    summary: `These facts are from an earlier batch, which started in April 2024. The next batch may differ.
+Length and timing: 3 months, about 12 to 14 hours a week. Live online classes on Saturdays and Sundays, 10 AM to 1 PM IST, and a question session on Saturdays, 5 to 7 PM. Attending live is recommended, not required: there are recordings if you miss a class.
+Content: Excel, SQL, Python for data analysis, charts, and presenting findings. Weekly assignments and a final project.
+Who it's for: beginners and intermediates. A bachelor's degree is required. The page says both that programming experience is required and that it isn't, so the team should confirm that.
+After it: a certificate, 1:1 mock interviews, and help with resumes, LinkedIn and referrals. A job is not guaranteed.
+Fee: listed at ₹75,000. Credit card EMI over 3, 6 or 12 months. Cards, UPI and net banking work. Some partial scholarships, including up to ₹10,000 for college students.`,
   },
   {
     name: "Backend Engineering",
     source: "https://www.airtribe.live/courses/backend-engineering-launchpad",
     checkedOn: "2026-12-16",
-    summary:
-      "Offered as AI-First Software Engineering. 6 months, about 12 to 14 hours a week, with live online classes on weekends and recordings if you miss one. Covers backend systems, databases, system design, data structures and algorithms, and building applications with AI. You work in Java, Node.js or Python. You do an assignment for each module, build 10 projects and finish with a complete backend application. You need experience with at least one programming language, preferably JavaScript. No AI experience is needed. You get a certificate of completion, and help with resumes, mock interviews and referrals if you meet the conditions. A job is not guaranteed.",
+    summary: `Offered as AI-First Software Engineering.
+Length and timing: 6 months, about 12 to 14 hours a week. Live online classes on Saturdays and Sundays, 11 AM to 1 PM and 5 to 7 PM IST. Attending live is recommended, not required: there are recordings if you miss a class.
+Content: backend systems, databases, system design, data structures and algorithms, and building applications with AI, in Java, Node.js or Python. An assignment for each module, 10 projects, and a complete backend application at the end.
+Who it's for: you need experience with at least one programming language, preferably JavaScript. No AI experience is needed.
+After it: a certificate of completion, and help with resumes, mock interviews and referrals if you meet the conditions. A job is not guaranteed.
+Fee: listed at ₹1,75,000, with a special price of ₹1,49,999 for a limited number of seats. No-cost EMI is available. Cards, UPI and net banking work. Some partial scholarships, including up to ₹10,000 for college students.`,
   },
 ];
 

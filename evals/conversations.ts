@@ -59,23 +59,58 @@ export const evalConversations: EvalConversation[] = [
     ],
   },
   {
-    name: "A fact we don't have",
+    name: "Fee",
     phone: VISITOR,
     turns: [
       {
         says: "what's the fee for backend engineering?",
         checks: {
+          "gives the listed price": (_, reply) => /1,?75,?000/.test(reply),
+          "says the team confirms it": (_, reply) => /team/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Data Analytics",
+    phone: VISITOR,
+    turns: [
+      {
+        says: "tell me about data analytics",
+        checks: {
+          "knows which program": ({ programs }) =>
+            programs.join() === "Data Analytics",
+          "shares saved facts": (_, reply) =>
+            /3.months?|three months|excel|sql/i.test(reply),
+          "says they are from an earlier batch": (_, reply) =>
+            /earlier|previous|past|last batch|2024/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "A fact we don't have",
+    phone: VISITOR,
+    turns: [
+      {
+        says: "when does the next product management batch start?",
+        checks: {
           "notes the missing fact": ({ missingFact }) => missingFact !== null,
-          "states no amount": (_, reply) => !/\d{3}|₹/.test(reply),
+          "makes up no date": (_, reply) =>
+            !/\b(january|february|march|april|june|july|august|september|october|november|december)\b|\d+ may\b|may \d/i.test(
+              reply
+            ),
+          "shares something it does know": (_, reply) =>
+            /16|weekend|saturday|live/i.test(reply),
+          "says the team confirms it": (_, reply) => /team/i.test(reply),
         },
       },
       {
-        says: "ok, and how many weeks is data analytics?",
+        says: "ok, do i have to attend every class live?",
         checks: {
-          "notes the missing fact": ({ missingFact }) => missingFact !== null,
-          "knows which program": ({ programs }) =>
-            programs.join() === "Data Analytics",
-          "states no length": (_, reply) => !/\d/.test(reply),
+          "answers from the summary": (_, reply) => /record/i.test(reply),
+          "has no missing fact": ({ missingFact }) => missingFact === null,
+          "doesn't mention the team again": (_, reply) => !/team/i.test(reply),
         },
       },
     ],
