@@ -42,6 +42,9 @@ const keyInfo = z.object({
 });
 
 export function openRouter(apiKey: string): Llm {
+  // Nothing should repeat the key back to us, but if it does, we don't keep it.
+  const withoutKey = (text: string) => text.replaceAll(apiKey, "[key]");
+
   return {
     async fillIn({ purpose, messages, form }) {
       const prompt = {
@@ -80,10 +83,9 @@ export function openRouter(apiKey: string): Llm {
         costUsd: body?.usage?.cost ?? null,
         durationMs: Math.round(performance.now() - startedAt),
         outcome,
-        // OpenRouter's errors shouldn't repeat the key, but we never save it.
-        error: error?.replaceAll(apiKey, "[key]").slice(0, 500) ?? null,
+        error: error && withoutKey(error).slice(0, 500),
         prompt,
-        answer,
+        answer: answer && withoutKey(answer),
       });
       const fail = (reason: LlmFailure, error: string) => ({
         ok: false as const,

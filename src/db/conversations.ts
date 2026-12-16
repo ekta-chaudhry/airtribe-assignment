@@ -98,6 +98,9 @@ export async function readConversation(id: number) {
   };
 }
 
+/** The most conversations the list shows. Older ones still open by their link. */
+export const LIST_LIMIT = 100;
+
 /** The latest conversations, newest first. */
 export async function listConversations() {
   const lastMessage = getDb()
@@ -117,5 +120,5 @@ export async function listConversations() {
     .from(conversations)
     .innerJoin(contacts, eq(contacts.id, conversations.contactId))
     .orderBy(desc(conversations.id))
-    .limit(100);
+    .limit(LIST_LIMIT);
 }

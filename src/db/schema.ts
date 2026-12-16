@@ -42,6 +42,7 @@ export const contacts = pgTable(
       scale: 1,
       mode: "number",
     }),
+    // current_role is a reserved word in Postgres.
     currentRole: text("job_role"),
     enrolledProgramId: bigint("enrolled_program_id", {
       mode: "number",
@@ -84,7 +85,10 @@ export const decisions = pgTable(
     error: text(),
     createdAt: createdAt(),
   },
-  (table) => [index("decisions_conversation_id_idx").on(table.conversationId)]
+  (table) => [
+    index("decisions_conversation_id_idx").on(table.conversationId),
+    check("decisions_outcome", sql`${table.outcome} in ('replied', 'failed')`),
+  ]
 );
 
 export const messages = pgTable(

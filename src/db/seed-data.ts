@@ -17,7 +17,7 @@ export const programSummaries = [
     source: "https://www.airtribe.live",
     checkedOn: "2026-12-16",
     summary:
-      "A program for people who want to work with data. There was no public page for it when we checked, so its topics, length, schedule, requirements, projects and certificate are not known here. The team can confirm them.",
+      "There was no public page for this program when we checked, so its topics, length, schedule, requirements, projects and certificate are not known here. The team can confirm them.",
   },
   {
     name: "Backend Engineering",

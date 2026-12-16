@@ -204,6 +204,15 @@ describe("chatting", () => {
     }
   });
 
+  it("doesn't save a message that contains an OpenRouter key", async () => {
+    const chat = await startChat();
+    const response = await sendMessage(chat, `my key is ${KEY} ok?`);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("key_in_message");
+    const saved = await (await read(request("GET"), inChat(chat))).json();
+    expect(saved.messages).toHaveLength(0);
+  });
+
   it("says when a chat doesn't exist", async () => {
     for (const id of [999, "abc", "1.5", "99999999999999999999"]) {
       expect((await sendMessage(id, "hello")).status).toBe(404);

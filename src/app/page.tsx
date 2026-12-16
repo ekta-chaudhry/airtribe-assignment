@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { KeyForm } from "@/components/key-form";
 import { StartChat } from "@/components/start-chat";
-import { listConversations } from "@/db/conversations";
+import { LIST_LIMIT, listConversations } from "@/db/conversations";
 import { readyMadePeople } from "@/db/seed-data";
 import { hasKey } from "./has-key";
 
@@ -30,16 +30,24 @@ export default async function Home() {
         {conversations.length === 0 ? (
           <p>No chats yet. Start one above.</p>
         ) : (
-          <ul>
-            {conversations.map((chat) => (
-              <li key={chat.id}>
-                <Link href={`/chat/${chat.id}`}>
-                  Chat {chat.id}: {chat.name ?? "Name unknown"}, {chat.phone}
-                </Link>{" "}
-                {chat.lastMessage ?? "No messages yet"}
-              </li>
-            ))}
-          </ul>
+          <>
+            {conversations.length === LIST_LIMIT ? (
+              <p>
+                Showing the latest {LIST_LIMIT} chats. Older ones still open by
+                their link.
+              </p>
+            ) : null}
+            <ul>
+              {conversations.map((chat) => (
+                <li key={chat.id}>
+                  <Link href={`/chat/${chat.id}`}>
+                    Chat {chat.id}: {chat.name ?? "Name unknown"}, {chat.phone}
+                  </Link>{" "}
+                  {chat.lastMessage ?? "No messages yet"}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </main>

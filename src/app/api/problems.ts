@@ -37,6 +37,10 @@ const problems = {
     400,
     `Write a message of up to ${MESSAGE_LIMIT.toLocaleString("en")} characters.`,
   ],
+  key_in_message: [
+    400,
+    "This looks like an OpenRouter key, so we didn't save it: everyone can read the chats. Add it in the key box above.",
+  ],
   chat_not_found: [404, "This chat doesn't exist."],
 } as const satisfies Record<string, [status: number, message: string]>;
 

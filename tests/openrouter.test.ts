@@ -80,6 +80,9 @@ describe("calling OpenRouter", () => {
 
     expect(request().headers.get("authorization")).toBe(`Bearer ${KEY}`);
     expect(JSON.stringify(result)).not.toContain(KEY);
+
+    fakeOpenRouter(200, answer(`Your key is ${KEY}`));
+    expect(JSON.stringify(await ask())).not.toContain(KEY);
   });
 
   it.each([
