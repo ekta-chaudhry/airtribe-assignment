@@ -313,7 +313,7 @@ describe("a lead", () => {
     );
     // The team will call about that one, so a call is offered only for the other.
     expect(requests[0].messages[0].content).toContain(
-      "If they ask about Product Management without wanting to join yet"
+      "If they ask about Product Management, or you suggest it,"
     );
     expect(await listLeads()).toHaveLength(1);
   });

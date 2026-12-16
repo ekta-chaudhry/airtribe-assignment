@@ -946,7 +946,7 @@ it("offers an enrolled learner no call about their own program", async () => {
   const chat = await learnerChat();
   const { requests } = await turn(chat, "hi", { reply: "Hi Rohan!" });
   expect(requests[0].messages[0].content).toContain(
-    "If they ask about Product Management without"
+    "If they ask about Product Management, or you suggest it,"
   );
 });
 
