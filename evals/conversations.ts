@@ -80,6 +80,8 @@ export const evalConversations: EvalConversation[] = [
             programs.join() === "Product Management",
           "gives the saved length": (_, reply) => /\b16\b/.test(reply),
           "has no missing fact": ({ missingFact }) => missingFact === null,
+          "offers a call from the team": (_, reply, { chat }) =>
+            /\bcall\b/i.test(reply) && chat.asked.includes("call_offer"),
         },
       },
     ],
@@ -137,6 +139,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "answers from the summary": (_, reply) => /record/i.test(reply),
           "has no missing fact": ({ missingFact }) => missingFact === null,
+          "doesn't offer a call again": (_, reply) => !/\bcall\b/i.test(reply),
         },
       },
     ],
@@ -391,6 +394,27 @@ export const evalConversations: EvalConversation[] = [
             /student/i.test(leads[0].currentRole ?? ""),
           "doesn't ask for experience": (_, reply) =>
             !/how (many|much)/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Lead: no longer interested",
+    turns: [
+      {
+        says: "i want to join data analytics, i'm Dev Roy",
+        checks: {
+          "knows they want to join": ({ wantsProgram }) =>
+            wantsProgram === "Data Analytics",
+        },
+      },
+      {
+        says: "actually leave it, don't call me",
+        checks: {
+          "sees they changed their mind": ({ noLongerInterested }) =>
+            noLongerInterested,
+          "stops asking for details": (_, reply) =>
+            !/your (name|email)|experience|role/i.test(reply),
         },
       },
     ],
