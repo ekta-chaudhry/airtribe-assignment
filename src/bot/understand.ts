@@ -24,6 +24,8 @@ export type Issue = {
   category: Category;
   summary: string;
   isClear: boolean;
+  /** False if they said nothing new about a ticket it already has. */
+  saysMore: boolean;
 };
 
 export type Understanding = {
@@ -78,6 +80,11 @@ export function understand(llm: AskLlm, situation: Situation) {
             .describe(
               "True if it says what is broken, such as 'can't log in' or 'payment failed'. False for 'it's not working'."
             ),
+          saysMore: z
+            .boolean()
+            .describe(
+              "True for a new problem, and if they just told more about one on a ticket, or that it still happens. False for thanks, for asking when it's solved, and if they wrote about something else."
+            ),
         })
       )
       .describe(
@@ -121,17 +128,18 @@ export function understand(llm: AskLlm, situation: Situation) {
     callTime: given(
       `When they want to be called, with a real date. Exactly one of "${nextCallTimes(situation.now).join('" and "')}" if it fits, or a label they copied. Else like "Fri 18 Dec, after 7 PM".`
     ),
+    // The LLM never sees this rule: it isn't part of the form we send.
+    reply: z
+      .string()
+      .refine((text) => text.trim() !== "", "The reply is blank")
+      .describe("The reply to send."),
+    // Asked after the reply, so they describe the one it really wrote.
     asksWhichProgram: z
       .boolean()
       .describe("True if your reply asks which program they want."),
     offersCall: z
       .boolean()
       .describe("True if your reply offers a call from the team."),
-    // The LLM never sees this rule: it isn't part of the form we send.
-    reply: z
-      .string()
-      .refine((text) => text.trim() !== "", "The reply is blank")
-      .describe("The reply to send."),
   });
   const messages: LlmRequest<unknown>["messages"] = [
     { role: "system", content: instructions(situation) },
@@ -152,6 +160,8 @@ function instructions(situation: Situation) {
     ? `${nameOf(person.enrolledProgramId)}, Cohort ${person.cohort}`
     : "none";
 
+  // What changes from chat to chat comes last. The LLM provider charges much
+  // less for a beginning it has just seen.
   return `You reply to people who message a company that runs live, cohort-based programs. Fill in the form for everything they wrote since your last reply.
 
 How to write:
@@ -165,17 +175,15 @@ Answering, which always comes first:
 - Share the facts that answer their question. If the answer isn't there, share the closest ones instead, such as the length and class days if they ask for a start date, and say the team can confirm the missing part.
 - If the facts you share are from an earlier batch, say so.
 - Give a fee as the listed price when we last checked, and say the team confirms today's price.
-- If they go off topic, say politely that you can't help with that, then offer to help with the programs or with a problem as a learner.
+- If they go off topic, say politely that you can't help with that, then offer to help with the programs, or if something isn't working for them.
 
 Joining a program:
 - The only way to join is a call from the team. There is no sign-up page, form or link.
-- ${callOffer(situation)}
 - If they want to join or want a call and nothing in this chat shows which program, ask that first. Then ask for the details marked missing below, one or two at a time, but not for one they just gave. Never ask for their phone number or when to call.
 - If the team already has their details for that program, say so and ask for nothing.
 
 Problems, such as logging in, a payment or a recording:
 - The support team solves these. Don't give advice or say what happens next.
-- ${vagueProblem(situation)}
 
 ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})\n${program.summary}`).join("\n\n")}
 
@@ -191,7 +199,11 @@ Time now: ${timeInIndia(now)} in India
 The team already has their details for: ${leads.map((lead) => nameOf(lead.programId)).join(", ") || "none"}
 
 # Their tickets in this chat
-${tickets.map(({ id, category, summary }) => `${ticketNumber(id)} (${category}): ${summary}`).join("\n") || "none"}`;
+${tickets.map(({ id, category, summary }) => `${ticketNumber(id)} (${category}): ${summary}`).join("\n") || "none"}
+
+# Right now
+- ${callOffer(situation)}
+- ${vagueProblem(situation)}`;
 }
 
 /** Our code asks about a vague problem once, and then makes a ticket of it. */

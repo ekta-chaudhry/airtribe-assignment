@@ -45,6 +45,7 @@ const cantLogIn = {
   category: "Login" as const,
   summary: "Can't log in to the dashboard",
   isClear: true,
+  saysMore: true,
 };
 
 const failedPayment = {
@@ -52,6 +53,7 @@ const failedPayment = {
   category: "Payment" as const,
   summary: "Payment failed but the money was taken",
   isClear: true,
+  saysMore: true,
 };
 
 beforeEach(async () => {
@@ -105,6 +107,7 @@ describe("a vague problem", () => {
     category: "Other" as const,
     summary: "Something isn't working",
     isClear: false,
+    saysMore: true,
   };
   const question = "Sorry! What exactly isn't working?";
 
@@ -227,6 +230,7 @@ describe("writing again after a ticket", () => {
     category: "Recording" as const,
     summary: "Week 3 recording is missing",
     isClear: true,
+    saysMore: true,
   };
 
   async function chatWithTicket() {
@@ -276,6 +280,20 @@ describe("writing again after a ticket", () => {
     ]);
   });
 
+  it("stays as it is when they say nothing more about it", async () => {
+    const chat = await chatWithTicket();
+    const { requests, reply } = await turn(chat, "ok thanks", {
+      // The LLM likes to repeat the ticket it sees.
+      issues: [{ ...week3, ticket: "T-1001", saysMore: false }],
+      reply: "You're welcome!",
+    });
+    expect(requests).toHaveLength(1);
+    expect(reply.text).toBe("You're welcome!");
+    expect(await listTickets()).toMatchObject([
+      { messages: [{ text: "the week 3 recording is missing" }] },
+    ]);
+  });
+
   it("makes a new ticket for a different problem of the same kind", async () => {
     const chat = await chatWithTicket();
     const { reply } = await turn(
@@ -320,6 +338,7 @@ describe("writing again after a ticket", () => {
             category: "Other",
             summary: "Can't see something",
             isClear: false,
+            saysMore: true,
           },
         ],
         reply: "Ok",

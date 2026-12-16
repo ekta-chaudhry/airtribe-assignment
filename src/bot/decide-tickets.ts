@@ -74,6 +74,7 @@ export function decideTickets(
     // Not "new" and not a ticket of this chat: unclear, so the latest one.
     const ticket = named ?? (number === "new" ? null : tickets.at(-1));
 
+    if (named && !issue.saysMore) continue;
     if (ticket) {
       const step =
         steps.find(({ ticketId }) => ticketId === ticket.id) ??

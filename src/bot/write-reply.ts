@@ -102,13 +102,13 @@ function results(
   for (const { number, status, summary } of tickets) {
     if (status === "updated") {
       found.push({
-        forTheLlm: `What they just wrote was added to their ticket ${number}: ${summary}. Mention the number.`,
+        forTheLlm: `You added what they just wrote to their ticket ${number}. Say so in a few words, with the number.`,
         fixed: `I've added this to ticket ${number}.`,
       });
       continue;
     }
     found.push({
-      forTheLlm: `Ticket ${number} was created for a problem they reported: ${summary}. Give them the number. The support team will look into it.`,
+      forTheLlm: `You created ticket ${number} for their problem: ${summary}. After a few kind words about it, give them the number and say the support team will look into it.`,
       fixed: `I've created ticket ${number}: ${summary}. The support team will look into it.`,
     });
   }

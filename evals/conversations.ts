@@ -536,6 +536,8 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "answers without touching the ticket": (_, reply, { tickets }) =>
             /live/i.test(reply) && tickets[0].messages.length === 1,
+          "saves that it offered a call": (_, reply, { chat }) =>
+            chat.asked.includes("call_offer") === /\bcall\b/i.test(reply),
         },
       },
       {
@@ -714,7 +716,10 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "creates the lead": (_, __, { leads }) =>
             leads.length === 1 && leads[0].email === "kabir.anand@example.com",
-          "keeps one ticket": (_, __, { tickets }) => tickets.length === 1,
+          "leaves the ticket alone": (_, reply, { tickets }) =>
+            tickets.length === 1 &&
+            tickets[0].messages.length === 2 &&
+            !/T-\d/.test(reply),
         },
       },
     ],
