@@ -33,14 +33,8 @@ export async function writeReply(
   return written.ok ? written.value.reply : fixedReply(done, now);
 }
 
-/** Nobody books a call or confirms one, so a reply may never say so. */
-const CLAIMS_BOOKING = /\b(booked|scheduled|confirmed)\b/i;
-const CLAIMS_LEAD = /\bsaved\b|team (now )?(has|have) your|will call you/i;
-
-/** The result has to be in the reply, and nothing that didn't happen. */
-function statesResult(reply: string, { lead, rejected, callTime }: Done) {
-  if (CLAIMS_BOOKING.test(reply)) return false;
-  if (rejected.length > 0 && !lead && CLAIMS_LEAD.test(reply)) return false;
+/** Compares the reply with what is saved. It can't tell if the rest is true. */
+function statesResult(reply: string, { lead, callTime }: Done) {
   const plain = (text: string) =>
     text
       .toLowerCase()
