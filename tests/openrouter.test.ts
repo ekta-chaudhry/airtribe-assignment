@@ -68,9 +68,38 @@ describe("calling OpenRouter", () => {
       max_tokens: 600,
       reasoning: { effort: "none" },
       provider: { require_parameters: true },
+      // The same for every chat, so a call finds what earlier ones cached.
+      session_id: "understand",
       response_format: { type: "json_schema", json_schema: { strict: true } },
     });
     expect(call.prompt).toEqual(body);
+  });
+
+  it("marks where the part that every chat shares ends, so it costs less", async () => {
+    const request = fakeOpenRouter(200, answer('{"mood":"good"}'));
+    await openRouter(KEY).fillIn({
+      purpose: "understand",
+      shared: "The rules.",
+      messages: [
+        { role: "system", content: "The rules. It is 5 PM." },
+        { role: "user", content: "hello" },
+      ],
+      form,
+    });
+    expect(JSON.parse(request().body as string).messages).toEqual([
+      {
+        role: "system",
+        content: [
+          {
+            type: "text",
+            text: "The rules.",
+            prompt_cache_breakpoint: { mode: "explicit" },
+          },
+          { type: "text", text: " It is 5 PM." },
+        ],
+      },
+      { role: "user", content: "hello" },
+    ]);
   });
 
   it("sends the key in a header and never returns it", async () => {
@@ -107,9 +136,18 @@ describe("calling OpenRouter", () => {
     expect(await ask()).toMatchObject({ ok: false, reason });
   });
 
+  it("knows when the LLM declines: it writes a sentence instead of the form", async () => {
+    fakeOpenRouter(200, answer("I'm sorry, but I can't assist with that."));
+    expect(await ask()).toMatchObject({
+      ok: false,
+      reason: "declined",
+      call: { outcome: "declined", costUsd: 0.000165 },
+    });
+  });
+
   it.each([
-    ["isn't JSON", answer("Sure! I can help.")],
     ["doesn't fit the form", answer('{"mood":"confused"}')],
+    ["is broken", answer('{"mood":"go')],
     ["is empty", answer(null)],
     ["was cut off", answer('{"mood":"good"}', "length")],
   ])(

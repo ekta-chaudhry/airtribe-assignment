@@ -59,6 +59,7 @@ function situation(
     programs,
     leads: [],
     tickets: [],
+    earlierTickets: [],
     history,
     unanswered: history.slice(-1),
     ...known,
@@ -72,6 +73,7 @@ function situation(
       currentRole: null,
       enrolledProgramId: null,
       cohort: null,
+      optedOutAt: null,
       createdAt: new Date(),
       ...person,
     },
@@ -92,6 +94,8 @@ const nothingDone: Done = {
   rejected: [],
   missing: [],
   lead: null,
+  corrected: [],
+  optedOut: null,
   callTime: null,
   asks: [],
   asksToJoin: null,
@@ -211,6 +215,63 @@ const cases: {
         },
       },
     },
+  },
+  {
+    name: "Corrects an email after the lead, and asks for someone else",
+    situation: situation(
+      [
+        ["contact", "accountant, 3 years"],
+        ["bot", "The team will call you about Data Analytics."],
+        [
+          "contact",
+          "my email is meera.i@example.com. my brother wants to join too",
+        ],
+      ],
+      {
+        programId: dataAnalytics.id,
+        leads: [
+          {
+            id: 1,
+            programId: dataAnalytics.id,
+            callTime: null,
+            messageId: "0",
+          },
+        ],
+        asked: ["call_offer"],
+      },
+      {
+        name: "Meera Iyer",
+        email: "meera.iyer@example.com",
+        yearsOfExperience: 3,
+        currentRole: "Accountant",
+      }
+    ),
+    then: {
+      answers: null,
+      done: {
+        ...nothingDone,
+        saved: ["email"],
+        corrected: [{ detail: "email", value: "meera.i@example.com" }],
+      },
+    },
+  },
+  {
+    name: "An upset learner comes back, asks about a ticket and for a person",
+    situation: situation(
+      [
+        [
+          "contact",
+          "3 days and nothing!! what about my ticket? get me a human",
+        ],
+      ],
+      { earlierTickets: [failedPayment] },
+      {
+        name: "Rohan Mehta",
+        enrolledProgramId: dataAnalytics.id,
+        cohort: 12,
+        optedOutAt: new Date(),
+      }
+    ),
   },
 ];
 

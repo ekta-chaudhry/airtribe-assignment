@@ -313,7 +313,7 @@ describe("a lead", () => {
     );
     // The team will call about that one, so a call is offered only for the other.
     expect(requests[0].messages[0].content).toContain(
-      "If they ask about Product Management without wanting to join yet"
+      "If they ask about Product Management, or you suggest it,"
     );
     expect(await listLeads()).toHaveLength(1);
   });
@@ -804,5 +804,152 @@ describe("the time for a call", () => {
     expect(requests).toHaveLength(1);
     expect(reply.choices).toBeNull();
     expect(await listLeads()).toMatchObject([{ callTime: null }]);
+  });
+});
+
+describe("someone who asks not to be called", () => {
+  const optsOut = {
+    optsOut: true,
+    noLongerInterested: true,
+    reply: "No problem!",
+  };
+
+  it("has their lead marked, and is offered no call after that", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    expect(await listLeads()).toMatchObject([{ optedOutAt: null }]);
+
+    await turn(chat, "please don't call me", optsOut);
+    expect(await listLeads()).toMatchObject([
+      { name: "Asha Verma", optedOutAt: expect.any(Date) },
+    ]);
+
+    const later = await newChat();
+    const { requests } = await turn(later, "is product management live?", {
+      reply: "Yes, on weekends.",
+    });
+    expect(requests[0].messages[0].content).toContain(
+      "They asked not to be called, so don't offer a call."
+    );
+    expect(await listLeads()).toMatchObject([{ optedOutAt: expect.any(Date) }]);
+  });
+
+  it("can be called again once they ask to join", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    await turn(chat, "please don't call me", optsOut);
+    await turn(await newChat(), "ok I do want to join data analytics", {
+      wantsProgram: "Data Analytics",
+      reply: "The team already has your details for it.",
+    });
+    expect(await listLeads()).toMatchObject([{ optedOutAt: null }]);
+  });
+
+  it("is promised no call when they join anyway", async () => {
+    const { requests, reply, saved } = await turn(
+      await newChat(),
+      "everything, but email me, don't call",
+      { ...everything, optsOut: true },
+      readBack
+    );
+    const told = requests[1].messages[0].content;
+    expect(told).toContain("They asked not to be called");
+    expect(told).not.toContain("will call them");
+    expect(told).not.toContain("Which time for the call");
+    expect(reply.choices).toBeNull();
+    expect(saved.decisions[0].done!.optedOut).toBe("now");
+    expect(await listLeads()).toMatchObject([{ optedOutAt: expect.any(Date) }]);
+  });
+
+  it("hears that it was noted when something else happened too", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me, email asha.v@example.com",
+      { ...optsOut, details: { email: "asha.v@example.com" } },
+      { reply: "We won't call. Your email is now asha.v@example.com." }
+    );
+    expect(requests[1].messages[0].content).toContain(
+      "They asked not to be called"
+    );
+  });
+
+  it("can be called again once they name a time for it", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    await turn(chat, "please don't call me", optsOut);
+    await turn(
+      chat,
+      "ok, any time is fine",
+      { callTime: "Any time", reply: "Great!" },
+      { reply: "Noted: any time." }
+    );
+    expect(await listLeads()).toMatchObject([
+      { optedOutAt: null, callTime: "Any time" },
+    ]);
+  });
+
+  it("isn't someone who only says maybe later", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    await turn(chat, "maybe later", { reply: "Sure, whenever you like." });
+    expect(await listLeads()).toMatchObject([{ optedOutAt: null }]);
+  });
+});
+
+describe("a detail corrected after the lead exists", () => {
+  const newEmail = {
+    details: { email: "asha.v@example.com" },
+    reply: "Thanks!",
+  };
+
+  async function chatWithLead() {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    return chat;
+  }
+
+  it("shows on the lead, and the reply says what it is now", async () => {
+    const { requests, reply } = await turn(
+      await chatWithLead(),
+      "my email is asha.v@example.com",
+      newEmail,
+      { reply: "Done, your email is now asha.v@example.com." }
+    );
+    expect(requests[1].messages[0].content).toContain("asha.v@example.com");
+    expect(reply.text).toBe("Done, your email is now asha.v@example.com.");
+    expect(await listLeads()).toMatchObject([{ email: "asha.v@example.com" }]);
+  });
+
+  it("is stated by a fixed sentence if the second call leaves it out", async () => {
+    const { reply } = await turn(
+      await chatWithLead(),
+      "call me on 91234 56789, and it's 4 years",
+      { details: { phone: "91234 56789", yearsOfExperience: 4 }, reply: "Ok" },
+      { reply: "Done, I've changed that." },
+      { reply: "Done, I've changed that." }
+    );
+    expect(reply.text).toContain("phone number is now +91 91234 56789");
+    expect(reply.text).toContain("years of experience is now 4");
+  });
+
+  it("needs no second call if it is what we already have", async () => {
+    const { requests } = await turn(
+      await chatWithLead(),
+      "asha@example.com, right?",
+      { details: { email: "asha@example.com" }, reply: "Yes, that's right." }
+    );
+    expect(requests).toHaveLength(1);
+  });
+
+  it("needs no second call before there is a lead", async () => {
+    const chat = await newChat();
+    await turn(chat, "I'm Asha", { details: { name: "Asha" }, reply: "Hi!" });
+    const { requests } = await turn(chat, "Asha Verma, actually", {
+      details: { name: "Asha Verma" },
+      reply: "Thanks, Asha!",
+    });
+    expect(requests).toHaveLength(1);
   });
 });

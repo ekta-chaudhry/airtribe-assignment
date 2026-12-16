@@ -52,6 +52,7 @@ const onlyAsked = {
     currentRole: null,
   },
   noLongerInterested: false,
+  optsOut: false,
   callTime: null,
   asksWhichProgram: false,
   offersCall: false,

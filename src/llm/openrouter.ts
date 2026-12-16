@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Llm, LlmCall, LlmFailure } from ".";
+import type { Llm, LlmCall, LlmFailure, LlmRequest } from ".";
 
 const API = "https://openrouter.ai/api/v1";
 /** The most time one call may take. */
@@ -47,13 +47,17 @@ export function openRouter(apiKey: string): Llm {
   const withoutKey = (text: string) => text.replaceAll(apiKey, "[key]");
 
   return {
-    async fillIn({ purpose, messages, form, timeoutMs }) {
+    async fillIn({ purpose, messages, shared, form, timeoutMs }) {
       const prompt = {
         model: model(),
-        messages,
+        messages: markShared(messages, shared),
         max_tokens: MAX_OUTPUT_TOKENS,
         reasoning: { effort: "none" },
         provider: { require_parameters: true },
+        // Sends every chat's calls to the same provider, where the beginning
+        // they share is kept. By itself OpenRouter goes by the first message,
+        // and ours changes with every reply.
+        session_id: purpose,
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -101,13 +105,41 @@ export function openRouter(apiKey: string): Llm {
       if (choice?.finish_reason === "length") {
         return fail("invalid_answer", "The answer was cut off");
       }
-      const value = form.safeParse(parseJson(answer));
+      const filledIn = parseJson(answer);
+      // A form that is only broken starts with a bracket.
+      if (filledIn === null && answer && /^\s*[^\s{]/.test(answer)) {
+        return fail("declined", "It wrote a sentence instead of the form");
+      }
+      const value = form.safeParse(filledIn);
       if (!value.success) {
         return fail("invalid_answer", z.prettifyError(value.error));
       }
       return { ok: true, value: value.data, call: call("ok", null) };
     },
   };
+}
+
+/** Splits the first message where the part that every chat shares ends. */
+function markShared(
+  messages: LlmRequest<unknown>["messages"],
+  shared: string | undefined
+) {
+  const [first, ...rest] = messages;
+  if (!shared || !first.content.startsWith(shared)) return messages;
+  return [
+    {
+      role: first.role,
+      content: [
+        {
+          type: "text",
+          text: shared,
+          prompt_cache_breakpoint: { mode: "explicit" },
+        },
+        { type: "text", text: first.content.slice(shared.length) },
+      ],
+    },
+    ...rest,
+  ];
 }
 
 /** Asks OpenRouter whether a key works. This costs nothing. */

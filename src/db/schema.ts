@@ -56,6 +56,8 @@ export const contacts = pgTable(
       mode: "number",
     }).references(() => programs.id),
     cohort: integer(),
+    /** When they asked not to be called. Empty again once they ask to join or be called. */
+    optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -107,7 +109,7 @@ export const decisions = pgTable(
     conversationId: bigint("conversation_id", { mode: "number" })
       .notNull()
       .references(() => conversations.id),
-    /** What the LLM understood, without its reply. Empty when it failed. */
+    /** What the LLM understood, without its reply. Empty when it failed or declined. */
     understood: jsonb().$type<Understanding>(),
     /** What our code then saved, refused or created. */
     done: jsonb().$type<Done>(),

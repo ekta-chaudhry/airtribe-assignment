@@ -41,6 +41,8 @@ export type Decision = {
   offersCall: boolean;
   /** The programs they ask about that a call can be about. */
   callAbout: string[];
+  /** What they asked about being called. Null if they said nothing about it. */
+  contactWish: "dont_call" | "call_again" | null;
   tickets: TicketStep[];
   /** An issue the draft asks about, which we may do only once. */
   vagueIssue: VagueIssue | null;
@@ -118,11 +120,15 @@ export function decide(
   for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
     if (profile[key] === person[key]) delete profile[key];
   }
-  const { noLongerInterested, offersCall } = understood;
-  const wanted = programs.find((program) => program.name === wantsProgram);
-  const earlier = noLongerInterested
-    ? { programId: null, callTime: null }
-    : situation;
+  const { noLongerInterested, optsOut, offersCall } = understood;
+  // There is never a lead for the program they are already in.
+  const wanted = programs.find(
+    ({ id, name }) => name === wantsProgram && id !== person.enrolledProgramId
+  );
+  const earlier =
+    noLongerInterested || optsOut
+      ? { programId: null, callTime: null }
+      : situation;
   const stillAhead =
     earlier.callTime && !hasPassed(earlier.callTime, now)
       ? earlier.callTime
@@ -137,7 +143,17 @@ export function decide(
       given.some((value) => text.toLowerCase().includes(value))
     ) ?? unanswered.at(-1)!;
 
-  const programId = wanted?.id ?? earlier.programId;
+  const wantedId = wanted?.id ?? earlier.programId;
+  const programId = wantedId === person.enrolledProgramId ? null : wantedId;
+
+  const contactWish = optsOut
+    ? "dont_call"
+    : wanted || callTime
+      ? "call_again"
+      : null;
+  const mayBeCalled = person.optedOutAt
+    ? contactWish === "call_again"
+    : contactWish !== "dont_call";
 
   return {
     profile,
@@ -145,10 +161,12 @@ export function decide(
     programId,
     callTime,
     knownCallTime: callTime ?? stillAhead,
-    offersCall: offersCall && !situation.asked.includes("call_offer"),
+    offersCall:
+      offersCall && mayBeCalled && !situation.asked.includes("call_offer"),
     callAbout: programsToOffer(situation)
       .map(({ name }) => name)
       .filter((name) => understood.programs.includes(name)),
+    contactWish,
     ...tickets,
     isJoining:
       wanted !== undefined ||

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { count, max, sql, sum } from "drizzle-orm";
+import { count, eq, max, sql, sum } from "drizzle-orm";
 import { replyTo } from "../src/bot";
 import { getDb } from "../src/db";
 import {
@@ -12,16 +12,19 @@ import {
 import { migrateDatabase } from "../src/db/migrate";
 import { listLeads } from "../src/db/leads";
 import { listTickets } from "../src/db/tickets";
-import { contacts, llmCalls } from "../src/db/schema";
+import { contacts, llmCalls, programs } from "../src/db/schema";
 import { seed } from "../src/db/seed";
+import { readyMadePeople } from "../src/db/seed-data";
 import { openRouter } from "../src/llm";
+import { normalizePhone } from "../src/phone";
+import { nothing } from "../tests/helpers";
 import { evalConversations } from "./conversations";
 
 /**
  * Runs scripted conversations with the real LLM, through the same entry
  * function as the app. This costs money, so it needs a spending limit:
  *
- *   npm run evals -- --limit 2 [part of a conversation's name]
+ *   npm run evals -- --limit 2 ["part of a conversation's name" ...]
  *
  * The limit is in US dollars and covers every eval run so far, because the
  * evals keep their calls in a database of their own.
@@ -31,7 +34,7 @@ async function main() {
   const limitAt = args.indexOf("--limit");
   const limit = limitAt < 0 ? NaN : Number(args[limitAt + 1]);
   if (!(limit > 0)) return stop("Add a spending limit, such as --limit 2");
-  const [wanted = ""] = args.toSpliced(limitAt, 2);
+  const wanted = args.toSpliced(limitAt, 2);
 
   // Read from the file only. A key in the shell may belong to another project.
   const apiKey = parseEnv(
@@ -42,10 +45,12 @@ async function main() {
     process.env.EVAL_DATABASE_URL ??
     "postgresql://localhost:5432/airtribe_evals";
 
-  const chosen = evalConversations.filter(({ name }) =>
-    name.toLowerCase().includes(wanted.toLowerCase())
+  const chosen = evalConversations.filter(
+    ({ name }) =>
+      wanted.length === 0 ||
+      wanted.some((part) => name.toLowerCase().includes(part.toLowerCase()))
   );
-  if (chosen.length === 0) return stop(`No conversation matches "${wanted}"`);
+  if (chosen.length === 0) return stop("No conversation matches");
 
   await migrateDatabase();
   await seed();
@@ -57,7 +62,8 @@ async function main() {
   for (const { name, phone, turns } of chosen) {
     console.log(`\n## ${name}`);
     const costBefore = (await spent()).costUsd;
-    const from = phone ?? (await newNumber());
+    const from = await newNumber();
+    if (phone) await copyPerson(phone, from);
     let conversationId = await newChat(from);
 
     for (const { says, inNewChat, checks } of turns) {
@@ -81,7 +87,7 @@ async function main() {
       );
 
       console.log(`Person: ${[says].flat().join("\n        ")}`);
-      if (result.status !== "replied" || !saved || !decision?.understood) {
+      if (result.status !== "replied" || !saved || !decision) {
         failed += Object.keys(checks).length;
         console.log(`FAIL  no reply: ${decision?.calls.at(-1)?.error}`);
         continue;
@@ -92,12 +98,15 @@ async function main() {
       console.log(`        ${JSON.stringify(decision.understood)}`);
       console.log(`        ${JSON.stringify(decision.done)}`);
       for (const [check, passes] of Object.entries(checks)) {
-        const ok = passes(decision.understood, reply, {
-          chat: saved,
-          leads,
-          tickets,
-          choices,
-        });
+        // Nothing was understood if the LLM declined to answer.
+        const ok =
+          (decision.understood || decision.error === "declined") &&
+          passes(decision.understood ?? nothing, reply, {
+            chat: saved,
+            leads,
+            tickets,
+            choices,
+          });
         if (ok) passed++;
         else failed++;
         console.log(`${ok ? "ok   " : "FAIL "} ${check}`);
@@ -128,6 +137,29 @@ async function newChat(phone: string) {
   const chat = await startConversation(phone);
   if (!chat) throw new Error(`Not a valid phone number: ${phone}`);
   return chat.conversationId;
+}
+
+/** The same person under another number, without their chats and tickets. */
+async function copyPerson(phone: string, to: string) {
+  const ready = readyMadePeople.find(
+    (person) => person.phone === normalizePhone(phone)
+  );
+  if (!ready) throw new Error(`Not a ready-made person: ${phone}`);
+  const { name, email, yearsOfExperience, currentRole, enrolled } = ready;
+  const program = enrolled
+    ? await getDb().query.programs.findFirst({
+        where: eq(programs.name, enrolled.program),
+      })
+    : undefined;
+  await getDb().insert(contacts).values({
+    phone: to,
+    name,
+    email,
+    yearsOfExperience,
+    currentRole,
+    enrolledProgramId: program?.id,
+    cohort: enrolled?.cohort,
+  });
 }
 
 /** Nobody has used it in an earlier run, so the bot knows nothing about them. */

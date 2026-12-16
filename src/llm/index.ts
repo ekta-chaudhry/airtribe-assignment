@@ -5,7 +5,9 @@ export type LlmFailure =
   | "out_of_credit"
   | "timeout"
   | "unavailable"
-  | "invalid_answer";
+  | "invalid_answer"
+  /** It wrote a sentence instead of filling in the form. */
+  | "declined";
 export type LlmOutcome = "ok" | LlmFailure;
 
 /** What we keep about every call, including failed ones. */
@@ -26,6 +28,11 @@ export type LlmCall = {
 export type LlmRequest<T> = {
   purpose: string;
   messages: { role: "system" | "user" | "assistant"; content: string }[];
+  /**
+   * How the first message begins in every chat. The provider charges much less
+   * for a beginning it has seen, if we mark where it ends.
+   */
+  shared?: string;
   /** The form the LLM must fill in. */
   form: z.ZodType<T>;
   /** The most time the call may take. */

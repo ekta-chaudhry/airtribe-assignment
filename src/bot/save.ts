@@ -17,6 +17,10 @@ export type Done = {
   missing: Missing[];
   /** A lead this reply created, or found although it didn't know of one. */
   lead: LeadResult | null;
+  /** Details they changed after there was a lead, with the new value. */
+  corrected: Corrected[];
+  /** Set if they asked not to be called, so the reply can't promise a call. */
+  optedOut: "now" | "before" | null;
   /** A call time added to a lead that was already there. */
   callTime: string | null;
   /** What this reply asks that may be asked only once in a chat. */
@@ -26,6 +30,8 @@ export type Done = {
   /** What a call offer in a rewritten reply is about. */
   callAbout: string[];
 };
+
+export type Corrected = { detail: Exclude<Missing, "program">; value: string };
 
 type LeadResult = { program: string } & (
   | { status: "already_there" }
@@ -50,8 +56,16 @@ export async function save(
   const { conversationId, person, programs, unanswered } = situation;
   const { profile, rejected, programId, callTime } = decision;
   const saved = Object.keys(profile);
-  if (saved.length > 0) {
-    await tx.update(contacts).set(profile).where(eq(contacts.id, person.id));
+  const changes: Partial<typeof contacts.$inferInsert> = { ...profile };
+  const { contactWish } = decision;
+  if (contactWish === "dont_call" && !person.optedOutAt) {
+    changes.optedOutAt = new Date();
+  }
+  if (contactWish === "call_again" && person.optedOutAt) {
+    changes.optedOutAt = null;
+  }
+  if (Object.keys(changes).length > 0) {
+    await tx.update(contacts).set(changes).where(eq(contacts.id, person.id));
   }
   await tx
     .update(conversations)
@@ -69,6 +83,13 @@ export async function save(
     rejected,
     missing: [],
     lead: null,
+    corrected: [],
+    optedOut:
+      contactWish === "dont_call"
+        ? "now"
+        : person.optedOutAt && !contactWish
+          ? "before"
+          : null,
     callTime: null,
     asks: [],
     asksToJoin: null,
@@ -100,6 +121,11 @@ export async function save(
           ? createdLead(program, result.person, lead.callTime)
           : { status: "already_there", program };
     }
+  }
+
+  // A lead created just now is read back with every detail.
+  if (situation.leads.length > 0 && done.lead?.status !== "created") {
+    done.corrected = correctedDetails(profile);
   }
 
   if (callTime && lead && lead.callTime !== callTime) {
@@ -147,6 +173,22 @@ function nextQuestion(
   return offersCall ? ask("call_offer") : ask();
 }
 
+function correctedDetails(profile: Decision["profile"]): Corrected[] {
+  const { name, email, preferredPhone, yearsOfExperience, currentRole } =
+    profile;
+  const values = {
+    name,
+    email,
+    phone: preferredPhone && formatPhone(preferredPhone),
+    yearsOfExperience: yearsOfExperience?.toString(),
+    currentRole,
+  };
+  return (Object.keys(values) as (keyof typeof values)[]).flatMap((detail) => {
+    const value = values[detail];
+    return value ? [{ detail, value }] : [];
+  });
+}
+
 /** A lead has all six details, so none of these is empty. */
 const createdLead = (
   program: string,
@@ -164,8 +206,15 @@ const createdLead = (
 });
 
 /** Whether something happened that the draft couldn't know (ADR 0002). */
-export const changesTheReply = ({ tickets, rejected, lead, callTime }: Done) =>
+export const changesTheReply = ({
+  tickets,
+  rejected,
+  lead,
+  corrected,
+  callTime,
+}: Done) =>
   tickets.length > 0 ||
   rejected.length > 0 ||
+  corrected.length > 0 ||
   lead !== null ||
   callTime !== null;

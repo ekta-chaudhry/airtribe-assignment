@@ -9,9 +9,9 @@ export function choicesFor(
   { asksWhichProgram, wantsProgram }: Understanding,
   { programs, now }: Situation
 ): string[] | null {
-  const { lead, rejected, asksToJoin } = done;
+  const { lead, rejected, optedOut, asksToJoin } = done;
   const asksForTime =
-    (lead?.status === "created" && !lead.callTime) ||
+    (lead?.status === "created" && !lead.callTime && !optedOut) ||
     rejected.some(({ detail }) => detail === "callTime");
   if (asksForTime) return nextCallTimes(now);
   const asksForProgram = changesTheReply(done)
