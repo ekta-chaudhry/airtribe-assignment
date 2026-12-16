@@ -102,7 +102,7 @@ export async function replyTo(
     });
   }
 
-  const { answers, next, ...understood } = result.value;
+  const { answers, next, language, ...understood } = result.value;
   const decision = decide(understood, situation);
 
   const finish = async (
@@ -149,7 +149,10 @@ export async function replyTo(
 
   // If this server stops here, the messages are still unanswered. The next
   // reply covers them, and knows what is already saved.
-  const reply = await writeReply(limitedLlm, situation, saved.done, answers);
+  const reply = await writeReply(limitedLlm, situation, saved.done, {
+    answers,
+    language,
+  });
   return db.transaction((tx) => finish(tx, saved.done, reply));
 }
 

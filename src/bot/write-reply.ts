@@ -15,7 +15,7 @@ export async function writeReply(
   llm: AskLlm,
   { history, now, tickets }: Situation,
   done: Done,
-  answers: string | null
+  { answers, language }: { answers: string | null; language: string }
 ): Promise<string> {
   const numbers = [
     ...tickets.map(({ id }) => ticketNumber(id)),
@@ -33,7 +33,7 @@ export async function writeReply(
       .describe("The reply to send."),
   });
   const messages: LlmRequest<unknown>["messages"] = [
-    { role: "system", content: instructions(done, answers, now) },
+    { role: "system", content: instructions(done, answers, language, now) },
     ...history.map(({ sender, text }) => ({
       role: sender === "bot" ? ("assistant" as const) : ("user" as const),
       content: text,
@@ -42,6 +42,8 @@ export async function writeReply(
   const written = await llm.fillIn({ purpose: "write_reply", messages, form });
   return written.ok ? written.value.reply : fixedReply(done, now);
 }
+
+const MAX_LANGUAGE = 40;
 
 /** The ticket numbers in a reply, also if it uses a longer dash. */
 const ticketsIn = (reply: string) =>
@@ -67,7 +69,12 @@ function statesResult(reply: string, { tickets, lead, callTime }: Done) {
   );
 }
 
-function instructions(done: Done, answers: string | null, now: Date) {
+function instructions(
+  done: Done,
+  answers: string | null,
+  language: string,
+  now: Date
+) {
   const { happened, asks } = results(done, now);
   const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
   const parts = [
@@ -78,7 +85,7 @@ function instructions(done: Done, answers: string | null, now: Date) {
       ? `# Then ask\n${list(asks.map(({ forTheLlm }) => forTheLlm))}`
       : `# Then stop\nAsk and offer nothing.`,
     `# How to write
-- Use the language and the script of their latest message, also if that is Hindi typed in English letters. If it has no clear language, such as only a number, a name or a job, go on in the language of the chat.
+- Write in ${language.trim().slice(0, MAX_LANGUAGE) || "English"}.
 - Write names, emails, numbers, roles, programs and times exactly as given above.
 - Write short, friendly sentences in plain text, like a person typing in a chat. If they have a problem, be kind about it.
 - Add no other facts, and never say that a call time is booked or confirmed.

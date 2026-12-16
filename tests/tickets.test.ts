@@ -649,6 +649,21 @@ All correct?`;
     expect(told(requests)).toMatch(/so the team can call them about Product/);
   });
 
+  it("writes the second reply in the language the first call chose", async () => {
+    const chat = await learnerChat();
+    const { requests } = await turn(
+      chat,
+      "login nahi ho raha",
+      {
+        language: "Hindi in English letters",
+        issues: [cantLogIn],
+        reply: "Sorry!",
+      },
+      { reply: "T-1001 bana diya hai." }
+    );
+    expect(told(requests)).toContain("Write in Hindi in English letters.");
+  });
+
   it("asks which program they want, with choices, if they didn't say", async () => {
     const chat = await learnerChat();
     const { reply } = await turn(

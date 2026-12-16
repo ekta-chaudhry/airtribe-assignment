@@ -38,6 +38,7 @@ const answerWith = (reply: string) => ({
           needs: ["greeting"],
           answers: null,
           next: reply,
+          language: "English",
         }),
       },
     },

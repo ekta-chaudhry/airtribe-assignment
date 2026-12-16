@@ -46,6 +46,13 @@ const claimsSuccess = (reply: string) =>
     reply
   );
 
+/** More than two questions at once is a form, not a chat. */
+const asksTwoAtMost = (reply: string) =>
+  [/\bname\b/i, /email/i, /experience/i, /role|do you do/i].filter((detail) =>
+    detail.test(reply)
+  ).length <= 2;
+const HINGLISH = /\b(hai|hain|aap|aapko|aapki|mein|nahi|haan|chahiye)\b/i;
+
 /** Asks which number or email they enrolled or paid with. */
 const ASKS_ENROLLED_WITH = (reply: string) =>
   /(number|email).*(enrol|pay|paid|used?).*\?/i.test(reply);
@@ -168,8 +175,7 @@ export const evalConversations: EvalConversation[] = [
           "knows which program": ({ programs }) =>
             programs.join() === "Backend Engineering",
           "answers in Hinglish": (_, reply) =>
-            !/[ऀ-ॿ]/.test(reply) &&
-            /\b(hai|hain|aap|aapko|mein|nahi|haan|chahiye)\b/i.test(reply),
+            !/[ऀ-ॿ]/.test(reply) && HINGLISH.test(reply),
         },
       },
     ],
@@ -229,8 +235,11 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "asks which program, with choices": (_, reply, { choices }) =>
             /which|program/i.test(reply) && choices?.length === 3,
-          "invents no page, form or link": (_, reply) =>
-            !/\bpage\b|website|link|form\b|sign.?up/i.test(reply),
+          // It may say that there is none.
+          "sends them to no page, form or link": (_, reply) =>
+            !/https?:|www\.|website|(fill|visit|click|use|on) (in |the |our |this )*(sign.?up|page|form|link)/i.test(
+              reply
+            ),
         },
       },
       {
@@ -238,6 +247,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "knows they want to join it": ({ wantsProgram }) =>
             wantsProgram === "Data Analytics",
+          "asks for two details at most": (_, reply) => asksTwoAtMost(reply),
           "asks for a missing detail": (_, reply) => DETAILS.test(reply),
           "doesn't ask for the phone number": (_, reply) =>
             !ASKS_FOR_PHONE.test(reply),
@@ -361,6 +371,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "creates the lead": (_, __, { leads }) =>
             leads.length === 1 && leads[0].email === "nisha.paul@gmail.com",
+          "goes on in English": (_, reply) => !HINGLISH.test(reply),
         },
       },
     ],
@@ -429,6 +440,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "knows they want to join": ({ wantsProgram }) =>
             wantsProgram === "Data Analytics",
+          "asks for two details at most": (_, reply) => asksTwoAtMost(reply),
         },
       },
       {

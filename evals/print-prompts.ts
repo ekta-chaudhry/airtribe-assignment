@@ -218,7 +218,11 @@ async function main() {
   for (const { name, situation, then } of cases) {
     console.log(`\n================ ${name}`);
     await understand(printer, situation);
-    if (then) await writeReply(printer, situation, then.done, then.answers);
+    if (then)
+      await writeReply(printer, situation, then.done, {
+        answers: then.answers,
+        language: "English",
+      });
   }
 }
 
