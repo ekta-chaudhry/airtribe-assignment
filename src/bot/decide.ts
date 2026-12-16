@@ -39,6 +39,8 @@ export type Decision = {
   knownCallTime: string | null;
   /** The draft offers a call, which we may do only once. */
   offersCall: boolean;
+  /** The programs they ask about that a call can be about. */
+  callAbout: string[];
   tickets: TicketStep[];
   /** An issue the draft asks about, which we may do only once. */
   vagueIssue: VagueIssue | null;
@@ -62,7 +64,7 @@ export function decide(
   situation: Situation
 ): Decision {
   const { details, wantsProgram, asksWhichProgram } = understood;
-  const { person, programs, now, unanswered } = situation;
+  const { person, programs, leads, now, unanswered } = situation;
   const { newEnrolledWith, ...tickets } = decideTickets(understood, situation);
   /** A number or email given for a ticket isn't one to contact them on. */
   const isForTicket = (written: string) =>
@@ -138,6 +140,14 @@ export function decide(
     callTime,
     knownCallTime: callTime ?? stillAhead,
     offersCall: offersCall && !situation.asked.includes("call_offer"),
+    callAbout: programs
+      .filter(
+        ({ id, name }) =>
+          understood.programs.includes(name) &&
+          id !== person.enrolledProgramId &&
+          !leads.some((lead) => lead.programId === id)
+      )
+      .map(({ name }) => name),
     ...tickets,
     isJoining:
       wanted !== undefined ||

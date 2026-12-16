@@ -68,20 +68,24 @@ export function decideTickets(
 
   const steps: TicketStep[] = [];
   let vagueIssue: VagueIssue | null = null;
-  for (const { ticket: number, category, isClear, ...issue } of issues) {
+  for (const {
+    ticket: number,
+    category,
+    saysWhatIsBroken,
+    ...issue
+  } of issues) {
     const summary = issue.summary.trim().slice(0, MAX_SUMMARY);
     const named = tickets.find(({ id }) => ticketNumber(id) === number);
-    // Not "new" and not a ticket of this chat: unclear, so the latest one.
+    // Not "new" and not a ticket of this chat: not sure, so the latest one.
     const ticket = named ?? (number === "new" ? null : tickets.at(-1));
 
-    if (named && !issue.saysMore) continue;
     if (ticket) {
       const step =
         steps.find(({ ticketId }) => ticketId === ticket.id) ??
         unchanged(ticket, messageIds);
-      if (named && isClear) Object.assign(step, { category, summary });
+      if (named && saysWhatIsBroken) Object.assign(step, { category, summary });
       if (!steps.includes(step)) steps.push(step);
-    } else if (!isClear && !asked.includes("vague_issue")) {
+    } else if (!saysWhatIsBroken && !asked.includes("vague_issue")) {
       vagueIssue ??= { category, summary, messageIds, enrolledWith };
     } else {
       steps.push({ ticketId: null, category, summary, messageIds });

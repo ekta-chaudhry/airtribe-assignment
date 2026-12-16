@@ -23,6 +23,8 @@ export type Done = {
   asks: Asked[];
   /** What a rewritten reply asks for, so they can join this program. */
   asksToJoin: { program: string | null; details: Missing[] } | null;
+  /** What a call offer in a rewritten reply is about. */
+  callAbout: string[];
 };
 
 type LeadResult = { program: string } & (
@@ -70,6 +72,7 @@ export async function save(
     callTime: null,
     asks: [],
     asksToJoin: null,
+    callAbout: decision.callAbout,
   };
   const isUnanswered = (messageId: string) =>
     unanswered.some(({ id }) => id === messageId);

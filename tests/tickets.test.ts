@@ -44,16 +44,14 @@ const cantLogIn = {
   ticket: "new",
   category: "Login" as const,
   summary: "Can't log in to the dashboard",
-  isClear: true,
-  saysMore: true,
+  saysWhatIsBroken: true,
 };
 
 const failedPayment = {
   ticket: "new",
   category: "Payment" as const,
   summary: "Payment failed but the money was taken",
-  isClear: true,
-  saysMore: true,
+  saysWhatIsBroken: true,
 };
 
 beforeEach(async () => {
@@ -106,8 +104,7 @@ describe("a vague problem", () => {
     ticket: "new",
     category: "Other" as const,
     summary: "Something isn't working",
-    isClear: false,
-    saysMore: true,
+    saysWhatIsBroken: false,
   };
   const question = "Sorry! What exactly isn't working?";
 
@@ -229,8 +226,7 @@ describe("writing again after a ticket", () => {
     ticket: "new",
     category: "Recording" as const,
     summary: "Week 3 recording is missing",
-    isClear: true,
-    saysMore: true,
+    saysWhatIsBroken: true,
   };
 
   async function chatWithTicket() {
@@ -280,20 +276,6 @@ describe("writing again after a ticket", () => {
     ]);
   });
 
-  it("stays as it is when they say nothing more about it", async () => {
-    const chat = await chatWithTicket();
-    const { requests, reply } = await turn(chat, "ok thanks", {
-      // The LLM likes to repeat the ticket it sees.
-      issues: [{ ...week3, ticket: "T-1001", saysMore: false }],
-      reply: "You're welcome!",
-    });
-    expect(requests).toHaveLength(1);
-    expect(reply.text).toBe("You're welcome!");
-    expect(await listTickets()).toMatchObject([
-      { messages: [{ text: "the week 3 recording is missing" }] },
-    ]);
-  });
-
   it("makes a new ticket for a different problem of the same kind", async () => {
     const chat = await chatWithTicket();
     const { reply } = await turn(
@@ -334,11 +316,10 @@ describe("writing again after a ticket", () => {
       {
         issues: [
           {
-            ticket: "unclear",
+            ticket: "not_sure",
             category: "Other",
             summary: "Can't see something",
-            isClear: false,
-            saysMore: true,
+            saysWhatIsBroken: false,
           },
         ],
         reply: "Ok",
@@ -484,7 +465,7 @@ describe("someone who isn't enrolled", () => {
   it("keeps it for the ticket if they say it with a vague problem", async () => {
     const chat = await newChat();
     await turn(chat, "not working. i enrolled with asha@example.com", {
-      issues: [{ ...cantLogIn, isClear: false }],
+      issues: [{ ...cantLogIn, saysWhatIsBroken: false }],
       enrolledWith: "asha@example.com",
       reply: "What exactly isn't working?",
     });
@@ -678,7 +659,9 @@ All correct?`;
       { ...question, issues: [cantLogIn] },
       { reply: "That's T-1001. It's live. Want a call from the team?" }
     );
-    expect(told(requests)).toMatch(/like the team to call them/i);
+    expect(told(requests)).toMatch(
+      /like the team to call them about Product Management\./
+    );
     expect(saved.asked).toEqual(["call_offer"]);
 
     // Here the question about enrolment comes first, so the offer waits.
@@ -698,7 +681,7 @@ All correct?`;
     const { reply, saved } = await turn(
       chat,
       "something is broken, and i want to join product management",
-      { ...both, issues: [{ ...cantLogIn, isClear: false }] },
+      { ...both, issues: [{ ...cantLogIn, saysWhatIsBroken: false }] },
       "timeout",
       "timeout"
     );
@@ -832,5 +815,50 @@ describe("the same ticket is never created twice", () => {
     expect(await listTickets()).toMatchObject([
       { number: "T-1001", messages: [{}, { text: "on my phone" }] },
     ]);
+  });
+});
+
+it("offers an enrolled learner no call about their own program", async () => {
+  const chat = await learnerChat();
+  const { requests } = await turn(chat, "hi", { reply: "Hi Rohan!" });
+  expect(requests[0].messages[0].content).toContain(
+    "If they ask about Product Management without"
+  );
+});
+
+describe("the two parts of the draft", () => {
+  const question = {
+    answers: "It runs for 12 weeks.",
+    reply: "Is there anything else?",
+  };
+
+  it("are sent together when nothing happened", async () => {
+    const chat = await learnerChat();
+    const { reply } = await turn(chat, "how long is it?", question);
+    expect(reply.text).toBe("It runs for 12 weeks. Is there anything else?");
+  });
+
+  it("are split when something did: the second call sees only the answers", async () => {
+    const chat = await learnerChat();
+    const { requests } = await turn(
+      chat,
+      "can't log in. and how long is it?",
+      { ...question, issues: [cantLogIn] },
+      { reply: "It runs for 12 weeks. I've raised T-1001." }
+    );
+    const instructions = requests[1].messages[0].content;
+    expect(instructions).toContain("It runs for 12 weeks.");
+    expect(instructions).not.toContain("Is there anything else?");
+  });
+
+  it("can't both be blank", async () => {
+    const chat = await learnerChat();
+    const { requests } = await turn(
+      chat,
+      "hi",
+      { reply: " " },
+      { reply: "Hi!" }
+    );
+    expect(requests).toHaveLength(2);
   });
 });

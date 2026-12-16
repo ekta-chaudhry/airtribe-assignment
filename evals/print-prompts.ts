@@ -1,0 +1,225 @@
+import { z } from "zod";
+import { programSummaries } from "../src/db/seed-data";
+import type { AskLlm } from "../src/llm";
+import type { Done } from "../src/bot/save";
+import type { Situation } from "../src/bot/situation";
+import { understand } from "../src/bot/understand";
+import { writeReply } from "../src/bot/write-reply";
+
+/**
+ * Prints both prompts exactly as the LLM receives them, the form included, for
+ * a few different situations. It makes no LLM call:
+ *
+ *   npx tsx evals/print-prompts.ts
+ */
+const programs = programSummaries.map((program, i) => ({
+  ...program,
+  id: i + 1,
+}));
+const [productManagement, dataAnalytics] = programs;
+
+/** An LLM that prints what it is asked and never answers. */
+const printer: AskLlm = {
+  async fillIn({ purpose, messages, form }) {
+    console.log(`\n--- ${purpose}: the messages`);
+    for (const { role, content } of messages) {
+      console.log(`[${role}]\n${content}\n`);
+    }
+    console.log(`--- ${purpose}: the form to fill in`);
+    const schema = z.toJSONSchema(form, { target: "draft-7" });
+    console.log(JSON.stringify(schema, null, 1));
+    return { ok: false, reason: "unavailable" };
+  },
+};
+
+type Line = ["contact" | "bot", string];
+
+function situation(
+  chat: Line[],
+  known: Partial<Omit<Situation, "person">>,
+  person: Partial<Situation["person"]> = {}
+): Situation {
+  const history = chat.map(([sender, text], i) => ({
+    id: String(i),
+    position: i,
+    conversationId: 1,
+    sender,
+    text,
+    choices: null,
+    decisionId: null,
+    createdAt: new Date(),
+  }));
+  return {
+    conversationId: 1,
+    now: new Date("2026-12-16T13:00:00Z"),
+    programId: null,
+    callTime: null,
+    asked: [],
+    vagueIssue: null,
+    programs,
+    leads: [],
+    tickets: [],
+    history,
+    unanswered: history.slice(-1),
+    ...known,
+    person: {
+      id: 1,
+      phone: "+919800000001",
+      preferredPhone: null,
+      name: null,
+      email: null,
+      yearsOfExperience: null,
+      currentRole: null,
+      enrolledProgramId: null,
+      cohort: null,
+      createdAt: new Date(),
+      ...person,
+    },
+  };
+}
+
+const failedPayment: Situation["tickets"][number] = {
+  id: 1012,
+  messageId: "0",
+  category: "Payment",
+  summary: "Payment failed yesterday.",
+  enrolledWith: null,
+  messageIds: ["0"],
+};
+const nothingDone: Done = {
+  tickets: [],
+  saved: [],
+  rejected: [],
+  missing: [],
+  lead: null,
+  callTime: null,
+  asks: [],
+  asksToJoin: null,
+  callAbout: [],
+};
+
+const cases: {
+  name: string;
+  situation: Situation;
+  /** What our code did, if that leads to a second call. */
+  then?: { done: Done; answers: string | null };
+}[] = [
+  {
+    name: "A new visitor asks about a program",
+    situation: situation(
+      [["contact", "hi, when does the next data analytics batch start?"]],
+      {}
+    ),
+  },
+  {
+    name: "An enrolled learner with a problem and a question in one message",
+    situation: situation(
+      [["contact", "I can't log in, and is the product course live?"]],
+      {},
+      { name: "Rohan Mehta", enrolledProgramId: dataAnalytics.id, cohort: 12 }
+    ),
+    then: {
+      answers: "Yes, the classes are live on Saturdays and Sundays.",
+      done: {
+        ...nothingDone,
+        tickets: [
+          { number: "T-1011", status: "created", summary: "Can't log in." },
+        ],
+        asks: ["call_offer"],
+        callAbout: ["Product Management"],
+      },
+    },
+  },
+  {
+    name: "Thanks, after a ticket",
+    situation: situation(
+      [
+        ["contact", "it's not working"],
+        ["bot", "Sorry about that! What exactly isn't working?"],
+        ["contact", "my payment failed yesterday"],
+        [
+          "bot",
+          "I've created ticket T-1012. The support team will look into it.",
+        ],
+        ["contact", "ok thanks"],
+      ],
+      { tickets: [failedPayment], asked: ["vague_issue", "enrolled_with"] }
+    ),
+  },
+  {
+    name: "Not enrolled, and answers what they enrolled with while joining",
+    situation: situation(
+      [
+        ["contact", "my payment failed yesterday. also i want to join pm"],
+        [
+          "bot",
+          "I've created ticket T-1012. Which phone number or email did you use to enroll or pay?",
+        ],
+        ["contact", "98111 22333"],
+      ],
+      {
+        programId: productManagement.id,
+        tickets: [failedPayment],
+        asked: ["enrolled_with"],
+      }
+    ),
+    then: {
+      answers: null,
+      done: {
+        ...nothingDone,
+        tickets: [
+          {
+            number: "T-1012",
+            status: "updated",
+            summary: "Payment failed yesterday.",
+          },
+        ],
+        asksToJoin: {
+          program: productManagement.name,
+          details: ["name", "email"],
+        },
+      },
+    },
+  },
+  {
+    name: "The last details for a lead",
+    situation: situation(
+      [
+        ["contact", "yes please, call me about data analytics"],
+        [
+          "bot",
+          "Sure! What's your current role, and how many years of experience do you have?",
+        ],
+        ["contact", "accountant, 3 years"],
+      ],
+      { programId: dataAnalytics.id, asked: ["call_offer"] },
+      { name: "Meera Iyer", email: "meera.iyer@example.com" }
+    ),
+    then: {
+      answers: null,
+      done: {
+        ...nothingDone,
+        lead: {
+          status: "created",
+          program: dataAnalytics.name,
+          name: "Meera Iyer",
+          email: "meera.iyer@example.com",
+          phone: "+91 98000 00001",
+          yearsOfExperience: 3,
+          currentRole: "Accountant",
+          callTime: null,
+        },
+      },
+    },
+  },
+];
+
+async function main() {
+  for (const { name, situation, then } of cases) {
+    console.log(`\n================ ${name}`);
+    await understand(printer, situation);
+    if (then) await writeReply(printer, situation, then.done, then.answers);
+  }
+}
+
+void main();

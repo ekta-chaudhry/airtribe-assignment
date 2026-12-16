@@ -29,6 +29,9 @@ export const nothing = {
 
 type Understood = Partial<Omit<Understanding, "details">> & {
   details?: Partial<Understanding["details"]>;
+  /** The part of the draft that answers their questions. */
+  answers?: string;
+  /** The rest of the draft in the first call, the whole reply in the second. */
   reply: string;
 };
 
@@ -36,6 +39,8 @@ type Understood = Partial<Omit<Understanding, "details">> & {
 export function form({ details, ...understood }: Understood) {
   return {
     ...nothing,
+    answers: null,
+    next: understood.reply,
     ...understood,
     details: { ...nothing.details, ...details },
   };

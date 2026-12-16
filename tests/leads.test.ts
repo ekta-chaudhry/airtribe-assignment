@@ -74,9 +74,11 @@ describe("the profile", () => {
     const later = await newChat();
     const { requests: next } = await turn(later, "hi", { reply: "Hi Asha!" });
     const instructions = next[0].messages[0].content;
-    expect(instructions).toContain("Name: Asha");
-    expect(instructions).toContain("Email: asha@example.com");
-    expect(instructions).toContain("Years of experience: missing");
+    expect(instructions).toContain("Their name: Asha");
+    expect(instructions).toContain("Their email: asha@example.com");
+    expect(instructions).toContain(
+      "Details still missing for a call: years of experience, current role"
+    );
   });
 
   it("keeps what it knows when a later message gives only one detail", async () => {
@@ -311,7 +313,7 @@ describe("a lead", () => {
     );
     // The team will call about that one, so a call is offered only for the other.
     expect(requests[0].messages[0].content).toContain(
-      "If they only asked about Product Management, end by asking"
+      "If they ask about Product Management without wanting to join yet"
     );
     expect(await listLeads()).toHaveLength(1);
   });

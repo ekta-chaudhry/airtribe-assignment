@@ -20,7 +20,7 @@ import {
   takeTurn,
   type Transaction,
 } from "./turn";
-import { understand } from "./understand";
+import { draftOf, understand } from "./understand";
 import { writeReply } from "./write-reply";
 
 /** How long people get to send their next quick message. */
@@ -102,7 +102,7 @@ export async function replyTo(
     });
   }
 
-  const { reply: draft, ...understood } = result.value;
+  const { answers, next, ...understood } = result.value;
   const decision = decide(understood, situation);
 
   const finish = async (
@@ -140,14 +140,16 @@ export async function replyTo(
     const done = await save(tx, situation, decision);
     await log(tx, { understood, done });
     // The draft was written before our code acted, so it can't state a result.
+    // Only its answers still hold.
     if (changesTheReply(done)) return { done };
+    const draft = draftOf({ answers, next });
     return { result: await finish(tx, done, draft) };
   });
   if (saved.result) return saved.result;
 
   // If this server stops here, the messages are still unanswered. The next
   // reply covers them, and knows what is already saved.
-  const reply = await writeReply(limitedLlm, situation, saved.done, draft);
+  const reply = await writeReply(limitedLlm, situation, saved.done, answers);
   return db.transaction((tx) => finish(tx, saved.done, reply));
 }
 
