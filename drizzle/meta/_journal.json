@@ -50,6 +50,13 @@
       "when": 1797437584054,
       "tag": "0006_opted_out",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797442084951,
+      "tag": "0007_last_program",
+      "breakpoints": true
     }
   ]
 }

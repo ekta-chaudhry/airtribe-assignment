@@ -533,22 +533,6 @@ describe("when the LLM declines to answer", () => {
   });
 });
 
-it("doesn't offer a call a second time, even if the draft does", async () => {
-  const chat = await newChat();
-  const offer = {
-    answers: "It runs for 12 weeks.",
-    offersCall: true,
-    reply: "Would you like a call?",
-  };
-  for (const text of ["how long is it?", "how long exactly?"]) {
-    await say(chat, text);
-    await replyTo(chat, fakeLlm(offer).llm);
-  }
-  const { messages } = (await readConversation(chat))!;
-  expect(messages[1].text).toBe("It runs for 12 weeks. Would you like a call?");
-  expect(messages[3].text).toBe("It runs for 12 weeks.");
-});
-
 describe("the prompt", () => {
   beforeEach(async () => {
     await seedProgram();

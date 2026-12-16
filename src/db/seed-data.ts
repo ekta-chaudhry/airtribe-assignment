@@ -55,7 +55,8 @@ const onlyAsked = {
   optsOut: false,
   callTime: null,
   asksWhichProgram: false,
-  offersCall: false,
+  declinesCall: false,
+  detailsQuestion: "",
   issues: [],
   enrolledWith: null,
 };

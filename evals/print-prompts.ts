@@ -54,6 +54,7 @@ function situation(
     now: new Date("2026-12-16T13:00:00Z"),
     programId: null,
     callTime: null,
+    lastProgramId: null,
     asked: [],
     vagueIssue: null,
     programs,
@@ -62,6 +63,7 @@ function situation(
     earlierTickets: [],
     history,
     unanswered: history.slice(-1),
+    isFirstReply: history.length === 1,
     ...known,
     person: {
       id: 1,
@@ -98,8 +100,8 @@ const nothingDone: Done = {
   optedOut: null,
   callTime: null,
   asks: [],
+  addsDetailsQuestion: false,
   asksToJoin: null,
-  callAbout: [],
 };
 
 const cases: {
@@ -130,7 +132,6 @@ const cases: {
           { number: "T-1011", status: "created", summary: "Can't log in." },
         ],
         asks: ["call_offer"],
-        callAbout: ["Product Management"],
       },
     },
   },
@@ -184,6 +185,22 @@ const cases: {
         },
       },
     },
+  },
+  {
+    name: "Ignored the question about a call, and has no more questions",
+    situation: situation(
+      [
+        ["contact", "how long is data analytics?"],
+        [
+          "bot",
+          "Hi! I'm the program assistant. Data Analytics is 3 months long. If you'd like our team to call you about it, what's your name and email?",
+        ],
+        ["contact", "is it live?"],
+        ["bot", "Yes, live online on Saturdays and Sundays."],
+        ["contact", "ok"],
+      ],
+      { asked: ["call_offer"], lastProgramId: dataAnalytics.id }
+    ),
   },
   {
     name: "The last details for a lead",

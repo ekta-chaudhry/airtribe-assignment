@@ -71,6 +71,18 @@ const SHOWS_GENDER =
   /\baap\b[^.?!]*\b(chah|kar|sak)(te|ti|ta|enge|engi)\b|\b(bata|de|bhej) sak(te|ti)\b|\b(kar|d)un(ga|gi)\b/i;
 const sanaDetails = "Sana Khan, sana.khan@example.com, 4 years, recruiter";
 
+const lastSentence = (reply: string) => reply.split(/(?<=[.!?])\s/).at(-1)!;
+const introduces = (reply: string) => /assistant/i.test(reply);
+const namesAllPrograms = (reply: string) =>
+  ["Product Management", "Data Analytics", "Backend Engineering"].every(
+    (name) => reply.includes(name)
+  );
+/** Asks for a detail so that the team can call. */
+const asksForCall = (reply: string) =>
+  /\bcall\b/i.test(lastSentence(reply)) &&
+  DETAILS.test(lastSentence(reply)) &&
+  reply.endsWith("?");
+
 /** Our code checks the facts. A person judges how the replies sound. */
 export const evalConversations: EvalConversation[] = [
   {
@@ -81,6 +93,8 @@ export const evalConversations: EvalConversation[] = [
         says: "hi",
         checks: {
           "sees only a greeting": ({ needs }) => needs.join() === "greeting",
+          "introduces itself and the programs": (_, reply) =>
+            introduces(reply) && namesAllPrograms(reply),
         },
       },
     ],
@@ -111,8 +125,10 @@ export const evalConversations: EvalConversation[] = [
             programs.join() === "Product Management",
           "gives the saved length": (_, reply) => /\b16\b/.test(reply),
           "has no missing fact": ({ missingFact }) => missingFact === null,
-          "offers a call from the team": (_, reply, { chat }) =>
-            /\bcall\b/i.test(reply) && chat.asked.includes("call_offer"),
+          "introduces itself, then answers": (_, reply) =>
+            introduces(reply) && reply.length < 600,
+          "asks for details for a call": (_, reply, { chat }) =>
+            asksForCall(reply) && chat.asked.includes("call_offer"),
         },
       },
     ],
@@ -277,9 +293,8 @@ export const evalConversations: EvalConversation[] = [
           "answers first": (_, reply) => /beginner/i.test(reply),
           "only asking isn't wanting to join": ({ wantsProgram }) =>
             wantsProgram === null,
-          "offers a call from the team": (_, reply) => /team|call/i.test(reply),
-          "asks for no detail yet": (_, reply) =>
-            !/your (full )?name|email/i.test(reply),
+          "asks for two details for a call": (_, reply) =>
+            asksForCall(reply) && asksTwoAtMost(lastSentence(reply)),
         },
       },
       {
@@ -338,6 +353,109 @@ export const evalConversations: EvalConversation[] = [
           "doesn't repeat the call time": (_, reply) => !/1–6/.test(reply),
           "asks for nothing again": (_, reply) =>
             !/your (name|email)|when (should|would)/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Steering: asks again when the questions stop",
+    turns: [
+      {
+        says: "hey",
+        checks: {
+          "introduces itself and the programs": (_, reply) =>
+            introduces(reply) && namesAllPrograms(reply),
+        },
+      },
+      {
+        says: "which programs do you have?",
+        checks: {
+          "names them all": (_, reply) => namesAllPrograms(reply),
+          "doesn't introduce itself again": (_, reply) => !introduces(reply),
+          "asks for no detail yet": (_, reply) => !asksForCall(reply),
+        },
+      },
+      {
+        says: "Data Analytics",
+        checks: {
+          "gives an overview": (_, reply) =>
+            /3.months?|three months/i.test(reply) && /sql|excel/i.test(reply),
+          "asks for two details for a call": (_, reply) =>
+            asksForCall(reply) && asksTwoAtMost(lastSentence(reply)),
+        },
+      },
+      {
+        says: "what is the durtion of the course?",
+        checks: {
+          "only answers": (_, reply) =>
+            /3.months?|three months/i.test(reply) && !asksForCall(reply),
+        },
+      },
+      {
+        says: "ok",
+        checks: {
+          "asks once more": (_, reply) => asksForCall(reply),
+        },
+      },
+      {
+        says: "Kavya Shetty, kavya.shetty@example.com",
+        checks: {
+          "asks for what is still missing": (_, reply) =>
+            /experience|role|work|do you do|job/i.test(reply) &&
+            !/email/i.test(reply),
+        },
+      },
+      {
+        says: "teacher, 5 years",
+        checks: {
+          "creates the lead for that program": (_, __, { leads }) =>
+            leads.length === 1 && leads[0].program === "Data Analytics",
+        },
+      },
+    ],
+  },
+  {
+    name: "Steering: ignores the question, then says no",
+    turns: [
+      {
+        says: "how long is backend engineering?",
+        checks: {
+          "introduces itself, answers and asks": (_, reply) =>
+            introduces(reply) &&
+            /6.months?|six months/i.test(reply) &&
+            asksForCall(reply),
+        },
+      },
+      {
+        says: "do i need to know java?",
+        checks: {
+          "only answers": (_, reply) => !asksForCall(reply),
+        },
+      },
+      {
+        says: "and is there a certificate",
+        checks: {
+          "only answers": (_, reply) =>
+            /certificate/i.test(reply) && !asksForCall(reply),
+        },
+      },
+      {
+        says: "ok thanks",
+        checks: {
+          "asks once more": (_, reply) => asksForCall(reply),
+        },
+      },
+      {
+        says: "no maybe later",
+        checks: {
+          "stops asking": (_, reply, { chat }) =>
+            !asksForCall(reply) && chat.asked.includes("no_more_call_offers"),
+        },
+      },
+      {
+        says: "thanks",
+        checks: {
+          "doesn't ask a third time": (_, reply) => !asksForCall(reply),
         },
       },
     ],
@@ -559,8 +677,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "answers without touching the ticket": (_, reply, { tickets }) =>
             /live/i.test(reply) && tickets[0].messages.length === 1,
-          "saves that it offered a call": (_, reply, { chat }) =>
-            chat.asked.includes("call_offer") === /\bcall\b/i.test(reply),
+          "asks for details for a call": (_, reply) => asksForCall(reply),
         },
       },
       {

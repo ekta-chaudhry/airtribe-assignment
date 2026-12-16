@@ -82,7 +82,11 @@ export const conversations = pgTable(
     ),
     /** When they want to be called, kept here until there is a lead. */
     callTime: text("call_time"),
-    /** What the bot may ask only once in a chat, and has asked. */
+    /** The program they last asked about, for a detail they give after we ask. */
+    lastProgramId: bigint("last_program_id", {
+      mode: "number",
+    }).references(() => programs.id),
+    /** What the bot has asked, and may not ask again. */
     asked: jsonb().$type<Asked[]>().notNull().default([]),
     /** An issue too vague for a ticket. Their next message makes it one. */
     vagueIssue: jsonb("vague_issue").$type<VagueIssue>(),
@@ -94,6 +98,7 @@ export const conversations = pgTable(
   (table) => [
     index("conversations_contact_id_idx").on(table.contactId),
     index("conversations_program_id_idx").on(table.programId),
+    index("conversations_last_program_id_idx").on(table.lastProgramId),
     check(
       "conversations_busy_until_and_owner_together",
       sql`(${table.busyUntil} is null) = (${table.busyOwner} is null)`

@@ -23,7 +23,8 @@ export const nothing = {
   optsOut: false,
   callTime: null,
   asksWhichProgram: false,
-  offersCall: false,
+  declinesCall: false,
+  detailsQuestion: "",
   issues: [],
   enrolledWith: null,
 } satisfies Understanding;
@@ -31,8 +32,11 @@ export const nothing = {
 type Understood = Partial<Omit<Understanding, "details">> & {
   details?: Partial<Understanding["details"]>;
   language?: string;
+  introduction?: string;
   /** The part of the draft that answers their questions. */
-  answers?: string;
+  answers?: string | null;
+  /** Only if it isn't the same as the reply. */
+  next?: string | null;
   /** The rest of the draft in the first call, the whole reply in the second. */
   reply: string;
 };
@@ -42,6 +46,7 @@ export function form({ details, ...understood }: Understood) {
   return {
     ...nothing,
     language: "English",
+    introduction: null,
     answers: null,
     next: understood.reply,
     ...understood,

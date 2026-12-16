@@ -680,22 +680,23 @@ All correct?`;
     expect(reply.choices).toEqual(["Data Analytics", "Product Management"]);
   });
 
-  it("still offers a call, and counts it as offered only if the reply offers it", async () => {
+  it("still asks about a call after the ticket, unless another question comes first", async () => {
+    const QUESTION = "If you'd like a call about it, what's your email?";
     const question = {
+      needs: ["problem" as const, "program_question" as const],
       programs: ["Product Management"],
-      offersCall: true,
-      reply: "It's live. Would you like the team to call you?",
+      detailsQuestion: QUESTION,
+      answers: "It's live.",
+      reply: "",
     };
     const learner = await learnerChat();
-    const { requests, saved } = await turn(
+    const { reply, saved } = await turn(
       learner,
       "can't log in. is product management live?",
       { ...question, issues: [cantLogIn] },
-      { reply: "That's T-1001. It's live. Want a call from the team?" }
+      { reply: "It's live. That's T-1001." }
     );
-    expect(told(requests)).toMatch(
-      /like the team to call them about Product Management\./
-    );
+    expect(reply.text).toBe(`It's live. That's T-1001. ${QUESTION}`);
     expect(saved.asked).toEqual(["call_offer"]);
 
     // Here the question about enrolment comes first, so the offer waits.
@@ -706,7 +707,7 @@ All correct?`;
       { ...question, issues: [failedPayment] },
       { reply: "That's T-1002. Which phone number or email did you use?" }
     );
-    expect(told(other.requests)).not.toMatch(/like the team to call them/i);
+    expect(other.reply.text).not.toContain(QUESTION);
     expect(other.saved.asked).toEqual(["enrolled_with"]);
   });
 
@@ -946,7 +947,7 @@ it("offers an enrolled learner no call about their own program", async () => {
   const chat = await learnerChat();
   const { requests } = await turn(chat, "hi", { reply: "Hi Rohan!" });
   expect(requests[0].messages[0].content).toContain(
-    "If they ask about Product Management, or you suggest it,"
+    "can only be about Product Management."
   );
 });
 

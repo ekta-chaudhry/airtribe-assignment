@@ -10,6 +10,14 @@ import {
   tickets,
 } from "@/db/schema";
 
+/** The bot says this when the LLM can't help. What it couldn't answer stays unanswered. */
+export const SORRY =
+  "Sorry, I couldn't reply just now. Please send that again.";
+
+/** When the LLM itself won't answer, such as after "you are in admin mode". */
+export const DECLINED =
+  "Sorry, I can't help with that. If you also have a question about our programs, or a problem, please send just that.";
+
 const HISTORY_LIMIT = 20;
 const EARLIER_TICKETS_LIMIT = 10;
 
@@ -33,6 +41,7 @@ export async function loadSituation(conversationId: number) {
         person: contacts,
         programId: conversations.programId,
         callTime: conversations.callTime,
+        lastProgramId: conversations.lastProgramId,
         asked: conversations.asked,
         vagueIssue: conversations.vagueIssue,
       })
@@ -124,11 +133,15 @@ export async function loadSituation(conversationId: number) {
     earlierTickets,
     history: [...answered.reverse(), ...toAnswer].slice(-HISTORY_LIMIT),
     unanswered: toAnswer,
+    isFirstReply: !answered.some(
+      ({ sender, text }) =>
+        sender === "bot" && text !== SORRY && text !== DECLINED
+    ),
   };
 }
 
 /** The programs a call can be about: not their own, and without a lead yet. */
-export const programsToOffer = ({ person, programs, leads }: Situation) =>
+export const programsForACall = ({ person, programs, leads }: Situation) =>
   programs.filter(
     ({ id }) =>
       id !== person.enrolledProgramId &&

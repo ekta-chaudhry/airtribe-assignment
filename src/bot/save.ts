@@ -25,10 +25,10 @@ export type Done = {
   callTime: string | null;
   /** What this reply asks that may be asked only once in a chat. */
   asks: Asked[];
+  /** Our code adds the question for details that the first call wrote. */
+  addsDetailsQuestion: boolean;
   /** What a rewritten reply asks for, so they can join this program. */
   asksToJoin: { program: string | null; details: Missing[] } | null;
-  /** What a call offer in a rewritten reply is about. */
-  callAbout: string[];
 };
 
 export type Corrected = { detail: Exclude<Missing, "program">; value: string };
@@ -92,8 +92,8 @@ export async function save(
           : null,
     callTime: null,
     asks: [],
+    addsDetailsQuestion: false,
     asksToJoin: null,
-    callAbout: decision.callAbout,
   };
   const isUnanswered = (messageId: string) =>
     unanswered.some(({ id }) => id === messageId);
@@ -142,16 +142,27 @@ export async function save(
 function nextQuestion(
   done: Done,
   { person, asked, programs, tickets }: Situation,
-  { vagueIssue, offersCall, enrolledWith, isJoining, programId }: Decision
-): Pick<Done, "asks" | "asksToJoin"> {
-  const ask = (...asks: Asked[]) => ({ asks, asksToJoin: null });
-  if (!changesTheReply(done)) {
-    return ask(
-      ...(vagueIssue ? (["vague_issue"] as const) : []),
-      ...(offersCall ? (["call_offer"] as const) : [])
-    );
-  }
+  {
+    vagueIssue,
+    detailsQuestion,
+    offer,
+    enrolledWith,
+    isJoining,
+    programId,
+  }: Decision
+): Pick<Done, "asks" | "addsDetailsQuestion" | "asksToJoin"> {
+  const ask = (...asks: Asked[]) => ({
+    asks,
+    addsDetailsQuestion: false,
+    asksToJoin: null,
+  });
+  const askForDetails = () => {
+    if (!detailsQuestion) return ask();
+    return { ...ask(...(offer ? [offer] : [])), addsDetailsQuestion: true };
+  };
+  // Problems come first.
   if (vagueIssue) return ask("vague_issue");
+  if (!changesTheReply(done)) return askForDetails();
 
   const asksAgain = done.rejected.length > 0;
   const hasTicket = done.tickets.length > 0 || tickets.length > 0;
@@ -168,9 +179,9 @@ function nextQuestion(
   if (isJoining && done.missing.length > 0) {
     const program = programs.find(({ id }) => id === programId)?.name ?? null;
     const details = program ? done.missing.slice(0, 2) : [];
-    return { asks: [], asksToJoin: { program, details } };
+    return { ...ask(), asksToJoin: { program, details } };
   }
-  return offersCall ? ask("call_offer") : ask();
+  return askForDetails();
 }
 
 function correctedDetails(profile: Decision["profile"]): Corrected[] {
