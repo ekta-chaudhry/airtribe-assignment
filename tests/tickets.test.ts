@@ -852,6 +852,96 @@ describe("the same ticket is never created twice", () => {
   });
 });
 
+describe("a clear and a vague problem in one message", () => {
+  const vague = {
+    ticket: "new",
+    category: "Other" as const,
+    summary: "Something else is broken",
+    saysWhatIsBroken: false,
+  };
+  const text = "can't log in, and something else is broken";
+  const first: Parameters<typeof fakeLlm> = [
+    { issues: [cantLogIn, vague], reply: "Ok" },
+    { reply: "That's T-1001. What exactly is the other problem?" },
+  ];
+
+  it("get a ticket each, even if the answer is about the first one", async () => {
+    const chat = await learnerChat();
+    await turn(chat, text, ...first);
+    const { result } = await turn(
+      chat,
+      "the login one says wrong password",
+      { issues: [{ ...cantLogIn, ticket: "T-1001" }], reply: "Ok" },
+      { reply: "Added to T-1001, and the other one is T-1002." }
+    );
+    expect(result.status).toBe("replied");
+    expect(await listTickets()).toMatchObject([
+      { number: "T-1002", summary: vague.summary, messages: [{}, {}] },
+      { number: "T-1001", messages: [{}, {}] },
+    ]);
+  });
+
+  it("still get the question after a lost reply", async () => {
+    const chat = await learnerChat();
+    await say(chat, text);
+    const lost = fakeLlm(...first);
+    let calls = 0;
+    await replyTo(
+      chat,
+      meanwhile(lost.llm, async () => {
+        if (++calls === 2) await letTheMarkExpire();
+      })
+    );
+    const next = fakeLlm(
+      { issues: [{ ...cantLogIn, ticket: "T-1001" }, vague], reply: "Ok" },
+      first[1]
+    );
+    await replyTo(chat, next.llm);
+    const saved = (await readConversation(chat))!;
+    expect(saved.asked).toEqual(["vague_issue"]);
+    expect(await listTickets()).toHaveLength(1);
+  });
+});
+
+describe("what they enrolled with stays off the profile", () => {
+  it("also if the LLM writes the same number in another way", async () => {
+    const { saved } = await turn(
+      await newChat(),
+      "payment failed, i paid with 98765 00001",
+      {
+        issues: [failedPayment],
+        enrolledWith: "98765 00001",
+        details: { phone: "+919876500001" },
+        reply: "Ok",
+      },
+      { reply: "That's T-1001." }
+    );
+    expect(saved.decisions.at(-1)!.done!.saved).toEqual([]);
+  });
+
+  it("also after a lost reply", async () => {
+    const chat = await newChat();
+    await say(chat, "payment failed, i paid with z@example.com");
+    const understood = {
+      issues: [failedPayment],
+      enrolledWith: "z@example.com",
+      details: { email: "z@example.com" },
+      reply: "Ok",
+    };
+    const answered = { reply: "That's T-1001." };
+    const lost = fakeLlm(understood, answered);
+    let calls = 0;
+    await replyTo(
+      chat,
+      meanwhile(lost.llm, async () => {
+        if (++calls === 2) await letTheMarkExpire();
+      })
+    );
+    await replyTo(chat, fakeLlm(understood, answered).llm);
+    expect((await readConversation(chat))!.email).toBeNull();
+  });
+});
+
 it("offers an enrolled learner no call about their own program", async () => {
   const chat = await learnerChat();
   const { requests } = await turn(chat, "hi", { reply: "Hi Rohan!" });

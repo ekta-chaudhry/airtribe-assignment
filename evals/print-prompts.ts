@@ -155,7 +155,7 @@ const cases: {
           "bot",
           "I've created ticket T-1012. Which phone number or email did you use to enroll or pay?",
         ],
-        ["contact", "98111 22333"],
+        ["contact", "90000 00009"],
       ],
       {
         programId: productManagement.id,

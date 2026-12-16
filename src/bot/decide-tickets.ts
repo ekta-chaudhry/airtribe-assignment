@@ -44,7 +44,7 @@ export function decideTickets(
     tickets.find((ticket) => ticket.enrolledWith)?.enrolledWith ??
     waiting?.enrolledWith ??
     null;
-  // Only the contact record decides who is enrolled (ADR 0003).
+  // Only the contact record decides who is enrolled ("Enrolled learner" in GLOSSARY.md).
   const claimed = person.enrolledProgramId
     ? null
     : given?.trim().slice(0, MAX_ENROLLED_WITH) || null;
@@ -57,12 +57,23 @@ export function decideTickets(
     ticket.messageIds.some((id) => messageIds.includes(id))
   );
   if (untold.length > 0) {
-    const steps = untold.map((ticket) => unchanged(ticket, []));
+    // Only a question about a vague one was never saved.
+    const vague = issues.find(
+      (issue) => issue.ticket === "new" && !issue.saysWhatIsBroken
+    );
+    const asksAboutIt = vague && !asked.includes("vague_issue");
     return {
-      tickets: steps,
-      vagueIssue: null,
+      tickets: untold.map((ticket) => unchanged(ticket, [])),
+      vagueIssue: asksAboutIt
+        ? {
+            category: vague.category,
+            summary: vague.summary.trim().slice(0, MAX_SUMMARY),
+            messageIds,
+            enrolledWith,
+          }
+        : null,
       enrolledWith,
-      newEnrolledWith: isNew ? claimed : null,
+      newEnrolledWith: claimed,
     };
   }
 
@@ -94,11 +105,20 @@ export function decideTickets(
 
   if (waiting) {
     // We asked once. Whatever they answered, the issue goes on a ticket now.
-    if (steps.length === 0) {
+    // They may say it is about a ticket that was there before. One made from
+    // the same message can't be it: that message told us of both.
+    const isSameMessage = (id: number | null) =>
+      tickets
+        .find((ticket) => ticket.id === id)
+        ?.messageIds.some((message) => waiting.messageIds.includes(message));
+    let step =
+      steps.find(({ ticketId }) => ticketId === null) ??
+      steps.find(({ ticketId }) => !isSameMessage(ticketId));
+    if (!step) {
       const { category, summary } = waiting;
-      steps.push({ ticketId: null, category, summary, messageIds });
+      step = { ticketId: null, category, summary, messageIds };
+      steps.push(step);
     }
-    const step = steps.find(({ ticketId }) => ticketId === null) ?? steps[0];
     step.messageIds = [...waiting.messageIds, ...step.messageIds];
   }
 

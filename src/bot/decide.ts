@@ -7,7 +7,7 @@ import {
   type TicketStep,
   type VagueIssue,
 } from "./decide-tickets";
-import type { Situation } from "./situation";
+import { programsToOffer, type Situation } from "./situation";
 import type { Understanding } from "./understand";
 
 type Contact = typeof contacts.$inferSelect;
@@ -64,11 +64,17 @@ export function decide(
   situation: Situation
 ): Decision {
   const { details, wantsProgram, asksWhichProgram } = understood;
-  const { person, programs, leads, now, unanswered } = situation;
+  const { person, programs, now, unanswered } = situation;
   const { newEnrolledWith, ...tickets } = decideTickets(understood, situation);
   /** A number or email given for a ticket isn't one to contact them on. */
-  const isForTicket = (written: string) =>
-    plain(newEnrolledWith ?? "").includes(plain(written));
+  const isForTicket = (written: string) => {
+    if (!newEnrolledWith) return false;
+    const number = normalizePhone(written);
+    return (
+      plain(newEnrolledWith).includes(plain(written)) ||
+      (number !== null && number === normalizePhone(newEnrolledWith))
+    );
+  };
   const profile: Decision["profile"] = {};
   const rejected: Rejected[] = [];
 
@@ -140,14 +146,9 @@ export function decide(
     callTime,
     knownCallTime: callTime ?? stillAhead,
     offersCall: offersCall && !situation.asked.includes("call_offer"),
-    callAbout: programs
-      .filter(
-        ({ id, name }) =>
-          understood.programs.includes(name) &&
-          id !== person.enrolledProgramId &&
-          !leads.some((lead) => lead.programId === id)
-      )
-      .map(({ name }) => name),
+    callAbout: programsToOffer(situation)
+      .map(({ name }) => name)
+      .filter((name) => understood.programs.includes(name)),
     ...tickets,
     isJoining:
       wanted !== undefined ||

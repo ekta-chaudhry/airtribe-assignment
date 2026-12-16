@@ -3,7 +3,7 @@ import type { AskLlm, LlmRequest } from "@/llm";
 import { phoneToCall } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { nextCallTimes, timeInIndia } from "./call-times";
-import type { Situation } from "./situation";
+import { programsToOffer, type Situation } from "./situation";
 
 const needs = [
   "greeting",
@@ -272,18 +272,15 @@ function vagueProblem({ asked }: Situation) {
 }
 
 /** Our code knows when a call may be offered, so the LLM doesn't work it out. */
-function callOffer({ asked, person, programs, programId, leads }: Situation) {
+function callOffer(situation: Situation) {
+  const { asked, programId } = situation;
   if (asked.includes("call_offer")) {
     return "You already offered a call from the team, so don't offer it again.";
   }
   if (programId !== null) {
     return "They already want a call from the team, so don't offer one.";
   }
-  const open = programs.filter(
-    ({ id }) =>
-      id !== person.enrolledProgramId &&
-      !leads.some((lead) => lead.programId === id)
-  );
+  const open = programsToOffer(situation);
   if (open.length === 0) return "Don't offer a call from the team.";
   const names = open.map(({ name }) => name).join(" or ");
   return `If they ask about ${names} without wanting to join yet, ask if they'd like the team to call them about it. Don't offer a call otherwise.`;

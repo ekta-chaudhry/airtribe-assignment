@@ -711,14 +711,14 @@ export const evalConversations: EvalConversation[] = [
         },
       },
       {
-        says: "98111 22333",
+        says: "90000 00009",
         checks: {
           "puts it on the ticket, not on the profile": (
             _,
             __,
             { tickets, chat }
           ) =>
-            /98111 ?22333/.test(tickets[0]?.enrolledWith ?? "") &&
+            /90000 ?00009/.test(tickets[0]?.enrolledWith ?? "") &&
             chat.preferredPhone === null,
           "now asks for the lead's details": (_, reply) => DETAILS.test(reply),
         },

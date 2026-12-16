@@ -93,3 +93,11 @@ export async function loadSituation(conversationId: number) {
     unanswered: toAnswer,
   };
 }
+
+/** The programs a call can be about: not their own, and without a lead yet. */
+export const programsToOffer = ({ person, programs, leads }: Situation) =>
+  programs.filter(
+    ({ id }) =>
+      id !== person.enrolledProgramId &&
+      !leads.some((lead) => lead.programId === id)
+  );
