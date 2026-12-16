@@ -302,6 +302,10 @@ describe("a lead", () => {
     expect(requests[0].messages[0].content).toContain(
       "The team already has their details for: Data Analytics"
     );
+    // The team will call about that one, so a call is offered only for the other.
+    expect(requests[0].messages[0].content).toContain(
+      "If they only asked about Product Management, end by asking"
+    );
     expect(await listLeads()).toHaveLength(1);
   });
 

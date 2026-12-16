@@ -54,7 +54,7 @@ export function understand(llm: AskLlm, situation: Situation) {
       .enum(programNames)
       .nullable()
       .describe(
-        "The program they now say they want to join, or want a call about. Else null. Only asking about a program is null."
+        "The program they want to join or be called about, also when they only say yes to your offer. Null if they only ask about it."
       ),
     details: z
       .object({
@@ -99,7 +99,7 @@ export function understand(llm: AskLlm, situation: Situation) {
 }
 
 function instructions(situation: Situation) {
-  const { person, programs, programId, leads, now, asked } = situation;
+  const { person, programs, programId, leads, now } = situation;
   const nameOf = (id: number | null) =>
     programs.find((program) => program.id === id)?.name;
   const known = (value: string | number | null) => value ?? "missing";
@@ -124,12 +124,8 @@ Answering, which always comes first:
 
 Joining a program:
 - The only way to join is a call from the team. There is no sign-up page, form or link.
-- ${
-    asked.includes("call_offer")
-      ? "You already offered a call from the team, so don't offer it again."
-      : "If they only asked about a program, end by asking if they'd like the team to call them about it. Skip this for a program the team already has their details for."
-  }
-- If they want to join or want a call, find out which program first. Then ask for the details marked missing below, one or two at a time, but not for one they just gave. Never ask for their phone number or when to call.
+- ${callOffer(situation)}
+- If they want to join or want a call and nothing in this chat shows which program, ask that first. Then ask for the details marked missing below, one or two at a time, but not for one they just gave. Never ask for their phone number or when to call.
 - If the team already has their details for that program, say so and ask for nothing.
 - Never say you saved, noted, sent or booked anything.
 
@@ -141,8 +137,21 @@ Email: ${known(person.email)}
 Phone: ${phoneToCall(person)}
 Years of experience: ${known(person.yearsOfExperience)}
 Current role: ${known(person.currentRole)}
-Program they want to join: ${nameOf(programId) ?? "missing"}
+Program they want to join: ${nameOf(programId) ?? "not said yet"}
 Enrolled in: ${enrolment}
 Time now: ${timeInIndia(now)} in India
 The team already has their details for: ${leads.map((lead) => nameOf(lead.programId)).join(", ") || "none"}`;
+}
+
+/** Our code knows when a call may be offered, so the LLM doesn't work it out. */
+function callOffer({ asked, programs, leads }: Situation) {
+  if (asked.includes("call_offer")) {
+    return "You already offered a call from the team, so don't offer it again.";
+  }
+  const withoutLead = programs.filter(
+    ({ id }) => !leads.some((lead) => lead.programId === id)
+  );
+  if (withoutLead.length === 0) return "Don't offer a call from the team.";
+  const names = withoutLead.map(({ name }) => name).join(" or ");
+  return `If they only asked about ${names}, end by asking if they'd like the team to call them about it. Don't offer a call otherwise.`;
 }
