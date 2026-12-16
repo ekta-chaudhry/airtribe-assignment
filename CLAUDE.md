@@ -63,6 +63,8 @@ When all issues are merged, follow `docs/agents/finish.md` for final testing, th
 
 **Cost is a design requirement.** The reviewer pays for calls on their own key, so every call is bounded and visible. Save the model, tokens and cost of every LLM call, retries included, with the decision log for its message.
 
+**Migrations only add.** A push to `main` migrates the hosted database before the new version is live, so the old version runs on the new tables for a while. Remove or rename a column in a later PR, once nothing live uses it.
+
 **API keys** stay out of chat, logs and git. The user puts their own OpenRouter key in the env file.
 
 **Write everything fresh.** Code, prompts and data come from this project only, never from an employer's or another project's.

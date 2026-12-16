@@ -19,15 +19,15 @@ const problems = {
   ],
   timeout: [
     504,
-    "The bot took too long to answer. Your message is saved. Ask for the reply again.",
+    "The bot took too long to answer. Your message is saved. Ask for the reply again, or send the message again.",
   ],
   unavailable: [
     502,
-    "The AI service isn't working right now. Your message is saved. Ask for the reply again in a minute.",
+    "The AI service isn't working right now. Your message is saved. In a minute, ask for the reply again, or send the message again.",
   ],
   invalid_answer: [
     502,
-    "The bot's answer didn't make sense, so we didn't send it. Your message is saved. Ask for the reply again.",
+    "The bot's answer didn't make sense, so we didn't send it. Your message is saved. Ask for the reply again, or send the message again.",
   ],
   phone_invalid: [
     400,

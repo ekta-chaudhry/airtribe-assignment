@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Llm, LlmRequest } from "@/llm";
+import type { AskLlm, LlmRequest } from "@/llm";
 
 const needs = [
   "greeting",
@@ -27,7 +27,7 @@ export type Situation = {
 };
 
 /** The first LLM call: what does the person need, and a draft reply. */
-export function understand(llm: Llm, situation: Situation) {
+export function understand(llm: AskLlm, situation: Situation) {
   const form = z.object({
     needs: z
       .array(z.enum(needs))
@@ -41,7 +41,11 @@ export function understand(llm: Llm, situation: Situation) {
       .describe(
         "The fact they asked for that you don't know, in a few words, like 'class size'. Else null."
       ),
-    reply: z.string().describe("The reply to send."),
+    // The LLM never sees this rule: it isn't part of the form we send.
+    reply: z
+      .string()
+      .refine((text) => text.trim() !== "", "The reply is blank")
+      .describe("The reply to send."),
   });
   const messages: LlmRequest<unknown>["messages"] = [
     { role: "system", content: instructions(situation) },

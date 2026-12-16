@@ -13,4 +13,4 @@ The mark expires after a short time, so a server that crashes mid-reply can't bl
 ## Consequences
 
 - Every reply is slower by the length of the wait.
-- The expiry must be longer than the slowest allowed reply. A reply that outlives its mark must not save anything.
+- The expiry must be longer than the slowest allowed reply. A reply that outlives its mark must not save a reply, a lead, a ticket or anything else it decided. Only its LLM calls stay in the decision log, because they were paid for. Each call is saved as soon as it ends.

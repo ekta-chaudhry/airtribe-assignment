@@ -27,7 +27,7 @@ const inChat = (id: number | string) => ({
 const openRouterAnswers = (body: unknown, status = 200) =>
   vi.stubGlobal("fetch", async () => Response.json(body, { status }));
 
-const filledInForm = {
+const answerWith = (reply: string) => ({
   model: "openai/gpt-6-luna",
   choices: [
     {
@@ -37,13 +37,14 @@ const filledInForm = {
           needs: ["greeting"],
           programs: [],
           missingFact: null,
-          reply: "Hi there!",
+          reply,
         }),
       },
     },
   ],
   usage: { prompt_tokens: 1000, completion_tokens: 50, cost: 0.000125 },
-};
+});
+const filledInForm = answerWith("Hi there!");
 
 async function startChat() {
   const response = await start(request("POST", { phone: "98765 43210" }));
@@ -143,7 +144,7 @@ describe("chatting", () => {
       request("POST", undefined, cookie),
       inChat(chat)
     );
-    expect(await response.json()).toEqual({ status: "replied" });
+    expect(await response.json()).toEqual({ status: "replied", more: false });
 
     const saved = await (await read(request("GET"), inChat(chat))).json();
     expect(saved.messages.map((m: { text: string }) => m.text)).toEqual([
@@ -151,6 +152,55 @@ describe("chatting", () => {
       "Hi there!",
     ]);
     expect(saved.decisions[0].calls[0].costUsd).toBe(0.000125);
+  });
+
+  it("waits a moment, so a message sent just after asking is answered too", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await startChat();
+    await sendMessage(chat, "hi");
+    openRouterAnswers(filledInForm);
+    const asked = reply(request("POST", undefined, cookie), inChat(chat));
+    await new Promise((done) => setTimeout(done, 1_000));
+    await sendMessage(chat, "is it live?");
+
+    expect(await (await asked).json()).toEqual({
+      status: "replied",
+      more: false,
+    });
+    const saved = await (await read(request("GET"), inChat(chat))).json();
+    const [{ id }] = saved.decisions;
+    expect(
+      saved.messages.map((m: { decisionId: number }) => m.decisionId)
+    ).toEqual([id, id, id]);
+  });
+
+  it("doesn't send a blank reply", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await startChat();
+    await sendMessage(chat, "hello");
+    openRouterAnswers(answerWith(" \n"));
+    const response = await reply(
+      request("POST", undefined, cookie),
+      inChat(chat)
+    );
+    expect((await response.json()).error.code).toBe("invalid_answer");
+    const saved = await (await read(request("GET"), inChat(chat))).json();
+    expect(saved.messages.at(-1).text).toContain("Sorry");
+    expect(saved.decisions[0].calls).toHaveLength(2);
+  });
+
+  it("tells the second of two tabs that a reply is on its way", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await startChat();
+    await sendMessage(chat, "hello");
+    openRouterAnswers(filledInForm);
+    const ask = () => reply(request("POST", undefined, cookie), inChat(chat));
+    const responses = await Promise.all([ask(), ask()]);
+    const bodies = await Promise.all(responses.map((r) => r.json()));
+
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    expect(bodies).toContainEqual({ status: "replied", more: false });
+    expect(bodies).toContainEqual({ status: "busy" });
   });
 
   it("without a key, keeps the message, shows the chat and asks for a key", async () => {

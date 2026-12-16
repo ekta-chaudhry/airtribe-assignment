@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
 import {
@@ -9,74 +9,149 @@ import {
   messages,
   programs,
 } from "@/db/schema";
-import type { Llm, LlmFailure } from "@/llm";
+import {
+  isAboutTheKey,
+  withinReplyLimits,
+  type Llm,
+  type LlmCall,
+  type LlmFailure,
+} from "@/llm";
+import { endTurn, hasUnanswered, takeTurn, type Transaction } from "./turn";
 import { understand } from "./understand";
 
 const HISTORY_LIMIT = 20;
 
-type NewDecision = typeof decisions.$inferInsert;
+/** How long people get to send their next quick message. */
+const WAIT_MS = 1_500;
+
+/** The bot says this when the LLM can't help. What it couldn't answer stays unanswered. */
+const SORRY = "Sorry, I couldn't reply just now. Please send that again.";
 
 export type ReplyResult =
-  | { status: "replied" }
+  /** `more` means messages are still unanswered, so ask again. */
+  | { status: "replied"; more: boolean }
   | { status: "nothing_to_answer" }
+  /** Another reply is being made, or took over from this one. */
+  | { status: "busy" }
   | { status: "failed"; reason: LlmFailure };
 
-/** Makes one reply to everything unanswered in a conversation. */
+/** Makes one reply to what is unanswered in a conversation. */
 export async function replyTo(
   conversationId: number,
-  llm: Llm
+  llm: Llm,
+  { waitMs = WAIT_MS } = {}
 ): Promise<ReplyResult> {
+  const startedAt = performance.now();
+  const db = getDb();
+  if (!(await hasUnanswered(db, conversationId))) {
+    return { status: "nothing_to_answer" };
+  }
+  const turn = await takeTurn(conversationId);
+  if (!turn) return { status: "busy" };
+
+  await new Promise((done) => setTimeout(done, waitMs));
   const situation = await load(conversationId);
-  const lastUnanswered = situation?.unanswered.at(-1);
-  if (!situation || !lastUnanswered) return { status: "nothing_to_answer" };
+  if (!situation || situation.unanswered.length === 0) {
+    await endTurn(db, turn);
+    return { status: "nothing_to_answer" };
+  }
 
-  const result = await understand(llm, situation);
+  const [{ decisionId }] = await db
+    .insert(decisions)
+    .values({ conversationId, outcome: "working" })
+    .returning({ decisionId: decisions.id });
+  const limitedLlm = withinReplyLimits(llm, {
+    startedAt,
+    log: (call) => logCall(decisionId, call),
+  });
+  const result = await understand(limitedLlm, situation);
 
-  // No transaction is open during the LLM call. What it led to is saved together.
-  return getDb().transaction(async (tx) => {
-    const record = async (values: Omit<NewDecision, "conversationId">) => {
-      const [decision] = await tx
-        .insert(decisions)
-        .values({ ...values, conversationId })
-        .returning({ id: decisions.id });
-      await tx
-        .insert(llmCalls)
-        .values({ ...result.call, decisionId: decision.id });
-      return decision.id;
-    };
+  // No transaction is open during the LLM calls. What they led to is saved
+  // together, and only if it is still this reply's turn.
+  return db.transaction(async (tx): Promise<ReplyResult> => {
+    if (!(await endTurn(tx, turn))) return { status: "busy" };
+    const decide = (values: Partial<typeof decisions.$inferInsert>) =>
+      tx.update(decisions).set(values).where(eq(decisions.id, decisionId));
+
+    const say = (text: string) =>
+      tx.insert(messages).values({
+        id: randomUUID(),
+        conversationId,
+        sender: "bot",
+        text,
+        decisionId,
+      });
 
     if (!result.ok) {
-      await record({ outcome: "failed", error: result.reason });
+      await decide({ outcome: "failed", error: result.reason });
+      if (
+        !isAboutTheKey(result.reason) &&
+        !(await justSaidSorry(tx, conversationId))
+      ) {
+        await say(SORRY);
+      }
       return { status: "failed", reason: result.reason };
     }
 
     const { reply, ...understood } = result.value;
-    const decisionId = await record({ outcome: "replied", understood });
-    await tx.insert(messages).values({
-      id: randomUUID(),
-      conversationId,
-      sender: "bot",
-      text: reply,
-      decisionId,
-    });
-    // Messages that arrived during the call stay unanswered.
+    await decide({ outcome: "replied", understood });
+    await say(reply);
+    // Only what the LLM has read. Anything that arrived later stays unanswered.
     await tx
       .update(messages)
       .set({ decisionId })
       .where(
-        and(
-          eq(messages.conversationId, conversationId),
-          isNull(messages.decisionId),
-          lte(messages.position, lastUnanswered.position)
+        inArray(
+          messages.id,
+          situation.unanswered.map((message) => message.id)
         )
       );
-    return { status: "replied" };
+    return {
+      status: "replied",
+      more: await hasUnanswered(tx, conversationId),
+    };
   });
+}
+
+/** The only message a failed decision writes is the sorry one. */
+async function justSaidSorry(tx: Transaction, conversationId: number) {
+  const [last] = await tx
+    .select({ outcome: decisions.outcome })
+    .from(messages)
+    .leftJoin(decisions, eq(decisions.id, messages.decisionId))
+    .where(eq(messages.conversationId, conversationId))
+    .orderBy(desc(messages.position))
+    .limit(1);
+  return last?.outcome === "failed";
+}
+
+/** Saves a call on its own, so its cost is kept even if the reply isn't. */
+async function logCall(decisionId: number, call: LlmCall) {
+  try {
+    await getDb()
+      .insert(llmCalls)
+      .values({ ...call, decisionId });
+  } catch {
+    // The database's error repeats the prompt, which holds personal details.
+    const { purpose, attempt, model, outcome } = call;
+    const { inputTokens, outputTokens, costUsd } = call;
+    console.error("An LLM call couldn't be saved", {
+      decisionId,
+      purpose,
+      attempt,
+      model,
+      inputTokens,
+      outputTokens,
+      costUsd,
+      outcome,
+    });
+  }
 }
 
 async function load(conversationId: number) {
   const db = getDb();
-  const [[person], allPrograms, latest] = await Promise.all([
+  const inConversation = eq(messages.conversationId, conversationId);
+  const [[person], allPrograms, unanswered, answered] = await Promise.all([
     db
       .select({
         name: contacts.name,
@@ -88,24 +163,27 @@ async function load(conversationId: number) {
       .leftJoin(programs, eq(programs.id, contacts.enrolledProgramId))
       .where(eq(conversations.id, conversationId)),
     db.select().from(programs).orderBy(asc(programs.id)),
+    // The oldest first. What doesn't fit goes into the next reply.
     db
       .select()
       .from(messages)
-      .where(eq(messages.conversationId, conversationId))
-      .orderBy(desc(messages.position))
+      .where(and(inConversation, isNull(messages.decisionId)))
+      .orderBy(asc(messages.position))
+      .limit(HISTORY_LIMIT),
+    // A message sent during a reply was saved before that reply, but answered
+    // by the next one. Ordering by decision puts it with its own answer.
+    db
+      .select()
+      .from(messages)
+      .where(and(inConversation, isNotNull(messages.decisionId)))
+      .orderBy(desc(messages.decisionId), desc(messages.position))
       .limit(HISTORY_LIMIT),
   ]);
   if (!person) return null;
-
-  // A message sent during the last reply was saved before that reply. Moving
-  // unanswered messages to the end shows the LLM what it still has to answer.
-  const ordered = latest.reverse();
-  const unanswered = ordered.filter((message) => !message.decisionId);
-  const answered = ordered.filter((message) => message.decisionId);
   return {
     person,
     programs: allPrograms,
-    history: [...answered, ...unanswered],
+    history: [...answered.reverse(), ...unanswered].slice(-HISTORY_LIMIT),
     unanswered,
   };
 }

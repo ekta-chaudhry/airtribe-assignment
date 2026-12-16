@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:vercel": "tsx src/db/deploy.ts && npm run build",
     "start": "next start",
     "lint": "eslint",
     "prepare": "husky",

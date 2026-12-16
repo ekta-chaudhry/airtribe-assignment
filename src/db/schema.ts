@@ -66,9 +66,18 @@ export const conversations = pgTable(
     contactId: bigint("contact_id", { mode: "number" })
       .notNull()
       .references(() => contacts.id),
+    /** The busy mark: until when one reply, the owner, has this chat to itself. */
+    busyUntil: timestamp("busy_until", { withTimezone: true }),
+    busyOwner: uuid("busy_owner"),
     createdAt: createdAt(),
   },
-  (table) => [index("conversations_contact_id_idx").on(table.contactId)]
+  (table) => [
+    index("conversations_contact_id_idx").on(table.contactId),
+    check(
+      "conversations_busy_until_and_owner_together",
+      sql`(${table.busyUntil} is null) = (${table.busyOwner} is null)`
+    ),
+  ]
 );
 
 /** One row for each time the bot tried to reply. */
@@ -81,13 +90,17 @@ export const decisions = pgTable(
       .references(() => conversations.id),
     /** What the LLM understood, without its reply. Empty when it failed. */
     understood: jsonb().$type<Understanding>(),
-    outcome: text().$type<"replied" | "failed">().notNull(),
+    /** "working" until the reply is saved. It stays so if that never happens. */
+    outcome: text().$type<"working" | "replied" | "failed">().notNull(),
     error: text(),
     createdAt: createdAt(),
   },
   (table) => [
     index("decisions_conversation_id_idx").on(table.conversationId),
-    check("decisions_outcome", sql`${table.outcome} in ('replied', 'failed')`),
+    check(
+      "decisions_outcome",
+      sql`${table.outcome} in ('working', 'replied', 'failed')`
+    ),
   ]
 );
 

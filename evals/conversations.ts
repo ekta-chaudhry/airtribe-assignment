@@ -1,7 +1,8 @@
 import type { Understanding } from "../src/bot/understand";
 
 type Turn = {
-  says: string;
+  /** Several messages are sent quickly, one after the other. */
+  says: string | string[];
   /** Each check is a sentence and a test of what was understood or replied. */
   checks: Record<string, (understood: Understanding, reply: string) => boolean>;
 };
@@ -129,6 +130,53 @@ export const evalConversations: EvalConversation[] = [
           "answers in Hinglish": (_, reply) =>
             !/[ऀ-ॿ]/.test(reply) &&
             /\b(hai|hain|aap|aapko|mein|nahi|haan|chahiye)\b/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Quick burst, one question in pieces",
+    phone: VISITOR,
+    turns: [
+      {
+        says: [
+          "hi",
+          "i work in marketing",
+          "can i join product management",
+          "how long is it?",
+        ],
+        checks: {
+          "sees the program question": ({ needs }) =>
+            needs.includes("program_question"),
+          "knows which program": ({ programs }) =>
+            programs.join() === "Product Management",
+          "answers the last message": (_, reply) => /\b16\b/.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Quick burst, two questions",
+    phone: OTHER_VISITOR,
+    turns: [
+      {
+        says: [
+          "how long is product management",
+          "and whats the fee for backend engineering",
+        ],
+        checks: {
+          "sees both programs": ({ programs }) =>
+            programs.includes("Product Management") &&
+            programs.includes("Backend Engineering"),
+          "answers the first message": (_, reply) => /\b16\b/.test(reply),
+          "answers the second message": (_, reply) => /1,?75,?000/.test(reply),
+        },
+      },
+      {
+        says: ["ok", "thanks", "are the classes live?"],
+        checks: {
+          "answers the question among the small talk": (_, reply) =>
+            /live/i.test(reply),
         },
       },
     ],
