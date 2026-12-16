@@ -313,7 +313,7 @@ describe("a lead", () => {
     );
     // The team will call about that one, so a call is offered only for the other.
     expect(requests[0].messages[0].content).toContain(
-      "Write callQuestion. It can only be about Product Management."
+      "can only be about Product Management."
     );
     expect(await listLeads()).toHaveLength(1);
   });
@@ -804,12 +804,13 @@ describe("someone who asks not to be called", () => {
     ]);
 
     const later = await newChat();
-    const { requests } = await turn(later, "is product management live?", {
+    const { reply } = await turn(later, "is product management live?", {
+      needs: ["program_question"],
+      programs: ["Product Management"],
+      detailsQuestion: "Would you like a call about it?",
       reply: "Yes, on weekends.",
     });
-    expect(requests[0].messages[0].content).toContain(
-      "Leave callQuestion null."
-    );
+    expect(reply.text).toBe("Yes, on weekends.");
     expect(await listLeads()).toMatchObject([{ optedOutAt: expect.any(Date) }]);
   });
 

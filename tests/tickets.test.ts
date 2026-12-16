@@ -685,7 +685,7 @@ All correct?`;
     const question = {
       needs: ["problem" as const, "program_question" as const],
       programs: ["Product Management"],
-      callQuestion: QUESTION,
+      detailsQuestion: QUESTION,
       answers: "It's live.",
       reply: "",
     };
@@ -947,7 +947,7 @@ it("offers an enrolled learner no call about their own program", async () => {
   const chat = await learnerChat();
   const { requests } = await turn(chat, "hi", { reply: "Hi Rohan!" });
   expect(requests[0].messages[0].content).toContain(
-    "Write callQuestion. It can only be about Product Management."
+    "can only be about Product Management."
   );
 });
 

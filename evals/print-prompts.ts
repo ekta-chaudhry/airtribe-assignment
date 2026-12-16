@@ -100,6 +100,7 @@ const nothingDone: Done = {
   optedOut: null,
   callTime: null,
   asks: [],
+  addsDetailsQuestion: false,
   asksToJoin: null,
 };
 

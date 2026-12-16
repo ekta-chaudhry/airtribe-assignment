@@ -4,7 +4,7 @@ import { phoneToCall } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { nextCallTimes, timeInIndia } from "./call-times";
 import { isHindi, NO_GENDER } from "./hindi";
-import { programsToOffer, type Situation } from "./situation";
+import { programsForACall, type Situation } from "./situation";
 
 const needs = [
   "greeting",
@@ -52,8 +52,8 @@ export type Understanding = {
   asksWhichProgram: boolean;
   /** A no or "maybe later" to a call or to joining. */
   declinesCall: boolean;
-  /** Asks for their first details. Our code decides if the reply gets it. */
-  callQuestion: string | null;
+  /** Asks for their next details. Our code decides if the reply gets it. */
+  detailsQuestion: string;
 };
 
 /**
@@ -188,11 +188,10 @@ export function understand(llm: AskLlm, situation: Situation) {
       asksWhichProgram: z
         .boolean()
         .describe("True if next asks which program they want or mean."),
-      callQuestion: z
+      detailsQuestion: z
         .string()
-        .nullable()
         .describe(
-          "One separate sentence that asks for their details, so the team can call them about a program. Our system adds it to the end of your reply, or leaves it out."
+          "One separate sentence that asks for the next details we need to call them about a program. Our system adds it to the end of your reply, or leaves it out. Empty only if the chat isn't about any program yet."
         ),
     })
     // The LLM never sees this rule: it isn't part of the form we send.
@@ -293,8 +292,9 @@ function instructions(situation: Situation) {
 - If they go off topic, say politely that you can't help with that.
 
 # What to say or ask next
-- After an answer about a program, leave next null, unless another rule here gives you something to ask. Never offer a call in answers or next: callQuestion does that.
-- Someone who wants to join, or who answers your question about a call with a yes or a detail, gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. First ask which program, if the chat doesn't show it or they name several, unless they want help to choose. Then look at the details still missing. The ones they just gave are no longer missing. Of the others, ask for the first two only, and leave the rest for later. If they just gave the last one, only thank them: our system does the rest.
+- After an answer about a program, leave next null, unless another rule here gives you something to say or ask.
+- Ask for missing details and offer a call only in detailsQuestion, never in answers or next.
+- Someone who wants to join, or who answers detailsQuestion with a yes or a detail, gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. If the chat doesn't show which program, or they name several, ask which one, unless they want help to choose. Else only thank them, because detailsQuestion asks for the rest.
 - If someone who wants to join refuses to give a detail, say that the team needs it to call them, and that they can send it any time. If you already said that, don't mention the detail again. Either way, ask for no other details, unless they ask to go on.
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
@@ -306,10 +306,11 @@ function instructions(situation: Situation) {
 - If you can't tell what they mean, say so and ask.
 - "Right now", at the end, has the rules for this reply only.
 
-# The question about a call
-- If "Right now" says to write callQuestion, always do once they have asked about a program or you suggest one, also if it doesn't seem to fit. Our system knows when to send it. Before that, leave it null.
-- Ask it about the program they ask about now or you suggest now, or else the last one they asked about, and name that program. If they ask about several now, only ask which one they'd like our team to call them about.
-- Ask for the first two details still missing, without the ones they just gave, such as "If you'd like our team to call you about Data Analytics, what's your name and email?" If none is missing, ask if they'd like that call.
+# The question for their details
+- Once the chat is about a program, always write detailsQuestion, also if they only say ok or thanks, or if it doesn't seem to fit. Our system decides if it is sent.
+- It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program. If they ask about several now, only ask which one they'd like our team to call them about.
+- It asks for the first two of "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
+- If they only ask about the program, it is like "If you'd like our team to call you about <program>, what's your <detail> and <detail>?" If they want to join it, it is like "What's your <detail> and <detail>, so the team can call you about <program>?" If no detail is missing, it asks if they'd like that call.
 
 ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})\n${program.summary}`).join("\n\n")}`;
 
@@ -328,7 +329,7 @@ Tickets from earlier chats, which can't be changed here:${list(earlierTickets)}
 
 # Right now
 - It is ${timeInIndia(now)} in India.${situation.isFirstReply ? "\n- This is your first reply, so write introduction." : ""}
-- ${callQuestion(situation)}
+- ${detailsQuestion(situation)}
 - ${vagueProblem(situation)}${hindi ? `\n- ${NO_GENDER}` : ""}`;
   return { shared, own };
 }
@@ -340,10 +341,16 @@ function vagueProblem({ asked }: Situation) {
     : "If they have a problem, but neither they nor a ticket say what is broken or needed, ask one short question about it.";
 }
 
-/** Our code knows for which programs a call may still be offered. */
-function callQuestion(situation: Situation) {
-  const names = programsToOffer(situation).map(({ name }) => name);
-  return names.length > 0
-    ? `Write callQuestion. It can only be about ${names.join(" or ")}.`
-    : "Leave callQuestion null.";
+/** Our code knows which program they talk about, and which a call can be about. */
+function detailsQuestion(situation: Situation) {
+  const { programId, lastProgramId } = situation;
+  const open = programsForACall(situation);
+  if (open.length === 0) return "Leave detailsQuestion empty.";
+  const current =
+    open.find(({ id }) => id === programId) ??
+    open.find(({ id }) => id === lastProgramId);
+  const about = current
+    ? ` is about ${current.name}, unless they ask about another program now. It`
+    : "";
+  return `detailsQuestion${about} can only be about ${open.map(({ name }) => name).join(" or ")}.`;
 }

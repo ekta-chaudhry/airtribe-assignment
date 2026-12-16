@@ -25,6 +25,8 @@ export type Done = {
   callTime: string | null;
   /** What this reply asks that may be asked only once in a chat. */
   asks: Asked[];
+  /** Our code adds the question for details that the first call wrote. */
+  addsDetailsQuestion: boolean;
   /** What a rewritten reply asks for, so they can join this program. */
   asksToJoin: { program: string | null; details: Missing[] } | null;
 };
@@ -90,6 +92,7 @@ export async function save(
           : null,
     callTime: null,
     asks: [],
+    addsDetailsQuestion: false,
     asksToJoin: null,
   };
   const isUnanswered = (messageId: string) =>
@@ -139,18 +142,27 @@ export async function save(
 function nextQuestion(
   done: Done,
   { person, asked, programs, tickets }: Situation,
-  { vagueIssue, callQuestion, enrolledWith, isJoining, programId }: Decision
-): Pick<Done, "asks" | "asksToJoin"> {
-  const ask = (...asks: Asked[]) => ({ asks, asksToJoin: null });
-  const offerCall = () => {
-    if (!callQuestion) return ask();
-    return ask(
-      asked.includes("call_offer") ? "no_more_call_offers" : "call_offer"
-    );
+  {
+    vagueIssue,
+    detailsQuestion,
+    offer,
+    enrolledWith,
+    isJoining,
+    programId,
+  }: Decision
+): Pick<Done, "asks" | "addsDetailsQuestion" | "asksToJoin"> {
+  const ask = (...asks: Asked[]) => ({
+    asks,
+    addsDetailsQuestion: false,
+    asksToJoin: null,
+  });
+  const askForDetails = () => {
+    if (!detailsQuestion) return ask();
+    return { ...ask(...(offer ? [offer] : [])), addsDetailsQuestion: true };
   };
   // Problems come first.
   if (vagueIssue) return ask("vague_issue");
-  if (!changesTheReply(done)) return offerCall();
+  if (!changesTheReply(done)) return askForDetails();
 
   const asksAgain = done.rejected.length > 0;
   const hasTicket = done.tickets.length > 0 || tickets.length > 0;
@@ -167,9 +179,9 @@ function nextQuestion(
   if (isJoining && done.missing.length > 0) {
     const program = programs.find(({ id }) => id === programId)?.name ?? null;
     const details = program ? done.missing.slice(0, 2) : [];
-    return { asks: [], asksToJoin: { program, details } };
+    return { ...ask(), asksToJoin: { program, details } };
   }
-  return offerCall();
+  return askForDetails();
 }
 
 function correctedDetails(profile: Decision["profile"]): Corrected[] {

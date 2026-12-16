@@ -56,7 +56,7 @@ const onlyAsked = {
   callTime: null,
   asksWhichProgram: false,
   declinesCall: false,
-  callQuestion: null,
+  detailsQuestion: "",
   issues: [],
   enrolledWith: null,
 };

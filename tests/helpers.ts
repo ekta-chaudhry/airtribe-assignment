@@ -24,7 +24,7 @@ export const nothing = {
   callTime: null,
   asksWhichProgram: false,
   declinesCall: false,
-  callQuestion: null,
+  detailsQuestion: "",
   issues: [],
   enrolledWith: null,
 } satisfies Understanding;

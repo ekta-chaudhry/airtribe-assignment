@@ -12,12 +12,12 @@ const overview = {
   programs: ["Data Analytics"],
   answers: "It runs for 12 weeks.",
   next: null,
-  callQuestion: QUESTION,
+  detailsQuestion: QUESTION,
   reply: "",
 };
 const thanks = {
   needs: ["small_talk" as const],
-  callQuestion: QUESTION,
+  detailsQuestion: QUESTION,
   reply: "You're welcome!",
 };
 
@@ -46,7 +46,7 @@ describe("the question that starts collecting details", () => {
       ...overview,
       answers: null,
       next: "What would you like to know about it?",
-      callQuestion: null,
+      detailsQuestion: "",
     });
     expect(first.saved.asked).toEqual([]);
     const second = await turn(chat, "how long is it?", overview);
@@ -63,7 +63,6 @@ describe("the question that starts collecting details", () => {
     expect(stopped.reply).toBe(`You're welcome! ${QUESTION}`);
     const over = await turn(chat, "thanks", thanks);
     expect(over.reply).toBe("You're welcome!");
-    expect(over.prompt).toContain("Leave callQuestion null");
   });
 
   it("isn't asked again after a no or a maybe later", async () => {
@@ -80,16 +79,30 @@ describe("the question that starts collecting details", () => {
     );
   });
 
-  it("isn't asked when they talk about no program, or already want to join", async () => {
+  it("isn't asked when they talk about no program", async () => {
     const chat = await newChat();
     expect((await turn(chat, "hey", thanks)).reply).toBe("You're welcome!");
-    const joins = await turn(chat, "i want to join data analytics", {
-      ...overview,
-      wantsProgram: "Data Analytics",
-      answers: null,
-      next: "What's your name and email?",
-    });
-    expect(joins.reply).toBe("What's your name and email?");
+  });
+
+  it("is asked each time someone who is joining gives a detail, and once if they stop", async () => {
+    const chat = await newChat();
+    const joining = { detailsQuestion: QUESTION, reply: "Thanks!" };
+    const smallTalk = { ...joining, needs: ["small_talk" as const] };
+    const steps: [string, Parameters<typeof fakeLlm>[0], boolean][] = [
+      ["i want to join", { ...joining, wantsProgram: "Data Analytics" }, true],
+      ["Asha", { ...joining, details: { name: "Asha" } }, true],
+      ["ok", smallTalk, true],
+      ["ok", smallTalk, false],
+      ["asha@x.com", { ...joining, details: { email: "asha@x.com" } }, true],
+      ["my job is private", { ...joining, declinesCall: true }, false],
+    ];
+    for (const [text, answer, asks] of steps) {
+      const { reply } = await turn(chat, text, answer);
+      expect([text, reply]).toEqual([
+        text,
+        asks ? `Thanks! ${QUESTION}` : "Thanks!",
+      ]);
+    }
   });
 
   it("leads to a lead for that program, even if the form misses the program", async () => {
@@ -98,10 +111,12 @@ describe("the question that starts collecting details", () => {
     const details = { name: "Asha Verma", email: "asha@example.com" };
     const given = await turn(chat, "Asha Verma, asha@example.com", {
       details,
-      callQuestion: QUESTION,
-      reply: "Thanks! What's your role, and your years of experience?",
+      detailsQuestion: "What's your role, and your years of experience?",
+      reply: "Thanks!",
     });
-    expect(given.reply).not.toContain(QUESTION);
+    expect(given.reply).toBe(
+      "Thanks! What's your role, and your years of experience?"
+    );
     await turn(
       chat,
       "accountant, 3 years",
@@ -212,7 +227,7 @@ describe("the question that starts collecting details", () => {
           saysWhatIsBroken: false,
         },
       ],
-      callQuestion: QUESTION,
+      detailsQuestion: QUESTION,
       reply: "Sorry! What is broken?",
     });
     const [chatRow] = await getDb().select().from(conversations);

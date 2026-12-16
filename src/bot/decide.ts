@@ -7,7 +7,7 @@ import {
   type TicketStep,
   type VagueIssue,
 } from "./decide-tickets";
-import { programsForACall, programsToOffer, type Situation } from "./situation";
+import { programsForACall, type Situation } from "./situation";
 import type { Understanding } from "./understand";
 
 type Contact = typeof contacts.$inferSelect;
@@ -41,8 +41,10 @@ export type Decision = {
   callTime: string | null;
   /** The same, or one they chose earlier in this chat that is still ahead. */
   knownCallTime: string | null;
-  /** The question to add to the reply: their first details, for a call. */
-  callQuestion: string | null;
+  /** The question for details to add to the reply, if now is the time for it. */
+  detailsQuestion: string | null;
+  /** What that question counts as. Null while they are joining. */
+  offer: "call_offer" | "no_more_call_offers" | null;
   /** They don't want the call, so we stop asking. */
   endsCallOffers: boolean;
   /** The program they last asked about. Null if it was about several at once. */
@@ -192,21 +194,36 @@ export function decide(
     : wanted || callTime
       ? "call_again"
       : null;
-  const open = programsToOffer(situation);
-  const isOpen = (id: number | null) => open.some((it) => it.id === id);
-  // First with the first answer about a program. If they ignore that, once more
-  // when they have no more questions.
-  const isTimeToAsk = wasAsked
-    ? (lastProgramId === null ? programId === null : isOpen(lastProgramId)) &&
-      open.length > 0 &&
-      tickets.tickets.length + situation.tickets.length === 0 &&
-      understood.needs.length > 0 &&
-      understood.needs.every((need) => need === "small_talk")
-    : named.some(({ id }) => isOpen(id)) &&
-      // Their problem may name a program too.
-      (!hasProblem || asksQuestion);
-  const mayAsk =
-    isTimeToAsk && !isOpen(programId) && !declinesCall && !asksWhichProgram;
+  const isOpen = (id: number | null) => forACall.some((it) => it.id === id);
+  const isJoining =
+    wanted !== undefined ||
+    asksWhichProgram ||
+    // Answering a question on the way there.
+    (programId !== null &&
+      (newEnrolledWith !== null || Object.keys(profile).length > 0));
+  /** Their first question about a program, when we haven't asked yet. */
+  const isFirstTime =
+    !wasAsked &&
+    !isOpen(programId) &&
+    named.some(({ id }) => isOpen(id)) &&
+    // Their problem may name a program too.
+    (!hasProblem || asksQuestion);
+  /** They ignored the question, and now have no more of their own. */
+  const isLastTime =
+    (wasAsked || isOpen(programId)) &&
+    (isOpen(programId) ||
+      isOpen(lastProgramId) ||
+      (programId === null && lastProgramId === null)) &&
+    tickets.tickets.length + situation.tickets.length === 0 &&
+    understood.needs.length > 0 &&
+    understood.needs.every((need) => need === "small_talk");
+  const mayOffer =
+    !person.optedOutAt && !situation.asked.includes("no_more_call_offers");
+  const asksToJoin = isJoining && isOpen(programId);
+  const isTimeToAsk =
+    !declinesCall &&
+    !asksWhichProgram &&
+    (asksToJoin || (mayOffer && (isFirstTime || isLastTime)));
 
   return {
     profile,
@@ -214,18 +231,18 @@ export function decide(
     programId,
     callTime,
     knownCallTime: callTime ?? stillAhead,
-    callQuestion: (mayAsk && understood.callQuestion?.trim()) || null,
+    detailsQuestion: (isTimeToAsk && understood.detailsQuestion.trim()) || null,
+    offer: asksToJoin
+      ? null
+      : isFirstTime
+        ? "call_offer"
+        : "no_more_call_offers",
     // A no before we asked anything isn't about the call.
     endsCallOffers: declinesCall && (wasAsked || situation.programId !== null),
     lastProgramId,
     contactWish,
     ...tickets,
-    isJoining:
-      wanted !== undefined ||
-      asksWhichProgram ||
-      // Answering a question on the way there.
-      (programId !== null &&
-        (newEnrolledWith !== null || Object.keys(profile).length > 0)),
+    isJoining,
     completedBy: completedBy.id,
   };
 }

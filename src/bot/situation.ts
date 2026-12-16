@@ -147,13 +147,3 @@ export const programsForACall = ({ person, programs, leads }: Situation) =>
       id !== person.enrolledProgramId &&
       !leads.some((lead) => lead.programId === id)
   );
-
-/** The ones we may still offer a call about. None while they are joining one. */
-export function programsToOffer(situation: Situation) {
-  const { person, programId, asked } = situation;
-  const open = programsForACall(situation);
-  const isJoining = open.some(({ id }) => id === programId);
-  return person.optedOutAt || isJoining || asked.includes("no_more_call_offers")
-    ? []
-    : open;
-}

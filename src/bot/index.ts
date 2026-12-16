@@ -129,13 +129,10 @@ export async function replyTo(
   ): Promise<ReplyResult> => {
     if (!(await endTurn(tx, turn))) return { status: "busy" };
     // Our code adds these two, so what it saves as asked is in the reply.
-    const asksForCall =
-      done.asks.includes("call_offer") ||
-      done.asks.includes("no_more_call_offers");
     const reply = joined(
       situation.isFirstReply ? introduction : null,
       body,
-      asksForCall ? decision.callQuestion : null
+      done.addsDetailsQuestion ? decision.detailsQuestion : null
     );
     await log(tx, { outcome: "replied" });
     // Saved with the reply that asks, so a question nobody saw isn't counted.

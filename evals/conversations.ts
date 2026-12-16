@@ -71,6 +71,7 @@ const SHOWS_GENDER =
   /\baap\b[^.?!]*\b(chah|kar|sak)(te|ti|ta|enge|engi)\b|\b(bata|de|bhej) sak(te|ti)\b|\b(kar|d)un(ga|gi)\b/i;
 const sanaDetails = "Sana Khan, sana.khan@example.com, 4 years, recruiter";
 
+const lastSentence = (reply: string) => reply.split(/(?<=[.!?])\s/).at(-1)!;
 const introduces = (reply: string) => /assistant/i.test(reply);
 const namesAllPrograms = (reply: string) =>
   ["Product Management", "Data Analytics", "Backend Engineering"].every(
@@ -78,7 +79,9 @@ const namesAllPrograms = (reply: string) =>
   );
 /** Asks for a detail so that the team can call. */
 const asksForCall = (reply: string) =>
-  /\bcall\b/i.test(reply) && DETAILS.test(reply) && reply.includes("?");
+  /\bcall\b/i.test(lastSentence(reply)) &&
+  DETAILS.test(lastSentence(reply)) &&
+  reply.endsWith("?");
 
 /** Our code checks the facts. A person judges how the replies sound. */
 export const evalConversations: EvalConversation[] = [
@@ -291,7 +294,7 @@ export const evalConversations: EvalConversation[] = [
           "only asking isn't wanting to join": ({ wantsProgram }) =>
             wantsProgram === null,
           "asks for two details for a call": (_, reply) =>
-            asksForCall(reply) && asksTwoAtMost(reply),
+            asksForCall(reply) && asksTwoAtMost(lastSentence(reply)),
         },
       },
       {
@@ -378,7 +381,7 @@ export const evalConversations: EvalConversation[] = [
           "gives an overview": (_, reply) =>
             /3.months?|three months/i.test(reply) && /sql|excel/i.test(reply),
           "asks for two details for a call": (_, reply) =>
-            asksForCall(reply) && asksTwoAtMost(reply),
+            asksForCall(reply) && asksTwoAtMost(lastSentence(reply)),
         },
       },
       {
