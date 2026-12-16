@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { count, eq, max, sql, sum } from "drizzle-orm";
 import { replyTo } from "../src/bot";
+import type { Understanding } from "../src/bot/understand";
 import { getDb } from "../src/db";
 import {
   readConversation,
@@ -23,7 +24,7 @@ import { evalConversations } from "./conversations";
  * Runs scripted conversations with the real LLM, through the same entry
  * function as the app. This costs money, so it needs a spending limit:
  *
- *   npm run evals -- --limit 2 [part of a conversation's name]
+ *   npm run evals -- --limit 2 ["part of a conversation's name" ...]
  *
  * The limit is in US dollars and covers every eval run so far, because the
  * evals keep their calls in a database of their own.
@@ -33,7 +34,7 @@ async function main() {
   const limitAt = args.indexOf("--limit");
   const limit = limitAt < 0 ? NaN : Number(args[limitAt + 1]);
   if (!(limit > 0)) return stop("Add a spending limit, such as --limit 2");
-  const [wanted = ""] = args.toSpliced(limitAt, 2);
+  const wanted = args.toSpliced(limitAt, 2);
 
   // Read from the file only. A key in the shell may belong to another project.
   const apiKey = parseEnv(
@@ -44,10 +45,12 @@ async function main() {
     process.env.EVAL_DATABASE_URL ??
     "postgresql://localhost:5432/airtribe_evals";
 
-  const chosen = evalConversations.filter(({ name }) =>
-    name.toLowerCase().includes(wanted.toLowerCase())
+  const chosen = evalConversations.filter(
+    ({ name }) =>
+      wanted.length === 0 ||
+      wanted.some((part) => name.toLowerCase().includes(part.toLowerCase()))
   );
-  if (chosen.length === 0) return stop(`No conversation matches "${wanted}"`);
+  if (chosen.length === 0) return stop("No conversation matches");
 
   await migrateDatabase();
   await seed();
@@ -84,7 +87,7 @@ async function main() {
       );
 
       console.log(`Person: ${[says].flat().join("\n        ")}`);
-      if (result.status !== "replied" || !saved || !decision?.understood) {
+      if (result.status !== "replied" || !saved || !decision) {
         failed += Object.keys(checks).length;
         console.log(`FAIL  no reply: ${decision?.calls.at(-1)?.error}`);
         continue;
@@ -95,12 +98,15 @@ async function main() {
       console.log(`        ${JSON.stringify(decision.understood)}`);
       console.log(`        ${JSON.stringify(decision.done)}`);
       for (const [check, passes] of Object.entries(checks)) {
-        const ok = passes(decision.understood, reply, {
-          chat: saved,
-          leads,
-          tickets,
-          choices,
-        });
+        // Nothing was understood if the LLM declined to answer.
+        const ok =
+          (decision.understood || decision.error === "declined") &&
+          passes(decision.understood ?? nothingUnderstood, reply, {
+            chat: saved,
+            leads,
+            tickets,
+            choices,
+          });
         if (ok) passed++;
         else failed++;
         console.log(`${ok ? "ok   " : "FAIL "} ${check}`);
@@ -126,6 +132,27 @@ async function main() {
   await getDb().$client.end();
   if (failed > 0) process.exitCode = 1;
 }
+
+const nothingUnderstood: Understanding = {
+  needs: [],
+  issues: [],
+  enrolledWith: null,
+  programs: [],
+  missingFact: null,
+  wantsProgram: null,
+  details: {
+    name: null,
+    email: null,
+    phone: null,
+    yearsOfExperience: null,
+    currentRole: null,
+  },
+  noLongerInterested: false,
+  optsOut: false,
+  callTime: null,
+  asksWhichProgram: false,
+  offersCall: false,
+};
 
 async function newChat(phone: string) {
   const chat = await startConversation(phone);

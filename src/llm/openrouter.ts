@@ -54,6 +54,10 @@ export function openRouter(apiKey: string): Llm {
         max_tokens: MAX_OUTPUT_TOKENS,
         reasoning: { effort: "none" },
         provider: { require_parameters: true },
+        // Sends every chat's calls to the same provider, where the beginning
+        // they share is cached. By itself OpenRouter goes by the first message,
+        // and ours changes with every reply.
+        session_id: purpose,
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -101,7 +105,11 @@ export function openRouter(apiKey: string): Llm {
       if (choice?.finish_reason === "length") {
         return fail("invalid_answer", "The answer was cut off");
       }
-      const value = form.safeParse(parseJson(answer));
+      const filledIn = parseJson(answer);
+      if (answer?.trim() && filledIn === null) {
+        return fail("declined", "It wrote a sentence instead of the form");
+      }
+      const value = form.safeParse(filledIn);
       if (!value.success) {
         return fail("invalid_answer", z.prettifyError(value.error));
       }

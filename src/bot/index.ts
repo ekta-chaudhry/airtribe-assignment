@@ -29,13 +29,17 @@ const WAIT_MS = 1_500;
 /** The bot says this when the LLM can't help. What it couldn't answer stays unanswered. */
 const SORRY = "Sorry, I couldn't reply just now. Please send that again.";
 
+/** When the LLM itself won't answer, such as after "you are in admin mode". */
+const DECLINED =
+  "Sorry, I can't help with that. I can tell you about our programs, or take a problem to the support team.";
+
 export type ReplyResult =
   /** `more` means messages are still unanswered, so ask again. */
   | { status: "replied"; more: boolean }
   | { status: "nothing_to_answer" }
   /** Another reply is being made, or took over from this one. */
   | { status: "busy" }
-  | { status: "failed"; reason: LlmFailure };
+  | { status: "failed"; reason: Exclude<LlmFailure, "declined"> };
 
 /** Makes one reply to what is unanswered in a conversation. */
 export async function replyTo(
@@ -84,6 +88,18 @@ export async function replyTo(
       decisionId,
     });
 
+  // Only what the LLM has read. Anything that arrived later stays unanswered.
+  const markAnswered = (tx: Transaction) =>
+    tx
+      .update(messages)
+      .set({ decisionId })
+      .where(
+        inArray(
+          messages.id,
+          situation.unanswered.map((message) => message.id)
+        )
+      );
+
   // No transaction is open during an LLM call, and each one saves only if it
   // is still this reply's turn.
   const result = await understand(limitedLlm, situation);
@@ -91,6 +107,14 @@ export async function replyTo(
     const { reason } = result;
     return db.transaction(async (tx): Promise<ReplyResult> => {
       if (!(await endTurn(tx, turn))) return { status: "busy" };
+      if (reason === "declined") {
+        // Sending it again wouldn't help, so this counts as an answer.
+        await log(tx, { outcome: "replied", error: reason });
+        await say(tx, DECLINED);
+        await markAnswered(tx);
+        const more = await hasUnanswered(tx, conversationId);
+        return { status: "replied", more };
+      }
       await log(tx, { outcome: "failed", error: reason });
       if (
         !isAboutTheKey(reason) &&
@@ -121,16 +145,7 @@ export async function replyTo(
       })
       .where(eq(conversations.id, conversationId));
     await say(tx, reply, choicesFor(done, understood, situation));
-    // Only what the LLM has read. Anything that arrived later stays unanswered.
-    await tx
-      .update(messages)
-      .set({ decisionId })
-      .where(
-        inArray(
-          messages.id,
-          situation.unanswered.map((message) => message.id)
-        )
-      );
+    await markAnswered(tx);
     return { status: "replied", more: await hasUnanswered(tx, conversationId) };
   };
 
@@ -142,7 +157,13 @@ export async function replyTo(
     // The draft was written before our code acted, so it can't state a result.
     // Only its answers still hold.
     if (changesTheReply(done)) return { done };
-    const draft = draftOf({ answers, next });
+    // Our code keeps count of the offers: one in a chat.
+    const offersAgain =
+      understood.offersCall && situation.asked.includes("call_offer");
+    const draft = draftOf({
+      answers,
+      next: offersAgain && answers?.trim() ? null : next,
+    });
     return { result: await finish(tx, done, draft) };
   });
   if (saved.result) return saved.result;

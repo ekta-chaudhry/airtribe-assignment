@@ -5,7 +5,9 @@ export type LlmFailure =
   | "out_of_credit"
   | "timeout"
   | "unavailable"
-  | "invalid_answer";
+  | "invalid_answer"
+  /** It wrote a sentence instead of filling in the form. */
+  | "declined";
 export type LlmOutcome = "ok" | LlmFailure;
 
 /** What we keep about every call, including failed ones. */

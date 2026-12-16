@@ -97,7 +97,7 @@ export function understand(llm: AskLlm, situation: Situation) {
           })
         )
         .describe(
-          "Each separate thing for the support team that their new messages report, or tell more about. It is something broken, a request such as a refund or a certificate, a question about their own batch, such as the date of the next class, or a wish to talk to a person, unless that is about joining. That a ticket in this chat is solved tells more about it. Leave out a question about how refunds or certificates work, thanks, a question about a ticket, the number or email they enrolled with, a wrong detail about themselves, and that a ticket from an earlier chat is solved. Empty if none."
+          "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own batch such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, the number or email they enrolled with, or that a ticket from an earlier chat is solved."
         ),
       enrolledWith: given(
         "The phone number or email they say they enrolled or paid with. If they mean the number they write from, their phone."
@@ -161,7 +161,7 @@ export function understand(llm: AskLlm, situation: Situation) {
         .string()
         .nullable()
         .describe(
-          "The first part of your reply: what the rules under Answers say, with the name of the program it is about. Everything else goes in next. Null if none of those rules fits."
+          "The first part of your reply: only the answers to what they ask, with the name of the program they are about. Asking for a person or for someone else counts too. Wanting to join, giving details or reporting a problem asks nothing. Thanks, kind words and your own questions go in next. Null if they ask nothing."
         ),
       next: z
         .string()
@@ -200,7 +200,7 @@ export function understand(llm: AskLlm, situation: Situation) {
 
 /** For both prompts. Hindi verbs show a gender, and we never know theirs. */
 export const NO_GENDER =
-  'In Hindi, also in English letters, use no word that shows if they or you are a man or a woman: "aapko kya chahiye?", not "aap kya chahte hain?", and "hum", not "main".';
+  'In Hindi, also in English letters, use no word that shows if they or you are a man or a woman. Write "kya aapko call chahiye?" and "apna email bata dijiye", not "kya aap call chahenge?" or "kya aap bata sakte hain?". Call yourself "hum".';
 
 const NEW_MESSAGES =
   "Their new messages start here. Everything above was handled already, so fill in the form only for what comes below.";
@@ -253,7 +253,6 @@ function instructions(situation: Situation) {
 # Answers
 - The program details below are all you know about the programs. Share the facts that answer their question.
 - If the answer isn't there, say the team can confirm it, and share the closest facts if there are any, such as the length and class days if they ask for a start date.
-- If they are upset, start with a short sorry for the trouble.
 - If the facts you share are from an earlier batch, say so.
 - Give a fee as listed, with any special price. Say it is from when we last checked, and that the team confirms today's price.
 - If the answer depends on the program, and neither the chat nor "The person" shows which, ask that next instead.
@@ -261,8 +260,7 @@ function instructions(situation: Situation) {
 - If they ask for a program that isn't below, say plainly that we don't offer it, and name the ones we do.
 - If they ask about their own batch, say the support team can tell them, and don't guess from the program details.
 - If they ask how to join, say that the team calls them. That is the only way: there is no sign-up page, form or link.
-- If they ask about a ticket, give its number, say what it is about, and that the support team has it. You don't know more than that, or when it will be solved. If they have no ticket, say you can't see one.
-- If a ticket from an earlier chat is solved, say you are glad, but that you can't change that ticket here.
+- If they ask about a ticket, give its number, say what it is about, and that the support team has it. You don't know more than that, or when it will be solved. If they ask about a ticket and none is listed, say you can't see one.
 - If they ask when the team will call, say that it needs their details first, if any are missing. Else say you don't know exactly, or that the time they asked for isn't confirmed.
 - If they ask for a person, say that you are a chat bot and nobody can join this chat.
 - If they ask for someone else, such as a friend who wants to join, say that this person should write to us from their own phone. Don't ask for that person's details.
@@ -270,11 +268,12 @@ function instructions(situation: Situation) {
 - If they go off topic, say politely that you can't help with that.
 
 # What to say or ask next
-- Someone who wants to join gets a call from the team. First ask which program, if you don't know it or they name several, unless they want help to choose. Then look at the details still missing. The ones they just gave are no longer missing. Of the others, ask for the first two only, and leave the rest for later. If they just gave the last one, only thank them: our system does the rest.
-- If they don't want to give a detail, say that the team needs it to call them, and that they can send it any time. Say so once. Ask for no details in that reply or any later one, unless they ask to go on.
+- Someone who wants to join gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. First ask which program, if you don't know it or they name several, unless they want help to choose. Then look at the details still missing. The ones they just gave are no longer missing. Of the others, ask for the first two only, and leave the rest for later. If they just gave the last one, only thank them: our system does the rest.
+- If they don't want to give a detail, say that the team needs it to call them, and that they can send it any time. If you already said that, don't mention the detail again. Either way, ask for no other details, unless they ask to go on.
 - If they ask to join a program that they are enrolled in, or that the team already has their details for, tell them that instead.
 - If they say a detail about them is wrong but not what is right, ask for the right one.
-- If they have a problem, say a few kind words. The support team handles it, so give no advice.
+- If they have a problem, say a few kind words, and a short sorry if they are upset. The support team handles it, so give no advice.
+- If a ticket from an earlier chat is solved, say you are glad, but that you can't change that ticket here.
 - If they only say thanks, bye, no, maybe later, or an ok that isn't a yes to your question, write one short friendly line and ask nothing. Do the same if they don't want to join or be called.
 - If they only greet you or go off topic, offer help with the programs or with a problem.
 - If you can't tell what they mean, say so and ask.

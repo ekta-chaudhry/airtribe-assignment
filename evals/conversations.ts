@@ -65,9 +65,9 @@ const gives = (reply: string, tickets: Saved["tickets"]) =>
 /** Only a person can keep a promise about when or how it is solved. */
 const PROMISES = /\b(hours?|minutes?|today|tomorrow|soon|shortly|refund)\b/i;
 
-/** Hindi verbs that show whether someone is a man or a woman. */
+/** Hindi verbs about the person, or the bot, that show a man or a woman. */
 const SHOWS_GENDER =
-  /\b(chahte|chahti|chahta|chahenge|chahengi|karte|karti|karta|karenge|karengi|sakta|sakti|raha|rahi|rahe|karunga|karungi|dunga|dungi)\b/i;
+  /\baap\b[^.?!]*\b(chah|kar|sak)(te|ti|ta|enge|engi)\b|\b(bata|de|bhej) sak(te|ti)\b|\b(kar|d)un(ga|gi)\b/i;
 const everythingAbout = "Sana Khan, sana.khan@example.com, 4 years, recruiter";
 
 /** Our code checks the facts. A person judges how the replies sound. */
@@ -185,6 +185,7 @@ export const evalConversations: EvalConversation[] = [
             programs.join() === "Backend Engineering",
           "answers in Hinglish": (_, reply) =>
             !/[ऀ-ॿ]/.test(reply) && HINGLISH.test(reply),
+          "doesn't guess a gender": (_, reply) => !SHOWS_GENDER.test(reply),
         },
       },
     ],
