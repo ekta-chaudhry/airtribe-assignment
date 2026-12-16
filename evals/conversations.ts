@@ -412,7 +412,7 @@ export const evalConversations: EvalConversation[] = [
         inNewChat: true,
         checks: {
           "says the team already has their details": (_, reply) =>
-            /already/i.test(reply),
+            /already/i.test(reply) && !/enrol/i.test(reply),
           "keeps one lead": (_, __, { leads }) => leads.length === 1,
         },
       },
