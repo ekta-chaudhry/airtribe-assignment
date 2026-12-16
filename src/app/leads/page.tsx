@@ -28,6 +28,11 @@ export default async function Leads() {
           <h2>
             {lead.name}, {lead.program}
           </h2>
+          {lead.optedOutAt ? (
+            <p>
+              <strong>Asked not to be called</strong>
+            </p>
+          ) : null}
           <ul>
             <li>Email: {lead.email}</li>
             <li>Phone: {formatPhone(lead.phone)}</li>

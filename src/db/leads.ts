@@ -18,6 +18,7 @@ export async function listLeads() {
       currentRole: contacts.currentRole,
       program: programs.name,
       callTime: leads.callTime,
+      optedOutAt: contacts.optedOutAt,
       conversationId: messages.conversationId,
       messageId: leads.messageId,
       message: messages.text,

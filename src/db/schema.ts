@@ -56,6 +56,8 @@ export const contacts = pgTable(
       mode: "number",
     }).references(() => programs.id),
     cohort: integer(),
+    /** When they asked not to be called. Empty again once they ask to join. */
+    optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [

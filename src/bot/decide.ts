@@ -41,6 +41,8 @@ export type Decision = {
   offersCall: boolean;
   /** The programs they ask about that a call can be about. */
   callAbout: string[];
+  /** Whether they may not be called from now on. Null changes nothing. */
+  optsOut: boolean | null;
   tickets: TicketStep[];
   /** An issue the draft asks about, which we may do only once. */
   vagueIssue: VagueIssue | null;
@@ -118,11 +120,15 @@ export function decide(
   for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
     if (profile[key] === person[key]) delete profile[key];
   }
-  const { noLongerInterested, offersCall } = understood;
-  const wanted = programs.find((program) => program.name === wantsProgram);
-  const earlier = noLongerInterested
-    ? { programId: null, callTime: null }
-    : situation;
+  const { noLongerInterested, optsOut, offersCall } = understood;
+  // Nobody becomes a lead for the program they are already in.
+  const wanted = programs.find(
+    ({ id, name }) => name === wantsProgram && id !== person.enrolledProgramId
+  );
+  const earlier =
+    noLongerInterested || optsOut
+      ? { programId: null, callTime: null }
+      : situation;
   const stillAhead =
     earlier.callTime && !hasPassed(earlier.callTime, now)
       ? earlier.callTime
@@ -149,6 +155,7 @@ export function decide(
     callAbout: programsToOffer(situation)
       .map(({ name }) => name)
       .filter((name) => understood.programs.includes(name)),
+    optsOut: optsOut || (wanted ? false : null),
     ...tickets,
     isJoining:
       wanted !== undefined ||

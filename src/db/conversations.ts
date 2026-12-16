@@ -70,6 +70,7 @@ export async function readConversation(id: number) {
           currentRole: contacts.currentRole,
           enrolledProgram: programs.name,
           cohort: contacts.cohort,
+          optedOutAt: contacts.optedOutAt,
         })
         .from(conversations)
         .innerJoin(contacts, eq(contacts.id, conversations.contactId))
