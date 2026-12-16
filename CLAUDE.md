@@ -47,8 +47,7 @@ One issue per fresh session, on its own branch `issue-<number>-<slug>`. The user
    - If a prompt changed, get it through a fresh reader first (see Rules). Then run the eval conversations it affects and show every result, failures included.
    - If a prompt, the model or the number of LLM calls changed, show cost per conversation before and after.
 4. **Review** with `mattpocock-skills:code-review`. Done when every finding is fixed or the user has accepted it.
-5. **Walk through** the code with the user so they can review it. Done when they approve it.
-6. **PR.** Write the description with `mattpocock-skills:pr`. Include which skills actually ran, what review caught and what the user changed.
+5. **PR.** Write the description with `mattpocock-skills:pr`. Include which skills actually ran, what review caught and what the user changed.
 
 When all issues are merged, follow `docs/agents/finish.md` for final testing, the README and submission checks.
 
