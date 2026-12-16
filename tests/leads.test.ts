@@ -26,8 +26,15 @@ const everything = {
   reply: "Thanks! What else would you like to know?",
 };
 const readBack = {
-  reply:
-    "Thanks, Asha Verma! The team has your details for Data Analytics: asha@example.com, 98765 43210, 3 years, Accountant.",
+  reply: `Thanks, Asha! The team will call you about Data Analytics. Here's what they have:
+
+Name: Asha Verma
+Email: asha@example.com
+Phone: +91 98765 43210
+Experience: 3 years
+Role: Accountant
+
+Is anything wrong?`,
 };
 
 /** Sends one message and replies to it with the chosen LLM answers. */
@@ -429,8 +436,7 @@ describe("interest in a program", () => {
 });
 
 describe("the reply after a lead is created", () => {
-  const noEmail =
-    "Thanks, Asha Verma! 98765 43210, Data Analytics, 3 years, Accountant.";
+  const noEmail = readBack.reply.replace("Email: asha@example.com\n", "");
   it.each([
     ["fails", ["timeout", "timeout"] as const],
     ["leaves out the email", [{ reply: noEmail }, { reply: noEmail }] as const],
@@ -443,16 +449,17 @@ describe("the reply after a lead is created", () => {
       ...answers
     );
     expect(result).toEqual({ status: "replied", more: false });
-    for (const part of [
-      "Asha Verma",
-      "asha@example.com",
-      "98765 43210",
-      "Data Analytics",
-      "3 years",
-      "Accountant",
-    ]) {
-      expect(reply.text).toContain(part);
-    }
+    // One detail on each line, so a mistake is easy to spot.
+    expect(reply.text.split("\n")).toEqual(
+      expect.arrayContaining([
+        "Name: Asha Verma",
+        "Email: asha@example.com",
+        "Phone: +91 98765 43210",
+        "Experience: 3 years",
+        "Role: Accountant",
+      ])
+    );
+    expect(reply.text).toContain("Data Analytics");
     expect(await listLeads()).toHaveLength(1);
     // Three calls is the most, retries included.
     expect(saved.decisions[0].calls.map(({ outcome }) => outcome)).toHaveLength(
@@ -487,10 +494,11 @@ describe("the reply after a lead is created", () => {
   });
 });
 
-describe("a second reply with a wrong detail", () => {
+describe("a second reply with a wrong detail, or all of them on one line", () => {
   it.each([
     readBack.reply.replace("3 years", "9 years"),
     readBack.reply.replace("Accountant", "Engineer"),
+    readBack.reply.replaceAll("\n", " "),
   ])("isn't sent after a lead is created: %s", async (untrue) => {
     const chat = await newChat();
     const { reply } = await turn(

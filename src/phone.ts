@@ -17,9 +17,3 @@ export const phoneToCall = (contact: {
 export function formatPhone(phone: string): string {
   return parsePhoneNumberFromString(phone)?.formatInternational() ?? phone;
 }
-
-/** Whether a text has this number in it, with or without the country code. */
-export function mentionsPhone(text: string, phone: string): boolean {
-  const number = parsePhoneNumberFromString(phone)?.nationalNumber ?? phone;
-  return text.replace(/\D/g, "").includes(number);
-}
