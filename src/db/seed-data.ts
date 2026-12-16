@@ -55,6 +55,8 @@ const onlyAsked = {
   callTime: null,
   asksWhichProgram: false,
   offersCall: false,
+  issues: [],
+  enrolledWith: null,
 };
 
 type SampleTurn = { text: string; understood: Understanding; reply: string };

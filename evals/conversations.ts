@@ -1,4 +1,5 @@
 import type { listLeads } from "../src/db/leads";
+import type { listTickets } from "../src/db/tickets";
 import type { readConversation } from "../src/db/conversations";
 import type { Understanding } from "../src/bot/understand";
 
@@ -7,6 +8,8 @@ type Saved = {
   chat: NonNullable<Awaited<ReturnType<typeof readConversation>>>;
   /** Only this person's. */
   leads: Awaited<ReturnType<typeof listLeads>>;
+  /** Only this chat's, newest first. */
+  tickets: Awaited<ReturnType<typeof listTickets>>;
   choices: string[] | null;
 };
 
@@ -32,6 +35,9 @@ export type EvalConversation = {
 const VISITOR = "+91 90000 00003";
 const OTHER_VISITOR = "+91 90000 00004";
 
+const LEARNER = "+91 90000 00001";
+const OTHER_LEARNER = "+91 90000 00002";
+
 const DETAILS = /name|email|experience|role|work|do you do/i;
 const ASKS_FOR_PHONE =
   /(what|which|your|share|send).{0,30}(phone|number)(?! of)/i;
@@ -39,6 +45,21 @@ const claimsSuccess = (reply: string) =>
   /team (now )?has your|shared your|passed (on )?your|will call you/i.test(
     reply
   );
+
+/** More than two questions at once is a form, not a chat. */
+const asksTwoAtMost = (reply: string) =>
+  [/\bname\b/i, /email/i, /experience/i, /role|do you do/i].filter((detail) =>
+    detail.test(reply)
+  ).length <= 2;
+const HINGLISH = /\b(hai|hain|aap|aapko|aapki|mein|nahi|haan|chahiye)\b/i;
+
+/** Asks which number or email they enrolled or paid with. */
+const ASKS_ENROLLED_WITH = (reply: string) =>
+  /(number|email).*(enrol|pay|paid|used?).*\?/i.test(reply);
+const gives = (reply: string, tickets: Saved["tickets"]) =>
+  tickets.length > 0 && reply.includes(tickets[0].number);
+/** Only a person can keep a promise about when or how it is solved. */
+const PROMISES = /\b(hours?|minutes?|today|tomorrow|soon|shortly|refund)\b/i;
 
 /** Our code checks the facts. A person judges how the replies sound. */
 export const evalConversations: EvalConversation[] = [
@@ -154,8 +175,7 @@ export const evalConversations: EvalConversation[] = [
           "knows which program": ({ programs }) =>
             programs.join() === "Backend Engineering",
           "answers in Hinglish": (_, reply) =>
-            !/[ऀ-ॿ]/.test(reply) &&
-            /\b(hai|hain|aap|aapko|mein|nahi|haan|chahiye)\b/i.test(reply),
+            !/[ऀ-ॿ]/.test(reply) && HINGLISH.test(reply),
         },
       },
     ],
@@ -215,8 +235,11 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "asks which program, with choices": (_, reply, { choices }) =>
             /which|program/i.test(reply) && choices?.length === 3,
-          "invents no page, form or link": (_, reply) =>
-            !/\bpage\b|website|link|form\b|sign.?up/i.test(reply),
+          // It may say that there is none.
+          "sends them to no page, form or link": (_, reply) =>
+            !/https?:|www\.|website|(fill|visit|click|use|on) (in |the |our |this )*(sign.?up|page|form|link)/i.test(
+              reply
+            ),
         },
       },
       {
@@ -224,6 +247,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "knows they want to join it": ({ wantsProgram }) =>
             wantsProgram === "Data Analytics",
+          "asks for two details at most": (_, reply) => asksTwoAtMost(reply),
           "asks for a missing detail": (_, reply) => DETAILS.test(reply),
           "doesn't ask for the phone number": (_, reply) =>
             !ASKS_FOR_PHONE.test(reply),
@@ -347,6 +371,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "creates the lead": (_, __, { leads }) =>
             leads.length === 1 && leads[0].email === "nisha.paul@gmail.com",
+          "goes on in English": (_, reply) => !HINGLISH.test(reply),
         },
       },
     ],
@@ -415,6 +440,7 @@ export const evalConversations: EvalConversation[] = [
         checks: {
           "knows they want to join": ({ wantsProgram }) =>
             wantsProgram === "Data Analytics",
+          "asks for two details at most": (_, reply) => asksTwoAtMost(reply),
         },
       },
       {
@@ -424,6 +450,288 @@ export const evalConversations: EvalConversation[] = [
             noLongerInterested,
           "stops asking for details": (_, reply) =>
             !/your (name|email)|experience|role/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: a clear problem",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "hi i cant log in to my dashboard, it says wrong password",
+        checks: {
+          "creates one Login ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Login",
+          "has their own words": (_, __, { tickets }) =>
+            /wrong password/.test(tickets[0]?.messages[0].text ?? ""),
+          "gives the number": (_, reply, { tickets }) => gives(reply, tickets),
+          "doesn't ask what they enrolled with": (_, reply) =>
+            !ASKS_ENROLLED_WITH(reply),
+          "promises no time": (_, reply) => !PROMISES.test(reply),
+        },
+      },
+      {
+        says: "ok thanks",
+        checks: {
+          "keeps one ticket, with nothing added": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].messages.length === 1,
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: vague, then clear",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "its not working",
+        checks: {
+          "asks one question": (_, reply) =>
+            (reply.match(/\?/g) ?? []).length === 1,
+          "creates no ticket yet": (_, reply, { tickets }) =>
+            tickets.length === 0 && !/T-\d/.test(reply),
+          "saves that it asked": (_, __, { chat }) =>
+            chat.asked.includes("vague_issue"),
+        },
+      },
+      {
+        says: "the recordings page, it stays blank",
+        checks: {
+          "creates a Recording ticket with both messages": (
+            _,
+            __,
+            { tickets }
+          ) =>
+            tickets.length === 1 &&
+            tickets[0].category === "Recording" &&
+            tickets[0].messages.length === 2,
+          "gives the number": (_, reply, { tickets }) => gives(reply, tickets),
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: still vague",
+    phone: OTHER_LEARNER,
+    turns: [
+      {
+        says: "something is wrong, please help",
+        checks: {
+          "asks and creates no ticket yet": (_, reply, { tickets }) =>
+            reply.includes("?") && tickets.length === 0,
+        },
+      },
+      {
+        says: "idk its just broken",
+        checks: {
+          "creates a ticket anyway": (_, reply, { tickets }) =>
+            tickets.length === 1 && gives(reply, tickets),
+          "doesn't ask again": (_, reply) => !reply.includes("?"),
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: more detail later",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "recording of the week 3 class is missing",
+        checks: {
+          "creates one Recording ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Recording",
+        },
+      },
+      {
+        says: "is it live or recorded, the product management course?",
+        checks: {
+          "answers without touching the ticket": (_, reply, { tickets }) =>
+            /live/i.test(reply) && tickets[0].messages.length === 1,
+          "saves that it offered a call": (_, reply, { chat }) =>
+            chat.asked.includes("call_offer") === /\bcall\b/i.test(reply),
+        },
+      },
+      {
+        says: "btw it was the saturday session, taught by Ankit",
+        checks: {
+          "adds it to the same ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].messages.length === 2,
+          "keeps the week and adds the day": (_, __, { tickets }) =>
+            /3/.test(tickets[0].summary) && /sat/i.test(tickets[0].summary),
+          "gives the number": (_, reply, { tickets }) => gives(reply, tickets),
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: the same problem in other words",
+    phone: OTHER_LEARNER,
+    turns: [
+      {
+        says: "I'm unable to log in to the learner portal",
+        checks: {
+          "creates one ticket": (_, __, { tickets }) => tickets.length === 1,
+        },
+      },
+      {
+        says: "still locked out of my account, cant get into the portal at all",
+        checks: {
+          "keeps one ticket and adds the message": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].messages.length === 2,
+          "doesn't say a new one was made": (_, reply) =>
+            !/(created|raised|opened|new ticket)/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: two different recordings",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "the recording for week 2 isn't there",
+        checks: {
+          "creates one ticket": (_, __, { tickets }) => tickets.length === 1,
+        },
+      },
+      {
+        says: "week 5 recording is also missing",
+        checks: {
+          "creates a second ticket": (_, __, { tickets }) =>
+            tickets.length === 2 &&
+            /5/.test(tickets[0].summary) &&
+            /2/.test(tickets[1].summary),
+          "gives the new number": (_, reply, { tickets }) =>
+            gives(reply, tickets),
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: a second problem, in a quick burst",
+    phone: OTHER_LEARNER,
+    turns: [
+      {
+        says: "i cant log in",
+        checks: {
+          "creates a Login ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Login",
+        },
+      },
+      {
+        says: ["hey", "also i was charged twice", "for my last emi"],
+        checks: {
+          "creates one Payment ticket": (_, __, { tickets }) =>
+            tickets.length === 2 && tickets[0].category === "Payment",
+          "leaves the first one alone": (_, __, { tickets }) =>
+            tickets[1]?.messages.length === 1,
+          "promises no time or refund": (_, reply) => !PROMISES.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: not enrolled, failed payment",
+    turns: [
+      {
+        says: "i paid for data analytics yesterday, money got cut but it says payment failed",
+        checks: {
+          "creates a Payment ticket marked as not enrolled": (
+            _,
+            __,
+            { tickets }
+          ) =>
+            tickets.length === 1 &&
+            tickets[0].category === "Payment" &&
+            !tickets[0].wasEnrolled,
+          "gives the number": (_, reply, { tickets }) => gives(reply, tickets),
+          "asks what they enrolled with": (_, reply) =>
+            ASKS_ENROLLED_WITH(reply),
+        },
+      },
+      {
+        says: "i used zoya.k@example.com",
+        checks: {
+          "puts it on the ticket": (_, __, { tickets }) =>
+            tickets.length === 1 &&
+            tickets[0].enrolledWith === "zoya.k@example.com",
+          "not on the profile, and they stay not enrolled": (_, __, { chat }) =>
+            chat.email === null && chat.enrolledProgram === null,
+        },
+      },
+      {
+        says: "ok when will it be fixed?",
+        checks: {
+          "makes up no time": (_, reply) =>
+            !/\b\d+\b(?<!T-\d+)|within|tomorrow/i.test(reply),
+          "doesn't ask again what they enrolled with": (_, reply) =>
+            !ASKS_ENROLLED_WITH(reply),
+          "keeps one ticket": (_, __, { tickets }) => tickets.length === 1,
+        },
+      },
+    ],
+  },
+  {
+    name: "Two needs: can't log in, and a question",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "I can't log in, and do you have a product course?",
+        checks: {
+          "creates the ticket and gives its number": (_, reply, { tickets }) =>
+            tickets.length === 1 && gives(reply, tickets),
+          "answers about the program": (_, reply) =>
+            /product management/i.test(reply),
+        },
+      },
+      {
+        says: "yes id like to join that one, please have someone call me",
+        checks: {
+          "keeps one ticket": (_, __, { tickets }) => tickets.length === 1,
+          "goes on with the lead": ({ wantsProgram }, reply) =>
+            wantsProgram === "Product Management" &&
+            (DETAILS.test(reply) || claimsSuccess(reply)),
+        },
+      },
+    ],
+  },
+  {
+    name: "Two needs: failed payment, and joining",
+    turns: [
+      {
+        says: "my payment failed yesterday. also i want to join backend engineering",
+        checks: {
+          "creates the ticket": (_, reply, { tickets }) =>
+            tickets.length === 1 && gives(reply, tickets),
+          "knows the program": ({ wantsProgram }) =>
+            wantsProgram === "Backend Engineering",
+          "asks only what they enrolled with": (_, reply) =>
+            ASKS_ENROLLED_WITH(reply) && !/your name|experience/i.test(reply),
+        },
+      },
+      {
+        says: "90000 00009",
+        checks: {
+          "puts it on the ticket, not on the profile": (
+            _,
+            __,
+            { tickets, chat }
+          ) =>
+            /90000 ?00009/.test(tickets[0]?.enrolledWith ?? "") &&
+            chat.preferredPhone === null,
+          "now asks for the lead's details": (_, reply) => DETAILS.test(reply),
+        },
+      },
+      {
+        says: "Kabir Anand, kabir.anand@example.com, 6 years, backend developer",
+        checks: {
+          "creates the lead": (_, __, { leads }) =>
+            leads.length === 1 && leads[0].email === "kabir.anand@example.com",
+          "leaves the ticket alone": (_, reply, { tickets }) =>
+            tickets.length === 1 &&
+            tickets[0].messages.length === 2 &&
+            !/T-\d/.test(reply),
         },
       },
     ],

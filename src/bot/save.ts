@@ -2,12 +2,15 @@ import { eq } from "drizzle-orm";
 import { contacts, conversations, leads } from "@/db/schema";
 import { formatPhone, phoneToCall } from "@/phone";
 import { createLead, type Missing } from "./create-lead";
-import type { Decision, Rejected } from "./decide";
+import type { Asked, Decision, Rejected } from "./decide";
 import type { Situation } from "./situation";
+import { saveTickets, type TicketResult } from "./save-tickets";
 import type { Transaction } from "./turn";
 
 /** What our code did, for the decision log and for the reply. */
 export type Done = {
+  /** The tickets this reply created or added to. */
+  tickets: TicketResult[];
   saved: string[];
   rejected: Rejected[];
   /** What a lead for the program they want still needs. */
@@ -16,6 +19,12 @@ export type Done = {
   lead: LeadResult | null;
   /** A call time added to a lead that was already there. */
   callTime: string | null;
+  /** What this reply asks that may be asked only once in a chat. */
+  asks: Asked[];
+  /** What a rewritten reply asks for, so they can join this program. */
+  asksToJoin: { program: string | null; details: Missing[] } | null;
+  /** What a call offer in a rewritten reply is about. */
+  callAbout: string[];
 };
 
 type LeadResult = { program: string } & (
@@ -35,9 +44,10 @@ export type CreatedLead = Extract<LeadResult, { status: "created" }>;
 /** Saves the decision, and creates the lead if that makes it complete. */
 export async function save(
   tx: Transaction,
-  { conversationId, person, programs, unanswered, leads: known }: Situation,
+  situation: Situation,
   decision: Decision
 ): Promise<Done> {
+  const { conversationId, person, programs, unanswered } = situation;
   const { profile, rejected, programId, callTime } = decision;
   const saved = Object.keys(profile);
   if (saved.length > 0) {
@@ -48,21 +58,26 @@ export async function save(
     .set({
       programId,
       callTime: decision.knownCallTime,
-      asked: decision.asked,
+      // One that waited for their answer is on a ticket now.
+      vagueIssue: null,
     })
     .where(eq(conversations.id, conversationId));
 
   const done: Done = {
+    tickets: await saveTickets(tx, situation, decision),
     saved,
     rejected,
     missing: [],
     lead: null,
     callTime: null,
+    asks: [],
+    asksToJoin: null,
+    callAbout: decision.callAbout,
   };
   const isUnanswered = (messageId: string) =>
     unanswered.some(({ id }) => id === messageId);
   // In a new chat, a time without a program is about their latest lead.
-  let lead = known.findLast(
+  let lead = situation.leads.findLast(
     (lead) => programId === null || lead.programId === programId
   );
 
@@ -91,7 +106,45 @@ export async function save(
     await tx.update(leads).set({ callTime }).where(eq(leads.id, lead.id));
     done.callTime = callTime;
   }
-  return done;
+  return { ...done, ...nextQuestion(done, situation, decision) };
+}
+
+/**
+ * The draft asks its own questions. A rewritten reply asks one thing, so that
+ * we know what they answer: an email could be for a ticket or for a lead.
+ */
+function nextQuestion(
+  done: Done,
+  { person, asked, programs, tickets }: Situation,
+  { vagueIssue, offersCall, enrolledWith, isJoining, programId }: Decision
+): Pick<Done, "asks" | "asksToJoin"> {
+  const ask = (...asks: Asked[]) => ({ asks, asksToJoin: null });
+  if (!changesTheReply(done)) {
+    return ask(
+      ...(vagueIssue ? (["vague_issue"] as const) : []),
+      ...(offersCall ? (["call_offer"] as const) : [])
+    );
+  }
+  if (vagueIssue) return ask("vague_issue");
+
+  const asksAgain = done.rejected.length > 0;
+  const hasTicket = done.tickets.length > 0 || tickets.length > 0;
+  if (
+    hasTicket &&
+    !asksAgain &&
+    !person.enrolledProgramId &&
+    !enrolledWith &&
+    !asked.includes("enrolled_with")
+  ) {
+    return ask("enrolled_with");
+  }
+  if (asksAgain || done.lead) return ask();
+  if (isJoining && done.missing.length > 0) {
+    const program = programs.find(({ id }) => id === programId)?.name ?? null;
+    const details = program ? done.missing.slice(0, 2) : [];
+    return { asks: [], asksToJoin: { program, details } };
+  }
+  return offersCall ? ask("call_offer") : ask();
 }
 
 /** A lead has all six details, so none of these is empty. */
@@ -111,5 +164,8 @@ const createdLead = (
 });
 
 /** Whether something happened that the draft couldn't know (ADR 0002). */
-export const changesTheReply = ({ rejected, lead, callTime }: Done) =>
-  rejected.length > 0 || lead !== null || callTime !== null;
+export const changesTheReply = ({ tickets, rejected, lead, callTime }: Done) =>
+  tickets.length > 0 ||
+  rejected.length > 0 ||
+  lead !== null ||
+  callTime !== null;

@@ -44,11 +44,10 @@ One issue per fresh session, on its own branch `issue-<number>-<slug>`. The user
 2. **Build** with `mattpocock-skills:tdd`. For a stubborn bug, use `mattpocock-skills:diagnosing-bugs`. Done when every agreed behaviour has a passing test.
 3. **Evals and cost.**
    - Add the issue's own eval conversations.
-   - If a prompt changed, run the eval conversations it affects and show every result, failures included.
+   - If a prompt changed, get it through a fresh reader first (see Rules). Then run the eval conversations it affects and show every result, failures included.
    - If a prompt, the model or the number of LLM calls changed, show cost per conversation before and after.
 4. **Review** with `mattpocock-skills:code-review`. Done when every finding is fixed or the user has accepted it.
-5. **Walk through** the code with the user so they can review it. Done when they approve it.
-6. **PR.** Write the description with `mattpocock-skills:pr`. Include which skills actually ran, what review caught and what the user changed.
+5. **PR.** Write the description with `mattpocock-skills:pr`. Include which skills actually ran, what review caught and what the user changed.
 
 When all issues are merged, follow `docs/agents/finish.md` for final testing, the README and submission checks.
 
@@ -64,6 +63,12 @@ When all issues are merged, follow `docs/agents/finish.md` for final testing, th
 **Cost is a design requirement.** The reviewer pays for calls on their own key, so every call is bounded and visible. Save the model, tokens and cost of every LLM call, retries included, with the decision log for its message.
 
 **Migrations only add.** A push to `main` migrates the hosted database before the new version is live, so the old version runs on the new tables for a while. Remove or rename a column in a later PR, once nothing live uses it.
+
+**Rewrite prompts, don't patch them.** A prompt is everything the LLM reads: the system text, the form's field descriptions and the lines our code adds for each situation.
+
+- **One home per rule.** A field description says what the field means, the system text says how to behave, and our code decides when something applies. A change replaces the rule it affects.
+- **Fresh reader.** The author of a change reads past its clashes. Before each eval run that follows a prompt change, give a new subagent only the prompts exactly as the LLM receives them, printed for about five different situations, and have it list every clash and gap. Done when each finding is fixed or the user has accepted it.
+- **Full rewrite at the end of issue #6.** Rewrite both prompts as a whole, then run every eval once.
 
 **API keys** stay out of chat, logs and git. The user puts their own OpenRouter key in the env file.
 

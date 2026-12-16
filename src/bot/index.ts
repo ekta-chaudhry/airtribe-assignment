@@ -1,7 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { decisions, llmCalls, messages } from "@/db/schema";
+import { conversations, decisions, llmCalls, messages } from "@/db/schema";
 import {
   isAboutTheKey,
   withinReplyLimits,
@@ -20,7 +20,7 @@ import {
   takeTurn,
   type Transaction,
 } from "./turn";
-import { understand } from "./understand";
+import { draftOf, understand } from "./understand";
 import { writeReply } from "./write-reply";
 
 /** How long people get to send their next quick message. */
@@ -102,7 +102,7 @@ export async function replyTo(
     });
   }
 
-  const { reply: draft, ...understood } = result.value;
+  const { answers, next, language, ...understood } = result.value;
   const decision = decide(understood, situation);
 
   const finish = async (
@@ -112,6 +112,14 @@ export async function replyTo(
   ): Promise<ReplyResult> => {
     if (!(await endTurn(tx, turn))) return { status: "busy" };
     await log(tx, { outcome: "replied" });
+    // Saved with the reply that asks, so a question nobody saw isn't counted.
+    await tx
+      .update(conversations)
+      .set({
+        asked: [...new Set([...situation.asked, ...done.asks])],
+        vagueIssue: decision.vagueIssue,
+      })
+      .where(eq(conversations.id, conversationId));
     await say(tx, reply, choicesFor(done, understood, situation));
     // Only what the LLM has read. Anything that arrived later stays unanswered.
     await tx
@@ -132,14 +140,19 @@ export async function replyTo(
     const done = await save(tx, situation, decision);
     await log(tx, { understood, done });
     // The draft was written before our code acted, so it can't state a result.
+    // Only its answers still hold.
     if (changesTheReply(done)) return { done };
+    const draft = draftOf({ answers, next });
     return { result: await finish(tx, done, draft) };
   });
   if (saved.result) return saved.result;
 
   // If this server stops here, the messages are still unanswered. The next
   // reply covers them, and knows what is already saved.
-  const reply = await writeReply(limitedLlm, situation, saved.done, draft);
+  const reply = await writeReply(limitedLlm, situation, saved.done, {
+    answers,
+    language,
+  });
   return db.transaction((tx) => finish(tx, saved.done, reply));
 }
 

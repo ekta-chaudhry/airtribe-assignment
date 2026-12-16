@@ -36,7 +36,9 @@ const answerWith = (reply: string) => ({
         content: JSON.stringify({
           ...nothing,
           needs: ["greeting"],
-          reply,
+          answers: null,
+          next: reply,
+          language: "English",
         }),
       },
     },

@@ -2,13 +2,18 @@ import { z } from "zod";
 import type { contacts } from "@/db/schema";
 import { normalizePhone, phoneToCall } from "@/phone";
 import { hasPassed } from "./call-times";
-import type { Situation } from "./situation";
+import {
+  decideTickets,
+  type TicketStep,
+  type VagueIssue,
+} from "./decide-tickets";
+import { programsToOffer, type Situation } from "./situation";
 import type { Understanding } from "./understand";
 
 type Contact = typeof contacts.$inferSelect;
 
 /** Questions the bot may ask only once in a chat. */
-export type Asked = "call_offer";
+export type Asked = "call_offer" | "vague_issue" | "enrolled_with";
 
 /** Something they gave that we won't save, so the bot asks again. */
 export type Rejected = {
@@ -32,7 +37,17 @@ export type Decision = {
   callTime: string | null;
   /** The same, or one they chose earlier in this chat that is still ahead. */
   knownCallTime: string | null;
-  asked: Asked[];
+  /** The draft offers a call, which we may do only once. */
+  offersCall: boolean;
+  /** The programs they ask about that a call can be about. */
+  callAbout: string[];
+  tickets: TicketStep[];
+  /** An issue the draft asks about, which we may do only once. */
+  vagueIssue: VagueIssue | null;
+  /** The number or email they say they enrolled with, for their tickets. */
+  enrolledWith: string | null;
+  /** They are joining a program, so a rewritten reply asks what is missing. */
+  isJoining: boolean;
   /** The message to point to if this reply creates a lead. */
   completedBy: string;
 };
@@ -42,11 +57,24 @@ const MAX_LENGTH = 100;
 
 export const isEmail = (text: string) => z.email().safeParse(text).success;
 
+const plain = (text: string) => text.toLowerCase().replace(/[\s-]/g, "");
+
 export function decide(
-  { details, wantsProgram, ...understood }: Understanding,
+  understood: Understanding,
   situation: Situation
 ): Decision {
+  const { details, wantsProgram, asksWhichProgram } = understood;
   const { person, programs, now, unanswered } = situation;
+  const { newEnrolledWith, ...tickets } = decideTickets(understood, situation);
+  /** A number or email given for a ticket isn't one to contact them on. */
+  const isForTicket = (written: string) => {
+    if (!newEnrolledWith) return false;
+    const number = normalizePhone(written);
+    return (
+      plain(newEnrolledWith).includes(plain(written)) ||
+      (number !== null && number === normalizePhone(newEnrolledWith))
+    );
+  };
   const profile: Decision["profile"] = {};
   const rejected: Rejected[] = [];
 
@@ -57,13 +85,13 @@ export function decide(
   if (currentRole) profile.currentRole = currentRole;
 
   const email = details.email?.trim();
-  if (email) {
+  if (email && !isForTicket(email)) {
     if (isEmail(email)) profile.email = email;
     else rejected.push({ detail: "email", written: email });
   }
 
   const phone = details.phone?.trim();
-  if (phone) {
+  if (phone && !isForTicket(phone)) {
     const number = normalizePhone(phone);
     if (!number) rejected.push({ detail: "phone", written: phone });
     else if (number !== phoneToCall(person)) {
@@ -109,16 +137,25 @@ export function decide(
       given.some((value) => text.toLowerCase().includes(value))
     ) ?? unanswered.at(-1)!;
 
+  const programId = wanted?.id ?? earlier.programId;
+
   return {
     profile,
     rejected,
-    programId: wanted?.id ?? earlier.programId,
+    programId,
     callTime,
     knownCallTime: callTime ?? stillAhead,
-    asked:
-      offersCall && !situation.asked.includes("call_offer")
-        ? [...situation.asked, "call_offer"]
-        : situation.asked,
+    offersCall: offersCall && !situation.asked.includes("call_offer"),
+    callAbout: programsToOffer(situation)
+      .map(({ name }) => name)
+      .filter((name) => understood.programs.includes(name)),
+    ...tickets,
+    isJoining:
+      wanted !== undefined ||
+      asksWhichProgram ||
+      // Answering a question on the way there.
+      (programId !== null &&
+        (newEnrolledWith !== null || Object.keys(profile).length > 0)),
     completedBy: completedBy.id,
   };
 }
