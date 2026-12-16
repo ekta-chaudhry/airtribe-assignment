@@ -240,12 +240,34 @@ describe("replying", () => {
     const { llm, requests } = fakeLlm(greeting);
     await replyTo(chat, llm);
 
-    const [system, ...history] = requests[0].messages;
-    expect(system.role).toBe("system");
+    const history = requests[0].messages.filter((m) => m.role !== "system");
     expect(history).toHaveLength(20);
     expect(history[0].content).toBe("reply 3");
     expect(history[18].content).toBe("reply 12");
     expect(history[19].content).toBe("message 13");
+  });
+
+  it("shows the LLM where the new messages start, if there are older ones", async () => {
+    const chat = await newChat();
+    await say(chat, "my payment failed");
+    const first = fakeLlm(greeting);
+    await replyTo(chat, first.llm);
+    expect(first.requests[0].messages.map(({ role }) => role)).toEqual([
+      "system",
+      "user",
+    ]);
+
+    await say(chat, "I'm Asha");
+    await say(chat, "and I'm a fresher");
+    const second = fakeLlm(greeting);
+    await replyTo(chat, second.llm);
+    expect(second.requests[0].messages.slice(1)).toEqual([
+      { role: "user", content: "my payment failed" },
+      { role: "assistant", content: greeting.reply },
+      { role: "system", content: expect.stringMatching(/new messages/i) },
+      { role: "user", content: "I'm Asha" },
+      { role: "user", content: "and I'm a fresher" },
+    ]);
   });
 
   it("answers the oldest 20 of many unanswered messages first, then the rest", async () => {

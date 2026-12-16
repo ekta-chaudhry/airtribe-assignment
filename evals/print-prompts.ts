@@ -82,7 +82,7 @@ const failedPayment: Situation["tickets"][number] = {
   id: 1012,
   messageId: "0",
   category: "Payment",
-  summary: "Payment failed yesterday.",
+  summary: "Payment failed on 14 Dec.",
   enrolledWith: null,
   messageIds: ["0"],
 };
@@ -171,7 +171,7 @@ const cases: {
           {
             number: "T-1012",
             status: "updated",
-            summary: "Payment failed yesterday.",
+            summary: "Payment failed on 14 Dec.",
           },
         ],
         asksToJoin: {

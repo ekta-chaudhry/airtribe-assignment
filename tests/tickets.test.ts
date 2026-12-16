@@ -630,6 +630,25 @@ All correct?`;
     expect(await listTickets()).toMatchObject([{ messages: [{}] }]);
   });
 
+  it("asks for what is still missing when they go on joining and report a problem", async () => {
+    const chat = await learnerChat();
+    await turn(chat, "i want to join product management", {
+      wantsProgram: "Product Management",
+      reply: "Sure! What's your name?",
+    });
+    const { requests } = await turn(
+      chat,
+      "I'm a nurse. btw i can't log in",
+      {
+        details: { currentRole: "Nurse" },
+        issues: [cantLogIn],
+        reply: "Thanks!",
+      },
+      { reply: "That's T-1001. What's your email?" }
+    );
+    expect(told(requests)).toMatch(/so the team can call them about Product/);
+  });
+
   it("asks which program they want, with choices, if they didn't say", async () => {
     const chat = await learnerChat();
     const { reply } = await turn(

@@ -78,7 +78,7 @@ function instructions(done: Done, answers: string | null, now: Date) {
       ? `# Then ask\n${list(asks.map(({ forTheLlm }) => forTheLlm))}`
       : `# Then stop\nAsk and offer nothing.`,
     `# How to write
-- Use the language and the script of their latest message, also if that is Hindi typed in English letters. If it has no clear language, such as only a number, go on in the language of the chat.
+- Use the language and the script of their latest message, also if that is Hindi typed in English letters. If it has no clear language, such as only a number, a name or a job, go on in the language of the chat.
 - Write names, emails, numbers, roles, programs and times exactly as given above.
 - Write short, friendly sentences in plain text, like a person typing in a chat. If they have a problem, be kind about it.
 - Add no other facts, and never say that a call time is booked or confirmed.
@@ -123,7 +123,7 @@ function results(done: Done, now: Date) {
       fixed: `Thanks, ${lead.name}! The team will call you about ${lead.program}. Here's what they have:\n\n${facts}\n\n`,
     });
     asks.push({
-      forTheLlm: "If anything in those details is wrong.",
+      forTheLlm: "To tell you if a detail is wrong.",
       fixed: "Tell me if anything is wrong.",
     });
     if (lead.callTime) happened.push(noted(lead.callTime));

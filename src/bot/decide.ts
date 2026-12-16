@@ -152,7 +152,9 @@ export function decide(
     isJoining:
       wanted !== undefined ||
       asksWhichProgram ||
-      (newEnrolledWith !== null && programId !== null),
+      // Answering a question on the way there.
+      (programId !== null &&
+        (newEnrolledWith !== null || Object.keys(profile).length > 0)),
     completedBy: completedBy.id,
   };
 }
