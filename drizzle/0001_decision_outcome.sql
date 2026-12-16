@@ -1,0 +1,1 @@
+ALTER TABLE "decisions" ADD CONSTRAINT "decisions_outcome" CHECK ("decisions"."outcome" in ('replied', 'failed'));

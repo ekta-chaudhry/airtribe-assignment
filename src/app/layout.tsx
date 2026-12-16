@@ -8,7 +8,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <p>
+          <strong>This demo is open to everyone.</strong> Anyone with the link
+          can read every chat, so please don&apos;t enter real personal details.
+        </p>
+        {children}
+      </body>
     </html>
   );
 }
