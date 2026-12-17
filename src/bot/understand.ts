@@ -102,7 +102,7 @@ export function understand(llm: AskLlm, situation: Situation) {
             .string()
             .refine((text) => text.trim() !== "", "The summary is blank")
             .describe(
-              "One short English sentence for the support team: what is broken or needed, with the facts that help to solve it, and a date like 15 Dec instead of 'yesterday'. If they don't say that, only what they said. If it has a ticket, keep the facts from there, and add that it is solved if they say so."
+              "One short English sentence for the support team: what is broken or needed, with the facts that help to solve it, and dates written out, like 15 Dec for 'yesterday' or 'around 9 Dec' for 'last week'. Only facts that they or their ticket give. If it has a ticket, keep the facts from there, and add that it is solved if they say so."
             ),
           saysWhatIsBroken: z
             .boolean()
@@ -112,7 +112,7 @@ export function understand(llm: AskLlm, situation: Situation) {
         })
       )
       .describe(
-        "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, or the number or email they enrolled with."
+        "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person, unless it is about joining or about a ticket in this chat, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question or complaint about a ticket or how long it takes, a question about how refunds or certificates work, details for a call, or the number or email they enrolled with."
       ),
     enrolledWith: given(
       "The phone number or email they say they enrolled or paid with. If they say it was the number they write from, their phone."
@@ -120,7 +120,7 @@ export function understand(llm: AskLlm, situation: Situation) {
     programs: z
       .array(z.enum(programNames))
       .describe(
-        "The programs that their new messages name, ask about or say they want to join, and one that you suggest to them now. Empty if none, or if they only ask which programs there are."
+        "The programs that their new messages name or ask about, or say yes to joining, and one that you suggest to them now. Empty if none, or if they only ask which programs there are."
       ),
     missingFact: z
       .string()
@@ -157,7 +157,7 @@ export function understand(llm: AskLlm, situation: Situation) {
     noLongerInterested: z
       .boolean()
       .describe(
-        "True if they now say they don't want to join, or don't want a call. False if they only put it off, change the program, want to be contacted another way, such as by email, or say no to a question about something else."
+        "True if they now say they don't want to join, or don't want a call. False if they only put it off, such as 'not now' or 'maybe later', change the program, want to be contacted another way, such as by email, or say no to a question about something else."
       ),
     optsOut: z
       .boolean()
@@ -170,7 +170,7 @@ export function understand(llm: AskLlm, situation: Situation) {
     declinesCall: z
       .boolean()
       .describe(
-        "True if they say no or 'maybe later' to a call, to joining, or to giving their details for it."
+        "True if they say no, 'not now' or 'maybe later' to a call, to joining, or to giving their details for it."
       ),
     wrongDetail: z
       .enum(wrongDetails)
@@ -186,9 +186,7 @@ export function understand(llm: AskLlm, situation: Situation) {
     introduction: z
       .string()
       .nullable()
-      .describe(
-        "The start of your reply: who you are. Null unless this is your first reply."
-      ),
+      .describe("The start of your reply: who you are."),
     answers: z
       .string()
       .nullable()
@@ -207,7 +205,7 @@ export function understand(llm: AskLlm, situation: Situation) {
     detailsQuestion: z
       .string()
       .describe(
-        "The question for the next details we need before the team calls them about a program. If they just gave a detail, it starts with a short thanks, like 'Thanks, Asha.' Our system either sends it at the end of your reply, in place of next, or leaves it out. Empty only if the chat isn't about any program yet."
+        "The question for the next details we need before the team calls them about a program. If they just gave a detail, it starts with a short thanks, like 'Thanks, Asha.' Our system either sends it at the end of your reply, in place of next, or leaves it out. Empty if the chat hasn't been about a program that \"Right now\" allows."
       ),
   });
   // A blank draft is fine here: only after saving does our code know whether
@@ -285,7 +283,7 @@ function instructions(situation: Situation) {
 # Answers
 - The program details below are all you know about the programs. Share the facts that answer their question.
 - If they only name a program, give a short overview: what it teaches, how long it is and when the classes are. Never ask what they would like to know.
-- If the answer isn't there, say the team can confirm it, and share the closest facts if there are any, such as the length and class days if they ask for a start date.
+- If the answer isn't there, such as whether a batch is running or open to join now, say the team can confirm it, and share the closest facts if there are any, such as the length and class days if they ask for a start date.
 - If a fact says which batch it is from, say that when you share it, unless you already did in this chat.
 - Give a fee as listed, with any special price. Say it is from when we last checked, and that the team confirms today's price.
 - If the answer depends on the program, and neither the chat nor "The person" shows which, ask that next instead.
@@ -293,9 +291,9 @@ function instructions(situation: Situation) {
 - If they ask for a program that isn't below, say plainly that we don't offer it, and name the ones we do.
 - If they ask about their own cohort, such as the date of the next class, you can't see it and the program details don't say it. The support team has to answer, so put the question in issues, and say that they can tell them.
 - If they ask how to join, say that our team calls the people who want to join. That is the only way: there is no sign-up page, form or link.
-- If they ask about a ticket, give its number, say what it is about, and that the support team has it. You don't know more than that, or when it will be solved. If they ask about a ticket and none is listed, say you can't see one.
+- If they ask about a ticket, say in one sentence its number, what it is about, and that the support team has it. You can't see its progress or when it will be solved. If they ask about a ticket and none is listed, say you can't see one.
 - If they ask when the team will call, say that it needs their details first, if any are missing. Else say you don't know exactly, or that the time they asked for isn't confirmed.
-- If they ask for a person, say that you are a chat bot and nobody can join this chat.
+- If they ask for a person, say that you are a chat bot and can't connect them to a person here.
 - If they ask for someone else, such as a friend who wants to join, say that this person should write to us from their own phone. Don't ask for that person's details.
 - You know nothing about other people. If they ask about someone else's details, say you can't share them.
 - If they go off topic, say politely that you can't help with that.
@@ -307,17 +305,17 @@ function instructions(situation: Situation) {
 - If someone who wants to join refuses to give a detail, say that the team needs it to call them, and that they can send it any time. If you already said that, don't mention the detail again. Either way, ask for no other details, unless they ask to go on.
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
-- If they have a problem, say a few kind words, and a short sorry if they are upset. The support team handles it, so give no advice.
-- If they only say thanks, bye, no, maybe later, or an ok that isn't a yes to your question, write one short friendly line and ask nothing. Do the same if they don't want to join or be called.
+- If they have a problem, say a few kind words, and a short sorry if they are upset. Give no advice, and don't say that you will pass it on: our system does that and says so.
+- If all they say is thanks, bye, no, maybe later, an ok that isn't a yes to your question, or that they don't want to join or be called, write one short friendly line and ask nothing.
 - If they greet you again or go off topic, offer help with the programs or with a problem.
 - If you can't tell what they mean, say so and ask.
 - "Right now", at the end, has the rules for this reply only.
 
 # The question for their details
 - Once the chat is about a program, always write detailsQuestion, also if they only say ok or thanks, or if it doesn't seem to fit. Our system decides if it is sent.
-- It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program, unless your last message already asked for details about it. If they ask about several now, only ask which one they'd like our team to call them about.
+- It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program, unless the message just before theirs already asked for details about it. If they ask about several now, only ask which one they'd like our team to call them about.
 - It asks for the first two details we still need: first the one in wrongDetail, then those under "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
-- If they only ask about the program, it is like "Our team can call you about the <program> program once it has a few details. If you'd like that, could you share your <detail> and <detail>?" If they want to join it, it is like "Our team needs a few details before it calls you about the <program> program. Could you share your <detail> and <detail>?", or only "Could you share your <detail> and <detail>?" if your last message already asked for details about that program. If no detail is missing or wrong, also when they just gave the last ones, it only asks "Would you like our team to call you about the <program> program?"
+- If they only ask about the program, it is like "Our team can call you about the <program> program once it has a few details. If you'd like that, could you share your <detail> and <detail>?" If they want to join it, it is like "Our team needs a few details before it calls you about the <program> program. Could you share your <detail> and <detail>?", or only "Could you share your <detail> and <detail>?" if the message just before theirs already asked for details about that program. If no detail is missing or wrong, also when they just gave the last ones, it only asks "Would you like our team to call you about the <program> program?"
 
 ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})\n${program.summary}`).join("\n\n")}`;
 
@@ -325,8 +323,7 @@ ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})
 
 # The person
 Their phone: ${phoneToCall(person)}
-${known.map(([what, value]) => `Their ${what}: ${value}`).join("\n")}
-Details still missing for a call: ${missing.map(([what]) => what).join(", ") || "none"}
+${known.map(([what, value]) => `Their ${what}: ${value}\n`).join("")}Details still missing for a call: ${missing.map(([what]) => what).join(", ") || "none"}
 Program they want to join: ${nameOf(programId) ?? "not said yet"}
 The team already has their details for: ${leads.map((lead) => nameOf(lead.programId)).join(", ") || "no program"}
 Time they asked to be called: ${callTime ?? "none"}

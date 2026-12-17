@@ -82,6 +82,13 @@ describe("the profile", () => {
     );
   });
 
+  it("lists no empty line for someone whose details are all missing", async () => {
+    const { requests } = await turn(await newChat(), "hi", { reply: "Hi!" });
+    expect(requests[0].messages[0].content).toMatch(
+      /Their phone: \S+\nDetails still missing for a call: name, email/
+    );
+  });
+
   it("keeps what it knows when a later message gives only one detail", async () => {
     const chat = await newChat();
     await turn(chat, "I'm Asha", {

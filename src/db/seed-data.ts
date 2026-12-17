@@ -10,7 +10,7 @@ export const programSummaries = [
     name: "Product Management",
     source: "https://www.airtribe.live/courses/product-management-launchpad",
     checkedOn: "2026-12-16",
-    summary: `Offered as AI-First Product Management.
+    summary: `Its page calls it AI-First Product Management.
 Length and timing: 16 weeks, about 10 to 12 hours a week. Live online classes on Saturdays and Sundays, 11 AM to 1 PM IST, and a question session on Saturdays, 5 to 6:30 PM. Attending live is recommended, not required: there are recordings, which you can watch for 1 year from the start.
 Content: finding and researching problems, product strategy, writing product specs, design basics, metrics, and building AI products and prototypes. An assignment for each module and a final project presented at a demo day.
 Who it's for: no MBA or technical background is needed.
@@ -31,7 +31,7 @@ Fee: listed at ₹75,000. Credit card EMI over 3, 6 or 12 months. Cards, UPI and
     name: "Backend Engineering",
     source: "https://www.airtribe.live/courses/backend-engineering-launchpad",
     checkedOn: "2026-12-16",
-    summary: `Offered as AI-First Software Engineering.
+    summary: `Its page calls it AI-First Software Engineering.
 Length and timing: 6 months, about 12 to 14 hours a week. Live online classes on Saturdays and Sundays, 11 AM to 1 PM and 5 to 7 PM IST. Attending live is recommended, not required: there are recordings if you miss a class.
 Content: backend systems, databases, system design, data structures and algorithms, and building applications with AI, in Java, Node.js or Python. An assignment for each module, 10 projects, and a complete backend application at the end.
 Who it's for: you need experience with at least one programming language, preferably JavaScript. No AI experience is needed.
