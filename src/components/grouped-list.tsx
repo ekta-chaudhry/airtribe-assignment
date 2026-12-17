@@ -61,7 +61,7 @@ export function Chevron() {
       height="13"
       viewBox="0 0 10 16"
       aria-hidden="true"
-      className="absolute top-1/2 right-4 hidden -translate-y-1/2 text-control split:block"
+      className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 text-control split:block"
     >
       <path
         d="m2 2 6 6-6 6"
