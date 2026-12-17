@@ -158,3 +158,25 @@ it("lists someone once for a program, from their latest chat", async () => {
     latest,
   ]);
 });
+
+it("gives a chat what the team gets from it: the lead, or the tickets with the person's words", async () => {
+  const withLead = await readConversation(await leadChat());
+  expect(withLead).toMatchObject({
+    wantsProgram: "Data Analytics",
+    isSample: false,
+    leads: [{ program: "Data Analytics", callTime: null }],
+    tickets: [],
+  });
+
+  const withTicket = await readConversation(await ticketChat());
+  expect(withTicket?.tickets).toEqual([
+    expect.objectContaining({
+      number: "T-1001",
+      category: "Login",
+      summary: "Can't log in to the dashboard",
+      wasEnrolled: true,
+      enrolledWith: null,
+      words: ["I can't log in"],
+    }),
+  ]);
+});

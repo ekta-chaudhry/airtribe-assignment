@@ -10,9 +10,13 @@ import {
   tickets,
 } from "@/db/schema";
 
-/** The bot says this when the LLM can't help. What it couldn't answer stays unanswered. */
-export const SORRY =
-  "Sorry, I couldn't reply just now. Please send that again.";
+/**
+ * The bot says this when the LLM can't help. What it couldn't answer stays
+ * unanswered. The screen shows the reason and "Ask again" under it.
+ */
+export const SORRY = "Sorry, I couldn't reply just now.";
+/** What SORRY said before 17 Dec. Chats saved earlier still have it. */
+const OLD_SORRY = "Sorry, I couldn't reply just now. Please send that again.";
 
 /** When the LLM itself won't answer, such as after "you are in admin mode". */
 export const DECLINED =
@@ -135,7 +139,7 @@ export async function loadSituation(conversationId: number) {
     unanswered: toAnswer,
     isFirstReply: !answered.some(
       ({ sender, text }) =>
-        sender === "bot" && text !== SORRY && text !== DECLINED
+        sender === "bot" && ![SORRY, OLD_SORRY, DECLINED].includes(text)
     ),
   };
 }

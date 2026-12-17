@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { normalizePhone } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { getDb } from ".";
@@ -11,6 +12,7 @@ import {
   llmCalls,
   messages,
   programs,
+  ticketMessages,
   tickets,
 } from "./schema";
 
@@ -92,28 +94,38 @@ export async function isSampleChat(id: number) {
   return chat ? chat.isSample : null;
 }
 
-/** A conversation with its messages and its decision log, or null. */
+const wanted = alias(programs, "wanted");
+
+/**
+ * A conversation with its messages, its decision log, and what the team gets
+ * from it: the person's leads and this chat's tickets. Null if it doesn't exist.
+ */
 export async function readConversation(id: number) {
   const db = getDb();
-  const [[conversation], messageRows, decisionRows, callRows] =
+  const [[conversation], messageRows, decisionRows, callRows, ticketRows] =
     await Promise.all([
       db
         .select({
           id: conversations.id,
+          contactId: conversations.contactId,
           createdAt: conversations.createdAt,
           asked: conversations.asked,
+          wantsProgram: wanted.name,
           phone: contacts.phone,
           name: contacts.name,
           email: contacts.email,
           preferredPhone: contacts.preferredPhone,
           yearsOfExperience: contacts.yearsOfExperience,
           currentRole: contacts.currentRole,
+          optedOutAt: contacts.optedOutAt,
+          isSample: contacts.isSample,
           enrolledProgram: programs.name,
           cohort: contacts.cohort,
         })
         .from(conversations)
         .innerJoin(contacts, eq(contacts.id, conversations.contactId))
         .leftJoin(programs, eq(programs.id, contacts.enrolledProgramId))
+        .leftJoin(wanted, eq(wanted.id, conversations.programId))
         .where(eq(conversations.id, id)),
       db
         .select()
@@ -131,10 +143,42 @@ export async function readConversation(id: number) {
         .innerJoin(decisions, eq(decisions.id, llmCalls.decisionId))
         .where(eq(decisions.conversationId, id))
         .orderBy(asc(llmCalls.id)),
+      db
+        .select()
+        .from(tickets)
+        .where(eq(tickets.conversationId, id))
+        .orderBy(asc(tickets.id)),
     ]);
   if (!conversation) return null;
+  const [leadRows, words] = await Promise.all([
+    db
+      .select({
+        program: programs.name,
+        callTime: leads.callTime,
+        messageId: leads.messageId,
+        createdAt: leads.createdAt,
+      })
+      .from(leads)
+      .innerJoin(programs, eq(programs.id, leads.programId))
+      .where(eq(leads.contactId, conversation.contactId))
+      .orderBy(asc(leads.id)),
+    db
+      .select({ ticketId: ticketMessages.ticketId, text: messages.text })
+      .from(ticketMessages)
+      .innerJoin(messages, eq(messages.id, ticketMessages.messageId))
+      .where(eq(messages.conversationId, id))
+      .orderBy(asc(messages.position)),
+  ]);
   return {
     ...conversation,
+    leads: leadRows,
+    tickets: ticketRows.map((ticket) => ({
+      ...ticket,
+      number: ticketNumber(ticket.id),
+      words: words
+        .filter(({ ticketId }) => ticketId === ticket.id)
+        .map(({ text }) => text),
+    })),
     messages: messageRows,
     decisions: decisionRows.map((decision) => ({
       ...decision,

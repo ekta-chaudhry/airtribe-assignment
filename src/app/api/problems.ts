@@ -3,7 +3,7 @@ import { MESSAGE_LIMIT } from "@/limits";
 const problems = {
   key_missing: [
     401,
-    "The bot needs your OpenRouter key to reply. Add it above.",
+    "The bot needs your OpenRouter key to reply. Add it in the key box.",
   ],
   key_invalid: [
     401,
@@ -39,7 +39,7 @@ const problems = {
   ],
   key_in_message: [
     400,
-    "This looks like an OpenRouter key, so we didn't save it: everyone can read the chats. Add it in the key box above.",
+    "This looks like an OpenRouter key, so we didn't send it: everyone can read the chats. Keys go in the key box only.",
   ],
   chat_not_found: [404, "This chat doesn't exist."],
   sample_chat: [
