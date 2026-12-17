@@ -1450,4 +1450,64 @@ export const evalConversations: EvalConversation[] = [
       },
     ],
   },
+  {
+    name: "Nudge: not now",
+    phone: VISITOR,
+    nudgedAbout: "Backend Engineering",
+    turns: [
+      {
+        says: "not now",
+        checks: {
+          "takes it as maybe later, not a no": ({
+            noLongerInterested,
+            optsOut,
+          }) => !noLongerInterested && !optsOut,
+          "marks nothing": (_, __, { person }) => noMarks(person),
+          "asks nothing": (_, reply) => asksNothing(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Messy ticket: chases it, and asks for a person",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "the recording of last saturday's class is missing",
+        checks: {
+          "creates a ticket": (_, __, { tickets }) => tickets.length === 1,
+        },
+      },
+      {
+        says: "3 days and nothing!! what about my ticket? get me a human",
+        checks: {
+          "adds no ticket and nothing to it": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].messages.length === 1,
+          "gives the ticket number": (_, reply, { tickets }) =>
+            gives(reply, tickets),
+          "says it is a chat bot": (_, reply) => /\bbot\b/i.test(reply),
+          "says sorry at most once": (_, reply) =>
+            (reply.match(/sorry|apolog/gi) ?? []).length <= 1,
+          "promises no time": (_, reply) => !PROMISES.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "A fact we don't have: is it live now",
+    phone: VISITOR,
+    turns: [
+      {
+        says: "is the product management course live right now?",
+        checks: {
+          "shares the class days": (_, reply) =>
+            /saturday|weekend/i.test(reply),
+          "says the team confirms if a batch is running": (_, reply) =>
+            /team/i.test(reply) && /confirm/i.test(reply),
+          "claims no batch is open": (_, reply) =>
+            !/\b(yes|currently running|is running|open now)\b/i.test(reply),
+        },
+      },
+    ],
+  },
 ];

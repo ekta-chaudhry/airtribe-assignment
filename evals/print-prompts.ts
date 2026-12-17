@@ -86,14 +86,15 @@ function situation(
   };
 }
 
-const failedPayment: Situation["tickets"][number] = {
+/** A ticket about a payment that failed on the given day. */
+const failedPayment = (day: string): Situation["tickets"][number] => ({
   id: 1012,
   messageId: "0",
   category: "Payment",
-  summary: "Payment failed on 14 Dec.",
+  summary: `Payment failed on ${day}.`,
   enrolledWith: null,
   messageIds: ["0"],
-};
+});
 const nothingDone: Done = {
   tickets: [],
   saved: [],
@@ -130,7 +131,8 @@ const cases: {
       { name: "Rohan Mehta", enrolledProgramId: dataAnalytics.id, cohort: 12 }
     ),
     then: {
-      answers: "Yes, the classes are live on Saturdays and Sundays.",
+      answers:
+        "The Product Management program has live online classes on Saturdays and Sundays. The team can confirm when the next batch starts.",
       done: {
         ...nothingDone,
         tickets: [
@@ -153,7 +155,10 @@ const cases: {
         ],
         ["contact", "ok thanks"],
       ],
-      { tickets: [failedPayment], asked: ["vague_issue", "enrolled_with"] }
+      {
+        tickets: [failedPayment("15 Dec")],
+        asked: ["vague_issue", "enrolled_with"],
+      }
     ),
   },
   {
@@ -169,7 +174,7 @@ const cases: {
       ],
       {
         programId: productManagement.id,
-        tickets: [failedPayment],
+        tickets: [failedPayment("15 Dec")],
         asked: ["enrolled_with"],
       }
     ),
@@ -181,7 +186,7 @@ const cases: {
           {
             number: "T-1012",
             status: "updated",
-            summary: "Payment failed on 14 Dec.",
+            summary: "Payment failed on 15 Dec.",
           },
         ],
         asksToJoin: {
@@ -398,7 +403,7 @@ const cases: {
           "3 days and nothing!! what about my ticket? get me a human",
         ],
       ],
-      { tickets: [failedPayment], isFirstReply: false },
+      { tickets: [failedPayment("13 Dec")], isFirstReply: false },
       {
         name: "Rohan Mehta",
         enrolledProgramId: dataAnalytics.id,
