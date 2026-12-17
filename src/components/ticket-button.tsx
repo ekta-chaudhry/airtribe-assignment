@@ -1,9 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { callApi } from "./call-api";
 import { Button } from "./ui/button";
+
+/**
+ * The ticket whose row just moved to another group. Its new button takes the
+ * focus, so the keyboard stays on it and a screen reader hears the change.
+ */
+let justChanged: string | null = null;
 
 /**
  * Close on an open ticket's row, Reopen on a closed one's. The person in the
@@ -22,6 +28,13 @@ export function TicketButton({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [, startTransition] = useTransition();
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (justChanged !== number) return;
+    justChanged = null;
+    button.current?.focus();
+  }, [number]);
 
   const change = async () => {
     if (sending) return;
@@ -31,13 +44,15 @@ export function TicketButton({
       closed: !closed,
     });
     setSending(false);
-    if (changed.error !== null) setError(changed.error);
-    else startTransition(() => router.refresh());
+    if (changed.error !== null) return setError(changed.error);
+    justChanged = number;
+    startTransition(() => router.refresh());
   };
 
   return (
-    <span className="relative z-10 flex flex-col items-start gap-1 split:items-end">
+    <span className="relative z-10 flex flex-col items-start gap-1">
       <Button
+        ref={button}
         variant="outline"
         size="small"
         aria-disabled={sending || undefined}
@@ -47,7 +62,7 @@ export function TicketButton({
         <span className="sr-only"> ticket {number}</span>
       </Button>
       {error ? (
-        <span role="alert" className="text-sm text-red split:text-right">
+        <span role="alert" className="text-sm text-red">
           {error}
         </span>
       ) : null}

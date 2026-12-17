@@ -112,7 +112,7 @@ function TicketRow({ ticket }: { ticket: Ticket }) {
           ) : null}
         </span>
       </span>
-      <span className="flex flex-col text-[15px] split:w-40 min-w-0">
+      <span className="flex flex-col text-[15px] split:w-44 min-w-0">
         {ticket.name ? (
           <>
             <span>{ticket.name}</span>
@@ -125,24 +125,26 @@ function TicketRow({ ticket }: { ticket: Ticket }) {
           </>
         )}
       </span>
-      <span className="flex flex-col text-[15px] split:w-44 min-w-0">
-        {ticket.wasEnrolled ? (
-          <>
-            <span>{ticket.program}</span>
-            <span className="text-grey">Cohort {ticket.cohort}</span>
-          </>
-        ) : (
-          <>
-            <span>Enrollment not found</span>
-            {ticket.enrolledWith ? (
-              <span className="text-grey">
-                Says they used {ticket.enrolledWith}
-              </span>
-            ) : null}
-          </>
-        )}
+      <span className="flex flex-col items-start gap-2 text-[15px] split:w-44 min-w-0">
+        <span className="flex flex-col">
+          {ticket.wasEnrolled ? (
+            <>
+              <span>{ticket.program}</span>
+              <span className="text-grey">Cohort {ticket.cohort}</span>
+            </>
+          ) : (
+            <>
+              <span>Enrollment not found</span>
+              {ticket.enrolledWith ? (
+                <span className="text-grey">
+                  Says they used {ticket.enrolledWith}
+                </span>
+              ) : null}
+            </>
+          )}
+        </span>
+        <TicketButton id={ticket.id} number={ticket.number} closed={isClosed} />
       </span>
-      <TicketButton id={ticket.id} number={ticket.number} closed={isClosed} />
       <Chevron />
     </li>
   );

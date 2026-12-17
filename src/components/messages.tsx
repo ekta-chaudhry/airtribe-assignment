@@ -365,7 +365,7 @@ function SentAt({
     <time
       dateTime={new Date(time).toISOString()}
       className={cn(
-        "text-[12px] leading-none whitespace-nowrap",
+        "text-[13px] leading-none whitespace-nowrap",
         tone === "light" ? "text-white/75" : "text-grey"
       )}
     >
