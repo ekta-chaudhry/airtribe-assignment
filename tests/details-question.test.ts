@@ -291,6 +291,21 @@ describe("the introduction", () => {
     expect(second.reply).toBe("It runs for 12 weeks.");
   });
 
+  it("isn't a first reply on its own: a draft with nothing else goes to the second call", async () => {
+    const chat = await newChat();
+    const { reply, requests } = await turn(
+      chat,
+      "what can you do?",
+      { introduction: INTRODUCTION, answers: null, next: null, reply: "" },
+      { reply: "I can tell you about our programs." }
+    );
+    expect(requests.map(({ purpose }) => purpose)).toEqual([
+      "understand",
+      "write_reply",
+    ]);
+    expect(reply).toBe(`${INTRODUCTION} I can tell you about our programs.`);
+  });
+
   it("opens a first reply that the second call writes, and waits for a fixed one", async () => {
     const chat = await newChat();
     await turn(chat, "asha@work", "timeout", "timeout");

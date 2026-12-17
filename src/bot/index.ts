@@ -169,12 +169,10 @@ export async function replyTo(
     // Only its answers still hold. A blank draft is written by the second call.
     // Our question for details is the one thing the reply asks, so it takes
     // the place of what the draft says next.
-    const draft = withOurParts(
-      done,
-      joined(answers, done.addsDetailsQuestion ? null : next)
-    );
-    if (changesTheReply(done) || draft === "") return { done };
-    return { result: await finish(tx, done, draft) };
+    const body = joined(answers, done.addsDetailsQuestion ? null : next);
+    const isBlank = body === "" && !done.addsDetailsQuestion;
+    if (changesTheReply(done) || isBlank) return { done };
+    return { result: await finish(tx, done, withOurParts(done, body)) };
   });
   if (saved.result) return saved.result;
 
@@ -182,12 +180,14 @@ export async function replyTo(
   // reply covers them, and knows what is already saved.
   // Asking to be written to instead of called reads like a question, but only
   // our code knows the answer: the second call states it. So the draft's
-  // answers go on only if they also asked about a program.
-  const answersAContactWish =
-    saved.done.optedOut === "now" &&
-    !understood.needs.includes("program_question");
+  // answers go on only if they also asked about a program or a problem.
+  const keepsDraftAnswers =
+    saved.done.optedOut !== "now" ||
+    understood.needs.some(
+      (need) => need === "program_question" || need === "problem"
+    );
   const written = await writeReply(limitedLlm, situation, saved.done, {
-    answers: answersAContactWish ? null : answers,
+    answers: keepsDraftAnswers ? answers : null,
     language,
   });
   if (!written.ok) return fail(written.reason);

@@ -926,6 +926,45 @@ describe("someone who asks not to be called", () => {
     );
   });
 
+  it("still gets the answer to a problem raised along with it", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me. and when is my next class?",
+      {
+        ...optsOut,
+        needs: ["small_talk", "problem"],
+        answers: "The support team can tell you when your next class is.",
+      },
+      wontCall
+    );
+    expect(requests[1].messages[0].content).toContain(
+      "The support team can tell you when your next class is."
+    );
+  });
+
+  it("is asked for no details when they want to join but not be called", async () => {
+    const { requests, reply } = await turn(
+      await newChat(),
+      "I want to join data analytics, but don't call me",
+      {
+        needs: ["interested_in_program"],
+        programs: ["Data Analytics"],
+        wantsProgram: "Data Analytics",
+        optsOut: true,
+        detailsQuestion: "Could you share your name and email?",
+        reply: "",
+      },
+      "timeout",
+      "timeout"
+    );
+    const told = requests[1].messages[0].content;
+    expect(told).not.toContain("needs a few details");
+    expect(reply.text).toBe("Got it, the team won't call you.");
+    expect(reply.text).not.toContain("Could you share");
+  });
+
   it("can be called again once they ask to join", async () => {
     const chat = await newChat();
     await turn(chat, "everything", everything, readBack);

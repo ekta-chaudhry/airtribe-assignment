@@ -71,7 +71,7 @@ describe("who can be nudged", () => {
     expect(await nudgeFor(contactId)).toEqual({
       ok: true,
       program: "Data Analytics",
-      text: "Hi, you asked us about Data Analytics earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
+      text: "Hi, you asked us about the Data Analytics program earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
     });
   });
 
@@ -81,7 +81,7 @@ describe("who can be nudged", () => {
 
     const nudge = await nudgeFor(contactId);
     expect(nudge?.ok && nudge.text).toMatch(
-      /^Hi Karthik, you asked us about Data Analytics earlier\./
+      /^Hi Karthik, you asked us about the Data Analytics program earlier\./
     );
   });
 
@@ -289,7 +289,7 @@ describe("answering a nudge", () => {
       {
         role: "assistant",
         content: expect.stringMatching(
-          /^Hi Karthik, you asked us about Data Analytics/
+          /^Hi Karthik, you asked us about the Data Analytics program/
         ),
       },
       {

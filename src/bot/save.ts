@@ -183,7 +183,8 @@ function nextQuestion(
     return ask("enrolled_with");
   }
   if (asksAgain || done.lead) return ask();
-  if (isJoining && done.missing.length > 0) {
+  // They asked not to be called, so we ask for nothing a call needs.
+  if (isJoining && done.missing.length > 0 && done.optedOut !== "now") {
     const program = programs.find(({ id }) => id === programId)?.name ?? null;
     const details = program ? done.missing.slice(0, 2) : [];
     return { ...ask(), asksToJoin: { program, details } };
