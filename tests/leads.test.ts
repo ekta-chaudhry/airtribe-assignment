@@ -581,7 +581,7 @@ describe("choices for a screen to offer", () => {
         ["assistant", "Our team calls the people who want to join."],
         [
           "system",
-          'Under that reply, the screen offered these buttons: "Data Analytics", "Product Management".',
+          'Under that reply, the screen offered these buttons, which ask them to pick one: "Data Analytics", "Product Management".',
         ],
       ]);
     }

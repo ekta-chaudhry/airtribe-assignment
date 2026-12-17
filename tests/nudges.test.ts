@@ -295,7 +295,7 @@ describe("answering a nudge", () => {
       {
         role: "system",
         content:
-          'Under that reply, the screen offered these buttons: "Yes, I\'m interested", "Maybe later", "No, thanks".',
+          'Under that reply, the screen offered these buttons, which ask them to pick one: "Yes, I\'m interested", "Maybe later", "No, thanks".',
       },
       { role: "system", content: expect.any(String) },
       { role: "user", content: "Who is this?" },

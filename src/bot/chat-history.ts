@@ -20,7 +20,7 @@ export function chatForTheLlm(
       {
         role: "system" as const,
         // Quoted, because a button can hold a comma, such as "No, thanks".
-        content: `Under that reply, the screen offered these buttons: ${choices.map((choice) => `"${choice}"`).join(", ")}.`,
+        content: `Under that reply, the screen offered these buttons, which ask them to pick one: ${choices.map((choice) => `"${choice}"`).join(", ")}.`,
       },
     ];
   });
