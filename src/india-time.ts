@@ -23,6 +23,9 @@ export const inIndia = (time: When) =>
 /** The day in India, as a number that goes up by one each midnight. */
 const dayNumber = (time: When) => Math.floor(inIndia(time).getTime() / DAY);
 
+/** How long until the next midnight in India, in milliseconds. */
+export const untilNextDay = (now: When) => DAY - (inIndia(now).getTime() % DAY);
+
 /** Such as "2:45 pm". */
 export function clockTime(time: When) {
   const clock = inIndia(time);
