@@ -552,6 +552,29 @@ describe("choices for a screen to offer", () => {
     expect(next.choices).toBeNull();
   });
 
+  it("come when someone wants to join but no program is known yet, even if the question wasn't marked", async () => {
+    const chat = await newChat();
+    const { reply } = await turn(chat, "Explore programs", {
+      needs: ["interested_in_program"],
+      reply: "Which would you like to explore?",
+    });
+    expect(reply.choices).toEqual(["Data Analytics", "Product Management"]);
+  });
+
+  it("don't come when the program they want is already known", async () => {
+    const chat = await newChat();
+    await turn(chat, "I want to join data analytics", {
+      needs: ["interested_in_program"],
+      wantsProgram: "Data Analytics",
+      reply: "What's your name and email?",
+    });
+    const { reply } = await turn(chat, "how do I join?", {
+      needs: ["interested_in_program"],
+      reply: "What's your name and email?",
+    });
+    expect(reply.choices).toBeNull();
+  });
+
   it("don't come with a rewritten reply that asks something else", async () => {
     const chat = await newChat();
     const { reply } = await turn(
