@@ -1,58 +1,11 @@
-import Link from "next/link";
-import { KeyForm } from "@/components/key-form";
-import { StartChat } from "@/components/start-chat";
-import { LIST_LIMIT, listConversations } from "@/db/conversations";
-import { readyMadePeople } from "@/db/seed-data";
-import { hasKey } from "./has-key";
+import { redirect } from "next/navigation";
+import { sampleChatId } from "@/db/conversations";
 
-// Read the database on every visit, so the list is never out of date.
+// Read the database on every visit.
 export const dynamic = "force-dynamic";
 
-const people = readyMadePeople.map(({ phone, name, about }) => ({
-  phone,
-  name,
-  about,
-}));
-
+/** Chats opens on the finished sample chat, the same for everyone. */
 export default async function Home() {
-  const [conversations, keyIsSaved] = await Promise.all([
-    listConversations(),
-    hasKey(),
-  ]);
-
-  return (
-    <main>
-      <h1>Program chat bot</h1>
-      <p>
-        <Link href="/leads">Leads</Link> <Link href="/tickets">Tickets</Link>
-      </p>
-      <KeyForm hasKey={keyIsSaved} />
-      <StartChat people={people} />
-      <section>
-        <h2>Past chats</h2>
-        {conversations.length === 0 ? (
-          <p>No chats yet. Start one above.</p>
-        ) : (
-          <>
-            {conversations.length === LIST_LIMIT ? (
-              <p>
-                Showing the latest {LIST_LIMIT} chats. Older ones still open by
-                their link.
-              </p>
-            ) : null}
-            <ul>
-              {conversations.map((chat) => (
-                <li key={chat.id}>
-                  <Link href={`/chat/${chat.id}`}>
-                    Chat {chat.id}: {chat.name ?? "Name unknown"}, {chat.phone}
-                  </Link>{" "}
-                  {chat.lastMessage ?? "No messages yet"}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-    </main>
-  );
+  const id = await sampleChatId();
+  redirect(id ? `/chat/${id}` : "/new");
 }

@@ -1,61 +1,103 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { callApi } from "./call-api";
+import { stretchedLink } from "./grouped-list";
+import { Input } from "./ui/input";
+import { ReasonButton } from "./ui/reason-button";
+import { cn } from "./ui/cn";
 
-type Person = { phone: string; name: string; about: string };
-
-export function StartChat({ people }: { people: Person[] }) {
+/** Starts a chat for a number, or as a new visitor, and opens it. */
+function useStart() {
   const router = useRouter();
-  const [phone, setPhone] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  async function start(phone: string) {
+  const [error, setError] = useState<string | null>(null);
+  async function start(phone: string | null, caseId?: string) {
+    if (busy) return;
     setBusy(true);
     const { data, error } = await callApi<{ conversationId: number }>(
       "POST",
       "/api/conversations",
       { phone }
     );
-    setBusy(false);
     setError(error);
-    if (data) router.push(`/chat/${data.conversationId}`);
+    if (!data) return setBusy(false);
+    router.push(
+      `/chat/${data.conversationId}${caseId ? `?case=${caseId}` : ""}`
+    );
   }
+  return { busy, error, start };
+}
 
+/** A row whose whole area starts a chat. */
+export function StartRow({
+  phone,
+  caseId,
+  children,
+}: {
+  phone: string | null;
+  caseId?: string;
+  children: ReactNode;
+}) {
+  const { busy, error, start } = useStart();
   return (
-    <section>
-      <h2>Start a chat</h2>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void start(phone);
-        }}
+    <>
+      <button
+        type="button"
+        aria-busy={busy}
+        onClick={() => void start(phone, caseId)}
+        className={cn("cursor-pointer text-left", stretchedLink)}
       >
-        <label>
-          Phone number{" "}
-          <input
-            type="tel"
-            required
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        </label>{" "}
-        <button disabled={busy}>Start chat</button>
-      </form>
-      {error ? <p role="alert">{error}</p> : null}
-      <p>Or chat as a made-up person:</p>
-      <ul>
-        {people.map((person) => (
-          <li key={person.phone}>
-            <button disabled={busy} onClick={() => start(person.phone)}>
-              {person.name}
-            </button>{" "}
-            {person.about}
-          </li>
-        ))}
-      </ul>
-    </section>
+        {children}
+      </button>
+      {error ? (
+        <p role="alert" className="relative z-10 text-[15px] text-red">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** "Your own": start with a phone number of your choice. */
+export function PhoneForm() {
+  const { busy, error, start } = useStart();
+  const [phone, setPhone] = useState("");
+  return (
+    <form
+      className="flex w-full flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (phone.trim()) void start(phone);
+      }}
+    >
+      <label htmlFor="phone" className="text-[17px] font-semibold">
+        Your own phone number
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+          placeholder="98765 43210"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+        />
+        <ReasonButton
+          type="submit"
+          variant="outline"
+          reason={phone.trim() ? null : "Write a phone number first."}
+        >
+          {busy ? "Starting…" : "Start"}
+        </ReasonButton>
+      </div>
+      {error ? (
+        <p role="alert" className="text-[15px] text-red">
+          {error}
+        </p>
+      ) : null}
+    </form>
   );
 }

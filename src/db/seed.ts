@@ -1,14 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from ".";
+import type { SampleChat } from "./sample-chat";
+import recordedSample from "./sample-chat.json";
 import {
   contacts,
   conversations,
   decisions,
+  leads,
+  llmCalls,
   messages,
   programs,
 } from "./schema";
-import { programSummaries, readyMadePeople } from "./seed-data";
+import { programSummaries, readyMadePeople, samplePerson } from "./seed-data";
+import type { Transaction } from "@/bot/turn";
+
+const sampleChat = recordedSample as SampleChat;
 
 /** Adds what is missing and refreshes the summaries. Safe to run again. */
 export async function seed() {
@@ -67,5 +74,68 @@ export async function seed() {
         ]);
       }
     }
+    await addSampleChat(tx, programId);
   });
+}
+
+/** The recorded chat everyone sees first. Its person is only ever in it. */
+async function addSampleChat(
+  tx: Transaction,
+  programId: (name: string) => number
+) {
+  const { person, decisions: recorded } = sampleChat;
+  const [contact] = await tx
+    .insert(contacts)
+    .values({ phone: samplePerson.phone, ...person, isSample: true })
+    .onConflictDoNothing()
+    .returning({ id: contacts.id });
+  if (!contact) return;
+
+  const [conversation] = await tx
+    .insert(conversations)
+    .values({
+      contactId: contact.id,
+      programId: sampleChat.program ? programId(sampleChat.program) : null,
+      callTime: sampleChat.callTime,
+      asked: sampleChat.asked,
+    })
+    .returning({ id: conversations.id });
+  const decisionIds: number[] = [];
+  for (const { calls, createdAt, ...decision } of recorded) {
+    const [saved] = await tx
+      .insert(decisions)
+      .values({
+        ...decision,
+        conversationId: conversation.id,
+        createdAt: new Date(createdAt),
+      })
+      .returning({ id: decisions.id });
+    decisionIds.push(saved.id);
+    if (calls.length === 0) continue;
+    await tx.insert(llmCalls).values(
+      calls.map((call) => ({
+        ...call,
+        decisionId: saved.id,
+        createdAt: new Date(call.createdAt),
+      }))
+    );
+  }
+  const messageIds = sampleChat.messages.map(() => randomUUID());
+  await tx.insert(messages).values(
+    sampleChat.messages.map(({ decision, createdAt, ...message }, at) => ({
+      ...message,
+      id: messageIds[at],
+      conversationId: conversation.id,
+      decisionId: decision === null ? null : decisionIds[decision],
+      createdAt: new Date(createdAt),
+    }))
+  );
+  for (const lead of sampleChat.leads) {
+    await tx.insert(leads).values({
+      contactId: contact.id,
+      programId: programId(lead.program),
+      messageId: messageIds[lead.message],
+      callTime: lead.callTime,
+    });
+  }
 }

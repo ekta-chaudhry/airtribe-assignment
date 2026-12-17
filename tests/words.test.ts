@@ -1,0 +1,218 @@
+import { describe, expect, it } from "vitest";
+import type { Done } from "@/bot/save";
+import {
+  chatTotals,
+  costInWords,
+  doneInWords,
+  groupLeads,
+  groupTickets,
+  missingInWords,
+  splitReadBack,
+  ticketTitle,
+  understoodInWords,
+} from "@/components/words";
+import { nothing } from "./helpers";
+
+const done: Done = {
+  tickets: [],
+  saved: [],
+  rejected: [],
+  missing: [],
+  lead: null,
+  corrected: [],
+  optedOut: null,
+  callTime: null,
+  asks: [],
+  addsDetailsQuestion: false,
+  asksToJoin: null,
+};
+
+describe("what the bot understood", () => {
+  it("says what they want and which details they gave", () => {
+    expect(
+      understoodInWords({
+        ...nothing,
+        needs: ["interested_in_program"],
+        wantsProgram: "Data Analytics",
+        details: {
+          ...nothing.details,
+          yearsOfExperience: 3,
+          currentRole: "Accountant",
+        },
+      })
+    ).toBe("Wants to join Data Analytics. Gave their experience and role.");
+  });
+
+  it("names the programs asked about and the problems", () => {
+    expect(
+      understoodInWords({
+        ...nothing,
+        needs: ["problem", "program_question"],
+        programs: ["Product Management"],
+        issues: [
+          {
+            ticket: "new",
+            category: "Login",
+            summary: "Can't log in",
+            saysWhatIsBroken: true,
+          },
+        ],
+      })
+    ).toBe("Has a login problem. Asked about Product Management.");
+  });
+
+  it("says when it understood nothing it could use", () => {
+    expect(understoodInWords(null)).toBe("Nothing it could use.");
+    expect(understoodInWords({ ...nothing, needs: ["greeting"] })).toBe(
+      "Said hello."
+    );
+  });
+});
+
+describe("what the bot did", () => {
+  it("lists what was saved and created", () => {
+    expect(
+      doneInWords({
+        ...done,
+        saved: ["currentRole", "yearsOfExperience"],
+        lead: {
+          status: "created",
+          program: "Data Analytics",
+          name: "Meera Iyer",
+          email: "meera@example.com",
+          phone: "+91 98765 43210",
+          yearsOfExperience: 3,
+          currentRole: "Accountant",
+          callTime: null,
+        },
+        tickets: [
+          { number: "T-1001", status: "created", summary: "x" },
+          { number: "T-1002", status: "updated", summary: "y" },
+        ],
+      })
+    ).toEqual([
+      "Saved role and experience",
+      "Created a lead for Data Analytics",
+      "Created ticket T-1001",
+      "Added to ticket T-1002",
+    ]);
+  });
+
+  it("says when it only answered", () => {
+    expect(doneInWords(done)).toEqual(["Answered, nothing to save"]);
+    expect(doneInWords(null)).toEqual(["Nothing was saved"]);
+  });
+
+  it("notes a call time, a refused detail and a wish not to be called", () => {
+    expect(
+      doneInWords({
+        ...done,
+        callTime: "Thu 17 Dec, 1–6 PM",
+        rejected: [{ detail: "email", written: "meera@gmial" }],
+        optedOut: "now",
+      })
+    ).toEqual([
+      "Didn't save the email “meera@gmial”: it isn't valid",
+      "Noted the call time: Thu 17 Dec, 1–6 PM",
+      "Noted they don't want to be called",
+    ]);
+  });
+});
+
+describe("the read-back of a new lead", () => {
+  const lead = {
+    status: "created" as const,
+    program: "Data Analytics",
+    name: "Meera Iyer",
+    email: "meera@example.com",
+    phone: "+91 98765 43210",
+    yearsOfExperience: 3,
+    currentRole: "Accountant",
+    callTime: null,
+  };
+
+  it("is taken out of the reply, so a card can show it", () => {
+    const text = `The team now has your details.
+
+Name: Meera Iyer
+Email: meera@example.com
+Phone: +91 98765 43210
+Experience: 3 years
+Role: Accountant
+
+Which time suits you?`;
+    expect(splitReadBack(text, lead)).toEqual({
+      before: "The team now has your details.",
+      after: "Which time suits you?",
+    });
+  });
+
+  it("stays in the reply when its lines aren't all there", () => {
+    expect(splitReadBack("Name: Meera Iyer\nThanks!", lead)).toBeNull();
+  });
+});
+
+it("names a ticket for the person, never with the team's summary", () => {
+  expect(ticketTitle("Payment")).toBe("Payment problem");
+  expect(ticketTitle("Login")).toBe("Login problem");
+  expect(ticketTitle("Other")).toBe("Support request");
+});
+
+it("says what an unfinished person hasn't given", () => {
+  expect(missingInWords(["email", "currentRole"])).toBe("No email or role");
+  expect(missingInWords(["email", "yearsOfExperience", "currentRole"])).toBe(
+    "No email, experience or role"
+  );
+});
+
+it("adds up the cost, calls and time of a whole chat", () => {
+  const call = (costUsd: number | null, durationMs: number) => ({
+    costUsd,
+    durationMs,
+  });
+  expect(
+    chatTotals([
+      { calls: [call(0.00059, 4662)] },
+      { calls: [call(0.00015, 3146), call(null, 5221)] },
+    ])
+  ).toEqual({ costUsd: 0.00074, calls: 3, durationMs: 13029 });
+  expect(costInWords(0.00074)).toBe("0.074 US cents");
+  expect(costInWords(0)).toBe("no cost");
+});
+
+describe("groups on the Leads and Tickets pages", () => {
+  it("puts leads under their picked time, then ready to call", () => {
+    const lead = (id: number, callTime: string | null) => ({ id, callTime });
+    expect(
+      groupLeads([
+        lead(4, null),
+        lead(3, "Fri 18 Dec, 11 AM–1 PM"),
+        lead(2, null),
+        lead(1, "Fri 18 Dec, 11 AM–1 PM"),
+      ])
+    ).toEqual([
+      {
+        callTime: "Fri 18 Dec, 11 AM–1 PM",
+        leads: [
+          lead(3, "Fri 18 Dec, 11 AM–1 PM"),
+          lead(1, "Fri 18 Dec, 11 AM–1 PM"),
+        ],
+      },
+      { callTime: null, leads: [lead(4, null), lead(2, null)] },
+    ]);
+  });
+
+  it("groups tickets by kind, the kind with the newest ticket first", () => {
+    const ticket = (id: number, category: string) => ({ id, category });
+    expect(
+      groupTickets([
+        ticket(5, "Payment"),
+        ticket(4, "Login"),
+        ticket(3, "Payment"),
+      ]).map(({ category, tickets }) => [category, tickets.length])
+    ).toEqual([
+      ["Payment", 2],
+      ["Login", 1],
+    ]);
+  });
+});

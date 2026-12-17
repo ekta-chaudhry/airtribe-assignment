@@ -10,7 +10,10 @@ export type Missing =
   "name" | "email" | "phone" | "program" | "yearsOfExperience" | "currentRole";
 
 /** Which of the six details a lead needs aren't there, or aren't valid. */
-function missingDetails(person: Contact, programId: number | null): Missing[] {
+export function missingDetails(
+  person: Contact,
+  programId: number | null
+): Missing[] {
   const there: Record<Missing, boolean> = {
     program: programId !== null,
     name: Boolean(person.name?.trim()),

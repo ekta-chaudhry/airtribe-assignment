@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/* The values in docs/design.md. Colour is used for one thing: what the bot did. */
+@theme {
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #1b1c1f;
+  --color-grey: #5f6268;
+  --color-plum: #6a2c58;
+  --color-plum-tint: #f4ebf1;
+  --color-red: #9c2f1c;
+  --color-bubble: #f1f1ed;
+  --color-line: #e6e6e3;
+  --color-control: #8c8f93;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-bubble: 14px;
+  --breakpoint-wide: 1120px;
+  --breakpoint-split: 800px;
+}
+
+html,
+body {
+  height: 100%;
+  background: white;
+  color: var(--color-ink);
+}
+
+body {
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* A new card rises 8 px; new details fade from the tint. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes untint {
+  from {
+    background-color: var(--color-plum-tint);
+  }
+}
+.rise {
+  animation: rise 0.35s ease-out;
+}
+.untint {
+  animation: untint 2s ease-in;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.dot {
+  animation: blink 1.2s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .untint,
+  .dot {
+    animation: none;
+  }
+  * {
+    transition: none !important;
+  }
+}
+
+/* The small pointer on the visitor's last bubble of a run. The bot's is drawn
+   in messages.tsx, so its outline can follow it. */
+.tail-right::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 12px;
+  background: inherit;
+}
+.tail-right::after {
+  right: -6px;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}

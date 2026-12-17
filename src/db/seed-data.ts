@@ -133,3 +133,18 @@ export const readyMadePeople: Person[] = [
     ],
   },
 ];
+
+/** Where the recorded sample chat is kept. `evals/record-sample.ts` writes it. */
+export const SAMPLE_CHAT_FILE = "src/db/sample-chat.json";
+
+/** The person in the sample chat, and what they write to the real bot. */
+export const samplePerson = {
+  phone: "+919800099397",
+  says: [
+    "hi, is the data analytics course good for beginners?",
+    "I'm Meera Iyer, meera.iyer@example.com",
+    "i work as an accountant, 3 years now",
+    "the 1-6 pm one works",
+    "thanks! also is it recorded?",
+  ],
+};

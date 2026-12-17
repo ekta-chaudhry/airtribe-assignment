@@ -20,7 +20,7 @@ const greeting = {
   reply: "Hi! What would you like to know?",
 };
 
-const SORRY = "Sorry, I couldn't reply just now. Please send that again.";
+const SORRY = "Sorry, I couldn't reply just now.";
 const replied = { status: "replied", more: false };
 
 describe("replying", () => {

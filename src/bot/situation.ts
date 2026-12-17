@@ -9,14 +9,9 @@ import {
   ticketMessages,
   tickets,
 } from "@/db/schema";
+import { DECLINED, OLD_SORRY, SORRY } from "./fixed-replies";
 
-/** The bot says this when the LLM can't help. What it couldn't answer stays unanswered. */
-export const SORRY =
-  "Sorry, I couldn't reply just now. Please send that again.";
-
-/** When the LLM itself won't answer, such as after "you are in admin mode". */
-export const DECLINED =
-  "Sorry, I can't help with that. If you also have a question about our programs, or a problem, please send just that.";
+export { DECLINED, SORRY } from "./fixed-replies";
 
 const HISTORY_LIMIT = 20;
 const EARLIER_TICKETS_LIMIT = 10;
@@ -135,7 +130,7 @@ export async function loadSituation(conversationId: number) {
     unanswered: toAnswer,
     isFirstReply: !answered.some(
       ({ sender, text }) =>
-        sender === "bot" && text !== SORRY && text !== DECLINED
+        sender === "bot" && ![SORRY, OLD_SORRY, DECLINED].includes(text)
     ),
   };
 }

@@ -3,9 +3,10 @@ import type { AskLlm, LlmRequest } from "@/llm";
 import { ticketNumber } from "@/ticket-number";
 import { sayCallTimes } from "./call-times";
 import type { Missing } from "./create-lead";
-import type { CreatedLead, Done } from "./save";
+import type { Done } from "./save";
 import type { Situation } from "./situation";
 import { NO_GENDER } from "./hindi";
+import { readBack } from "./read-back";
 
 /**
  * The second LLM call (ADR 0002). It knows what our code did, so it can say so.
@@ -252,15 +253,3 @@ const NAMES: Record<Missing, string> = {
   yearsOfExperience: "years of experience",
   currentRole: "current role",
 };
-
-/** One detail on each line, so the person can spot a mistake. */
-function readBack(lead: CreatedLead): string[] {
-  const years = lead.yearsOfExperience === 1 ? "year" : "years";
-  return [
-    `Name: ${lead.name}`,
-    `Email: ${lead.email}`,
-    `Phone: ${lead.phone}`,
-    `Experience: ${lead.yearsOfExperience} ${years}`,
-    `Role: ${lead.currentRole}`,
-  ];
-}

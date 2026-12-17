@@ -21,5 +21,7 @@ export async function POST(
   // Everyone can read the chats, so a key pasted here by mistake is refused.
   if (data.text.includes("sk-or-")) return problem("key_in_message");
   const saved = await saveMessage({ ...data, conversationId });
-  return saved ? Response.json({ status: "saved" }) : problem("chat_not_found");
+  if (saved === "not_found") return problem("chat_not_found");
+  if (saved === "sample") return problem("sample_chat");
+  return Response.json({ status: "saved" });
 }
