@@ -25,7 +25,7 @@ export const PROBLEMS = {
   timeout: [504, "The bot took too long to answer. Your message is saved."],
   unavailable: [
     502,
-    "The AI service isn't working right now. Your message is saved, so ask again in a minute.",
+    "The AI service isn't working right now and may be back in a minute. Your message is saved.",
   ],
   invalid_answer: [
     502,
