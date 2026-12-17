@@ -99,6 +99,30 @@ describe("a clear problem", () => {
   });
 });
 
+describe("the fixed sentence, when the second call fails", () => {
+  it("comes after the answer to their question", async () => {
+    const chat = await learnerChat();
+    const ANSWER = "Yes, we have the Data Analytics program.";
+    const { reply } = await turn(
+      chat,
+      "I can't log in, and do you have a data course?",
+      {
+        needs: ["problem", "program_question"],
+        programs: ["Data Analytics"],
+        issues: [cantLogIn],
+        answers: ANSWER,
+        reply: "",
+      },
+      "timeout",
+      "timeout"
+    );
+    expect(reply.text.startsWith(`${ANSWER} `)).toBe(true);
+    expect(reply.text).toContain(
+      "I've created ticket T-1001: Can't log in to the dashboard."
+    );
+  });
+});
+
 describe("a vague problem", () => {
   const vague = {
     ticket: "new",
