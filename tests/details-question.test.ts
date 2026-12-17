@@ -91,6 +91,10 @@ describe("the question that starts collecting details", () => {
     const no = { ...alone, declinesCall: true };
     const refused = await turn(chat, "no", no, { reply: "No problem." });
     expect(refused.reply).toBe("No problem.");
+    // With nothing to state, the second call may still answer what they meant.
+    const told = refused.requests[1].messages[0].content;
+    expect(told).toContain("saved nothing from their new messages");
+    expect(told).not.toContain("Ask and offer nothing");
     expect(refused.requests.map(({ purpose }) => purpose)).toEqual([
       "understand",
       "write_reply",

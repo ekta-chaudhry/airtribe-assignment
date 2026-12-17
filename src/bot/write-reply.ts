@@ -20,7 +20,7 @@ export async function writeReply(
   done: Done,
   { answers, language }: { answers: string | null; language: string }
 ): Promise<{ ok: true; reply: string } | { ok: false; reason: LlmFailure }> {
-  const { history, now, tickets, earlierTickets } = situation;
+  const { history, tickets, earlierTickets } = situation;
   const numbers = [
     ...[...tickets, ...earlierTickets].map(({ id }) => ticketNumber(id)),
     ...done.tickets.map(({ number }) => number),
@@ -97,7 +97,10 @@ function instructions(
       `# ${answers ? "Then tell" : "Tell"} them what happened\n${list(happened.map(({ forTheLlm }) => forTheLlm))}`,
     asks.length > 0
       ? `# Then ask\n${list(asks.map(({ forTheLlm }) => forTheLlm))}`
-      : `# Then stop\nAsk and offer nothing.`,
+      : answers || happened.length > 0
+        ? `# Then stop\nAsk and offer nothing.`
+        : // The draft was blank, and our code did nothing to tell them about.
+          `# Reply\nOur system saved nothing from their new messages. Reply to them in one or two short lines. If you can't tell what they need, ask one short question.`,
     `# How to write
 - Write in ${language.trim().slice(0, MAX_LANGUAGE) || "English"}.${/hind|hing/i.test(language) ? ` ${NO_GENDER}` : ""}
 - Write names, emails, numbers, roles, programs and times exactly as given above.
