@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { dayAndMonth } from "@/india-time";
 import { formatPhone } from "@/phone";
 import type { ScreenChat } from "./chat-data";
 import { cn } from "./ui/cn";
@@ -128,7 +129,14 @@ export function TeamPanel({ chat }: { chat: ScreenChat }) {
             <span className="text-[17px] font-bold">
               Ticket {ticket.number}
             </span>
-            <span className="text-sm text-grey">{ticket.category}</span>
+            <span className="text-sm text-grey">
+              {ticket.category}
+              {ticket.closedAt
+                ? ` · Closed ${dayAndMonth(ticket.closedAt)}`
+                : ticket.reopenedAt
+                  ? " · Reopened"
+                  : ""}
+            </span>
           </p>
           <p className="mt-1 text-[15px] font-semibold">{ticket.summary}</p>
           <p className="mt-2 text-sm text-grey">

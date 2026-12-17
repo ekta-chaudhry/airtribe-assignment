@@ -28,7 +28,7 @@ export async function TopBar({ page }: { page: Page }) {
       label: "Tickets",
       href: "/tickets",
       count: counts.tickets,
-      noun: ["ticket", "tickets"],
+      noun: ["open ticket", "open tickets"],
     },
   ] as const;
 

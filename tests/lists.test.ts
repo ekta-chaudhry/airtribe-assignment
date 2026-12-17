@@ -1,3 +1,4 @@
+import { setTicketClosed } from "@/db/tickets";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import { getDb } from "@/db";
@@ -108,13 +109,15 @@ it("lists the chat with the latest message first, like WhatsApp", async () => {
   expect(chats.map(({ id }) => id)).toEqual([older, newer]);
 });
 
-it("counts leads and tickets for the top bar", async () => {
+it("counts leads and open tickets for the top bar", async () => {
   expect(await countLeadsAndTickets()).toEqual({ leads: 0, tickets: 0 });
 
   await leadChat();
   await ticketChat();
 
   expect(await countLeadsAndTickets()).toEqual({ leads: 1, tickets: 1 });
+  await setTicketClosed(1001, true);
+  expect(await countLeadsAndTickets()).toEqual({ leads: 1, tickets: 0 });
 });
 
 /** Says they want to join Data Analytics and gives only their name. */

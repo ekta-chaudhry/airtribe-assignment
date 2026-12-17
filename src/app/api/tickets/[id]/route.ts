@@ -15,6 +15,6 @@ export async function PATCH(
   const id = parseId((await params).id);
   const found = id !== null && (await setTicketClosed(id, data.closed));
   return found
-    ? new Response(null, { status: 204 })
+    ? Response.json({ closed: data.closed })
     : problem("ticket_not_found");
 }

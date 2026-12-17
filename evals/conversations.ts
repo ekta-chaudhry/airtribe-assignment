@@ -75,7 +75,8 @@ const isClosed = (ticket: Saved["tickets"][number] | undefined) =>
   ticket?.closedAt != null;
 /** Says the ticket was closed, without saying it was solved: we can't see that. */
 const saysClosed = (reply: string) =>
-  /closed/i.test(reply) && !/\b(solved|resolved|fixed)\b/i.test(reply);
+  /closed/i.test(reply) &&
+  !/\b(is|was|been|got|are) (now )?(solved|resolved|fixed)\b/i.test(reply);
 /** Only a person can keep a promise about when or how it is solved. */
 const PROMISES = /\b(hours?|minutes?|today|tomorrow|soon|shortly|refund)\b/i;
 

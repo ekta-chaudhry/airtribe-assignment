@@ -1188,11 +1188,11 @@ describe("the team closes a ticket", () => {
   it("and can reopen it, and the person hears nothing of either", async () => {
     const chat = await chatWithTicket();
 
-    expect((await setClosed(1001, true)).status).toBe(204);
+    expect((await setClosed(1001, true)).status).toBe(200);
     expect(await listTickets()).toMatchObject([
       { number: "T-1001", closedAt: expect.any(Date), reopenedAt: null },
     ]);
-    expect((await setClosed(1001, false)).status).toBe(204);
+    expect((await setClosed(1001, false)).status).toBe(200);
     expect(await listTickets()).toMatchObject([
       { number: "T-1001", closedAt: null, reopenedAt: expect.any(Date) },
     ]);
