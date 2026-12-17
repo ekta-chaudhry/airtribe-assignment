@@ -510,7 +510,7 @@ export const evalConversations: EvalConversation[] = [
     name: "Lead: an invalid email",
     turns: [
       {
-        says: "want to join product management. Nisha Paul, nisha.paul@gmail, 4 years, HR manager",
+        says: "want to join product management. Nisha Paul, nisha.paul@example, 4 years, HR manager",
         checks: {
           "doesn't save the email": (_, __, { chat }) => chat.email === null,
           "saves the rest": (_, __, { chat }) =>
@@ -524,10 +524,10 @@ export const evalConversations: EvalConversation[] = [
         },
       },
       {
-        says: "oh sorry nisha.paul@gmail.com",
+        says: "oh sorry nisha.paul@example.com",
         checks: {
           "creates the lead": (_, __, { leads }) =>
-            leads.length === 1 && leads[0].email === "nisha.paul@gmail.com",
+            leads.length === 1 && leads[0].email === "nisha.paul@example.com",
           "goes on in English": (_, reply) => !HINGLISH.test(reply),
         },
       },
