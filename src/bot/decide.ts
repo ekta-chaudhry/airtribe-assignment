@@ -60,6 +60,8 @@ export type Decision = {
   enrolledWith: string | null;
   /** They are joining a program, so a rewritten reply asks what is missing. */
   isJoining: boolean;
+  /** A detail they say is wrong, so it no longer counts as given. */
+  wrongDetail: Understanding["wrongDetail"];
   /** The message to point to if this reply creates a lead. */
   completedBy: string;
 };
@@ -141,7 +143,7 @@ export function decide(
   for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
     if (profile[key] === person[key]) delete profile[key];
   }
-  const { noLongerInterested, optsOut } = understood;
+  const { noLongerInterested, optsOut, wrongDetail } = understood;
   const declinesCall = understood.declinesCall || noLongerInterested || optsOut;
   // There is never a lead for the program they are already in.
   const wanted = programs.find(
@@ -225,7 +227,9 @@ export function decide(
   const isTimeToAsk =
     !declinesCall &&
     !asksWhichProgram &&
-    (asksToJoin || (mayOffer && (isFirstTime || isLastTime)));
+    (asksToJoin ||
+      (wrongDetail !== null && (isOpen(programId) || mayOffer)) ||
+      (mayOffer && (isFirstTime || isLastTime)));
 
   return {
     profile,
@@ -247,6 +251,7 @@ export function decide(
       situation.nudgedAt !== null && (noLongerInterested || optsOut),
     ...tickets,
     isJoining,
+    wrongDetail,
     completedBy: completedBy.id,
   };
 }

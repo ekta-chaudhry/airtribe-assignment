@@ -118,6 +118,51 @@ describe("the question that starts collecting details", () => {
     expect(reply).toBe("Thanks, Vikram. What's your email and current role?");
   });
 
+  it("asks for a detail they say is wrong, even when it wouldn't ask now", async () => {
+    const chat = await newChat();
+    await turn(chat, "i want to join data analytics. Asha Verma", {
+      wantsProgram: "Data Analytics",
+      details: { name: "Asha Verma" },
+      detailsQuestion: "Thanks, Asha. Could you share your email and role?",
+      reply: "",
+    });
+    const { reply } = await turn(chat, "oh wait, i spelled my name wrong", {
+      wrongDetail: "name",
+      detailsQuestion: "No problem. What's the right spelling of your name?",
+      reply: "",
+    });
+    expect(reply).toBe("No problem. What's the right spelling of your name?");
+  });
+
+  it("makes no lead with a detail they say is wrong", async () => {
+    const chat = await newChat();
+    await turn(chat, "i want to join data analytics", {
+      wantsProgram: "Data Analytics",
+      details: {
+        name: "Asha Verma",
+        email: "asha@example.com",
+        yearsOfExperience: 3,
+      },
+      detailsQuestion: "Thanks, Asha. What's your current role?",
+      reply: "",
+    });
+    await turn(chat, "accountant. and i spelled my name wrong", {
+      details: { currentRole: "Accountant" },
+      wrongDetail: "name",
+      detailsQuestion: "Thanks. What's the right spelling of your name?",
+      reply: "",
+    });
+    expect(await listLeads()).toEqual([]);
+    await turn(
+      chat,
+      "Asha Varma",
+      { details: { name: "Asha Varma" }, reply: "" },
+      "timeout",
+      "timeout"
+    );
+    expect(await listLeads()).toMatchObject([{ name: "Asha Varma" }]);
+  });
+
   it("isn't asked when they talk about no program", async () => {
     const chat = await newChat();
     expect((await turn(chat, "hey", thanks)).reply).toBe("You're welcome!");

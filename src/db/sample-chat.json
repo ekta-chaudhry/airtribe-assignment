@@ -29,7 +29,8 @@
         "wantsProgram": null,
         "detailsQuestion": "If you'd like our team to call you about Data Analytics, what's your name and email?",
         "asksWhichProgram": false,
-        "noLongerInterested": false
+        "noLongerInterested": false,
+        "wrongDetail": null
       },
       "done": {
         "asks": ["call_offer"],
@@ -315,7 +316,8 @@
         "wantsProgram": null,
         "detailsQuestion": "If you'd like our team to call you about Data Analytics, how many years of experience do you have and what is your current role?",
         "asksWhichProgram": false,
-        "noLongerInterested": false
+        "noLongerInterested": false,
+        "wrongDetail": null
       },
       "done": {
         "asks": [],
@@ -607,7 +609,8 @@
         "wantsProgram": "Data Analytics",
         "detailsQuestion": "Would you like our team to call you about Data Analytics?",
         "asksWhichProgram": false,
-        "noLongerInterested": false
+        "noLongerInterested": false,
+        "wrongDetail": null
       },
       "done": {
         "asks": [],
@@ -900,7 +903,7 @@
           "model": "openai/gpt-6-luna",
           "inputTokens": 476,
           "outputTokens": 103,
-          "costUsd": 0.0000991,
+          "costUsd": 9.91e-5,
           "durationMs": 5221,
           "outcome": "ok",
           "error": null,
@@ -985,7 +988,8 @@
         "wantsProgram": null,
         "detailsQuestion": "Would you like our team to call you about Data Analytics?",
         "asksWhichProgram": false,
-        "noLongerInterested": false
+        "noLongerInterested": false,
+        "wrongDetail": null
       },
       "done": {
         "asks": [],
@@ -1277,7 +1281,7 @@
           "model": "openai/gpt-6-luna",
           "inputTokens": 500,
           "outputTokens": 32,
-          "costUsd": 0.000066,
+          "costUsd": 6.6e-5,
           "durationMs": 1371,
           "outcome": "ok",
           "error": null,
@@ -1370,7 +1374,8 @@
         "wantsProgram": null,
         "detailsQuestion": "If you'd like our team to call you about Data Analytics, would you like our team to call you about Data Analytics?",
         "asksWhichProgram": false,
-        "noLongerInterested": false
+        "noLongerInterested": false,
+        "wrongDetail": null
       },
       "done": {
         "asks": [],

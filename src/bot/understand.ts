@@ -17,6 +17,14 @@ const needs = [
   "unclear",
 ] as const;
 
+const wrongDetails = [
+  "name",
+  "email",
+  "yearsOfExperience",
+  "currentRole",
+] as const;
+export type WrongDetail = (typeof wrongDetails)[number];
+
 const categories = ["Login", "Payment", "Recording", "Other"] as const;
 export type Category = (typeof categories)[number];
 
@@ -53,6 +61,8 @@ export type Understanding = {
   asksWhichProgram: boolean;
   /** A no or "maybe later" to a call or to joining. */
   declinesCall: boolean;
+  /** A detail they say is wrong, without giving the right one. */
+  wrongDetail: WrongDetail | null;
   /** Asks for their next details. Our code decides if the reply gets it. */
   detailsQuestion: string;
 };
@@ -161,6 +171,12 @@ export function understand(llm: AskLlm, situation: Situation) {
       .boolean()
       .describe(
         "True if they say no or 'maybe later' to a call, to joining, or to giving their details for it."
+      ),
+    wrongDetail: z
+      .enum(wrongDetails)
+      .nullable()
+      .describe(
+        "A detail of theirs that they say is wrong, without giving the right one in their new messages. Null if they say none is wrong, or give the right one."
       ),
     language: z
       .string()
@@ -291,7 +307,6 @@ function instructions(situation: Situation) {
 - If someone who wants to join refuses to give a detail, say that the team needs it to call them, and that they can send it any time. If you already said that, don't mention the detail again. Either way, ask for no other details, unless they ask to go on.
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
-- If they say a detail about them is wrong but not what is right, ask for the right one.
 - If they have a problem, say a few kind words, and a short sorry if they are upset. The support team handles it, so give no advice.
 - If a ticket from an earlier chat is solved, say you are glad, but that you can't change that ticket here.
 - If they only say thanks, bye, no, maybe later, or an ok that isn't a yes to your question, write one short friendly line and ask nothing. Do the same if they don't want to join or be called.
@@ -302,7 +317,7 @@ function instructions(situation: Situation) {
 # The question for their details
 - Once the chat is about a program, always write detailsQuestion, also if they only say ok or thanks, or if it doesn't seem to fit. Our system decides if it is sent.
 - It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program, unless your last message already asked for details about it. If they ask about several now, only ask which one they'd like our team to call them about.
-- It asks for the first two of "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
+- It asks for the first two details we still need: first the one in wrongDetail, then those under "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
 - If they only ask about the program, it is like "Our team can call you about the <program> program once it has a few details. If you'd like that, could you share your <detail> and <detail>?" If they want to join it, it is like "Our team needs a few details before it calls you about the <program> program. Could you share your <detail> and <detail>?", or only "Could you share your <detail> and <detail>?" if your last message already asked for details about that program. If no detail is missing, also when they just gave the last ones, it only asks "Would you like our team to call you about the <program> program?"
 
 ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})\n${program.summary}`).join("\n\n")}`;
