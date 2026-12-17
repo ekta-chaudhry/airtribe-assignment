@@ -60,7 +60,7 @@ describe("the question that starts collecting details", () => {
     const ignored = await turn(chat, "is it live?", overview);
     expect(ignored.reply).toBe("It runs for 12 weeks.");
     const stopped = await turn(chat, "ok", thanks);
-    expect(stopped.reply).toBe(`You're welcome! ${QUESTION}`);
+    expect(stopped.reply).toBe(QUESTION);
     const over = await turn(chat, "thanks", thanks);
     expect(over.reply).toBe("You're welcome!");
   });
@@ -97,6 +97,23 @@ describe("the question that starts collecting details", () => {
     ]);
   });
 
+  it("takes the place of what the draft says next, so the reply asks once", async () => {
+    const chat = await newChat();
+    await turn(chat, "i want to join data analytics", {
+      wantsProgram: "Data Analytics",
+      detailsQuestion: "What's your name and email?",
+      reply: "Great!",
+    });
+    const { reply } = await turn(chat, "Vikram", {
+      details: { name: "Vikram" },
+      answers: null,
+      next: "Thanks, Vikram. What's your email address?",
+      detailsQuestion: "Thanks, Vikram. What's your email and current role?",
+      reply: "",
+    });
+    expect(reply).toBe("Thanks, Vikram. What's your email and current role?");
+  });
+
   it("isn't asked when they talk about no program", async () => {
     const chat = await newChat();
     expect((await turn(chat, "hey", thanks)).reply).toBe("You're welcome!");
@@ -116,10 +133,7 @@ describe("the question that starts collecting details", () => {
     ];
     for (const [text, answer, asks] of steps) {
       const { reply } = await turn(chat, text, answer);
-      expect([text, reply]).toEqual([
-        text,
-        asks ? `Thanks! ${QUESTION}` : "Thanks!",
-      ]);
+      expect([text, reply]).toEqual([text, asks ? QUESTION : "Thanks!"]);
     }
   });
 
@@ -132,9 +146,7 @@ describe("the question that starts collecting details", () => {
       detailsQuestion: "What's your role, and your years of experience?",
       reply: "Thanks!",
     });
-    expect(given.reply).toBe(
-      "Thanks! What's your role, and your years of experience?"
-    );
+    expect(given.reply).toBe("What's your role, and your years of experience?");
     await turn(
       chat,
       "accountant, 3 years",

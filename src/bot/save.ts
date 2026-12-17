@@ -230,9 +230,11 @@ export const changesTheReply = ({
   lead,
   corrected,
   callTime,
+  optedOut,
 }: Done) =>
   tickets.length > 0 ||
   rejected.length > 0 ||
   corrected.length > 0 ||
   lead !== null ||
-  callTime !== null;
+  callTime !== null ||
+  optedOut === "now";

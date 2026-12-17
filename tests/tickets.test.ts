@@ -677,7 +677,11 @@ All correct?`;
       },
       { reply: "That's T-1001. What's your email?" }
     );
-    expect(told(requests)).toMatch(/so the team can call them about Product/);
+    // A call needs every detail, but an email isn't what the call is made on.
+    expect(told(requests)).toMatch(
+      /needs .* before it calls them about the Product Management program/
+    );
+    expect(told(requests)).not.toMatch(/so the team can call/);
   });
 
   it("writes the second reply in the language the first call chose", async () => {

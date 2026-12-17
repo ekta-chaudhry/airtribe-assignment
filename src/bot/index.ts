@@ -167,7 +167,12 @@ export async function replyTo(
     await log(tx, { understood, done });
     // The draft was written before our code acted, so it can't state a result.
     // Only its answers still hold. A blank draft is written by the second call.
-    const draft = withOurParts(done, joined(answers, next));
+    // Our question for details is the one thing the reply asks, so it takes
+    // the place of what the draft says next.
+    const draft = withOurParts(
+      done,
+      joined(answers, done.addsDetailsQuestion ? null : next)
+    );
     if (changesTheReply(done) || draft === "") return { done };
     return { result: await finish(tx, done, draft) };
   });

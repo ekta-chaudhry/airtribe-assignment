@@ -16,10 +16,11 @@ import { readBack } from "./read-back";
  */
 export async function writeReply(
   llm: AskLlm,
-  { history, now, tickets, earlierTickets }: Situation,
+  situation: Situation,
   done: Done,
   { answers, language }: { answers: string | null; language: string }
 ): Promise<{ ok: true; reply: string } | { ok: false; reason: LlmFailure }> {
+  const { history, now, tickets, earlierTickets } = situation;
   const numbers = [
     ...[...tickets, ...earlierTickets].map(({ id }) => ticketNumber(id)),
     ...done.tickets.map(({ number }) => number),
@@ -36,7 +37,10 @@ export async function writeReply(
       .describe("The reply to send."),
   });
   const messages: LlmRequest<unknown>["messages"] = [
-    { role: "system", content: instructions(done, answers, language, now) },
+    {
+      role: "system",
+      content: instructions(situation, done, answers, language),
+    },
     ...history.map(({ sender, text }) => ({
       role: sender === "bot" ? ("assistant" as const) : ("user" as const),
       content: text,
@@ -44,7 +48,7 @@ export async function writeReply(
   ];
   const written = await llm.fillIn({ purpose: "write_reply", messages, form });
   if (written.ok) return { ok: true, reply: written.value.reply };
-  const fixed = fixedReply(done, now);
+  const fixed = fixedReply(situation, done);
   return fixed ? { ok: true, reply: fixed } : written;
 }
 
@@ -79,12 +83,12 @@ function statesResult(
 }
 
 function instructions(
+  situation: Situation,
   done: Done,
   answers: string | null,
-  language: string,
-  now: Date
+  language: string
 ) {
-  const { happened, asks } = results(done, now);
+  const { happened, asks } = results(situation, done);
   const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
   const parts = [
     `You are the chat bot of a company that runs live, cohort-based programs. Our system has just handled this person's new messages. Write one reply with everything below, in this order.`,
@@ -104,8 +108,8 @@ function instructions(
   return parts.filter(Boolean).join("\n\n");
 }
 
-function fixedReply(done: Done, now: Date) {
-  const { happened, asks } = results(done, now);
+function fixedReply(situation: Situation, done: Done) {
+  const { happened, asks } = results(situation, done);
   return [...happened, ...asks].map(({ fixed }) => fixed).join(" ");
 }
 
@@ -113,7 +117,7 @@ function fixedReply(done: Done, now: Date) {
 type Said = { forTheLlm: string; fixed: string };
 
 /** What our code did, and what the reply has to ask. */
-function results(done: Done, now: Date) {
+function results({ now, person, leads }: Situation, done: Done) {
   const { tickets, lead, rejected, corrected, callTime, asksToJoin } = done;
   const slots = sayCallTimes(now);
   const happened: Said[] = [];
@@ -135,14 +139,15 @@ function results(done: Done, now: Date) {
   }
   if (lead?.status === "created") {
     const facts = readBack(lead).join("\n");
+    const program = theProgram(lead.program);
     const result = done.optedOut
       ? {
-          forTheLlm: `The team now has their details for ${lead.program}.`,
-          fixed: `Thanks, ${lead.name}! The team has your details for ${lead.program}.`,
+          forTheLlm: `The team now has their details for ${program}.`,
+          fixed: `Thanks, ${lead.name}! The team has your details for ${program}.`,
         }
       : {
-          forTheLlm: `The team now has their details and will call them about ${lead.program}.`,
-          fixed: `Thanks, ${lead.name}! The team will call you about ${lead.program}.`,
+          forTheLlm: `The team now has their details and will call them about ${program}.`,
+          fixed: `Thanks, ${lead.name}! The team will call you about ${program}.`,
         };
     happened.push({
       forTheLlm: `${result.forTheLlm} Show the details by copying these lines exactly, with an empty line before and after:\n${facts}`,
@@ -162,15 +167,29 @@ function results(done: Done, now: Date) {
   }
   if (lead?.status === "already_there") {
     happened.push({
-      forTheLlm: `The team already had their details for ${lead.program}, so nothing new was created.`,
-      fixed: `The team already has your details for ${lead.program}.`,
+      forTheLlm: `The team already had their details for ${theProgram(lead.program)}, so nothing new was created.`,
+      fixed: `The team already has your details for ${theProgram(lead.program)}.`,
     });
   }
   if (done.optedOut === "now") {
-    happened.push({
-      forTheLlm: "They asked not to be called, and the team can see that.",
-      fixed: "The team can see that you don't want to be called.",
-    });
+    // With a lead, the team has every detail, so also their email.
+    const email =
+      corrected.find(({ detail }) => detail === "email")?.value ??
+      (lead?.status === "created" ? lead.email : person.email);
+    const hasLead = leads.length > 0 || lead !== null;
+    happened.push(
+      hasLead && email
+        ? {
+            forTheLlm: `They asked not to be called, so the team won't call them. It has their email, ${email}, and will reach them there.`,
+            fixed:
+              "Got it, the team won't call you. They have your email and will reach you there.",
+          }
+        : {
+            forTheLlm:
+              "They asked not to be called, so the team won't call them.",
+            fixed: "Got it, the team won't call you.",
+          }
+    );
   }
   for (const { detail, value } of corrected) {
     happened.push({
@@ -243,12 +262,16 @@ function askToJoin({
       fixed: "Which program do you mean?",
     };
   }
+  // Every detail is needed before a call, but the call isn't made on an email.
   const what = details.map((detail) => NAMES[detail]).join(" and ");
   return {
-    forTheLlm: `For their ${what}, so the team can call them about ${program}.`,
-    fixed: `So the team can call you about ${program}, could you share your ${what}?`,
+    forTheLlm: `For their ${what}: the team needs a few details before it calls them about ${theProgram(program)}.`,
+    fixed: `Our team needs a few details before it calls you about ${theProgram(program)}. Could you share your ${what}?`,
   };
 }
+
+/** How the bot names a program in a sentence. */
+const theProgram = (name: string) => `the ${name} program`;
 
 const NAMES: Record<Missing, string> = {
   program: "program",
