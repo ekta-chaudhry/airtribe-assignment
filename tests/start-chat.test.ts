@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { startConversation } from "@/db/conversations";
+import {
+  readConversation,
+  startAsNewVisitor,
+  startConversation,
+} from "@/db/conversations";
+import { normalizePhone } from "@/phone";
 
 /** None of these numbers is the sample person's. */
 async function start(phone: string) {
@@ -36,4 +41,19 @@ describe("starting a chat", () => {
       expect(await startConversation(phone)).toBeNull();
     }
   );
+});
+
+describe("starting as a new visitor", () => {
+  it("gets a made-up number nobody has used, so the bot knows nothing about them", async () => {
+    const taken = await start("98000 12345");
+
+    const first = await startAsNewVisitor();
+    const second = await startAsNewVisitor();
+
+    const contactIds = [taken!.contactId, first.contactId, second.contactId];
+    expect(new Set(contactIds).size).toBe(3);
+    const chat = await readConversation(first.conversationId);
+    expect(chat?.name).toBeNull();
+    expect(normalizePhone(chat!.phone)).toBe(chat!.phone);
+  });
 });

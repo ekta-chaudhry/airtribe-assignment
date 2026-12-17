@@ -1,13 +1,17 @@
+import { randomInt } from "node:crypto";
 import { asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { normalizePhone } from "@/phone";
+import { ticketNumber } from "@/ticket-number";
 import { getDb } from ".";
 import {
   contacts,
   conversations,
   decisions,
+  leads,
   llmCalls,
   messages,
   programs,
+  tickets,
 } from "./schema";
 
 /**
@@ -31,6 +35,30 @@ export async function startConversation(writtenPhone: string) {
       .values({ contactId: contact.id })
       .returning({ id: conversations.id });
     return { contactId: contact.id, conversationId: conversation.id };
+  });
+}
+
+/**
+ * Opens a chat as someone new, under a made-up number nobody has used yet, so
+ * the bot knows nothing about them.
+ */
+export async function startAsNewVisitor() {
+  return getDb().transaction(async (tx) => {
+    for (;;) {
+      // 98000 followed by five digits: a valid Indian mobile number.
+      const digits = String(randomInt(100_000)).padStart(5, "0");
+      const [contact] = await tx
+        .insert(contacts)
+        .values({ phone: `+9198000${digits}` })
+        .onConflictDoNothing()
+        .returning({ id: contacts.id });
+      if (!contact) continue;
+      const [conversation] = await tx
+        .insert(conversations)
+        .values({ contactId: contact.id })
+        .returning({ id: conversations.id });
+      return { contactId: contact.id, conversationId: conversation.id };
+    }
   });
 }
 
@@ -118,15 +146,27 @@ export async function readConversation(id: number) {
 /** The most conversations the list shows. Older ones still open by their link. */
 export const LIST_LIMIT = 100;
 
-/** The latest conversations, newest first. */
+/** The latest conversations, newest first, with what each one led to. */
 export async function listConversations() {
-  const lastMessage = getDb()
+  const db = getDb();
+  const lastMessage = db
     .select({ text: messages.text })
     .from(messages)
     .where(eq(messages.conversationId, conversations.id))
     .orderBy(desc(messages.position))
     .limit(1);
-  return getDb()
+  const leadHere = db
+    .select({ id: leads.id })
+    .from(leads)
+    .innerJoin(messages, eq(messages.id, leads.messageId))
+    .where(eq(messages.conversationId, conversations.id));
+  const ticketIds = db
+    .select({
+      ids: sql`coalesce(array_agg(${tickets.id} order by ${tickets.id}), '{}')`,
+    })
+    .from(tickets)
+    .where(eq(tickets.conversationId, conversations.id));
+  const found = await db
     .select({
       id: conversations.id,
       createdAt: conversations.createdAt,
@@ -134,9 +174,27 @@ export async function listConversations() {
       name: contacts.name,
       isSample: contacts.isSample,
       lastMessage: sql<string | null>`(${lastMessage})`,
+      hasLead: sql<boolean>`exists (${leadHere})`,
+      ticketIds: sql<string[]>`(${ticketIds})`,
     })
     .from(conversations)
     .innerJoin(contacts, eq(contacts.id, conversations.contactId))
     .orderBy(desc(conversations.id))
     .limit(LIST_LIMIT);
+  return found.map(({ ticketIds, ...chat }) => ({
+    ...chat,
+    // Postgres sends bigints as text, so they are read as numbers here.
+    tickets: ticketIds.map((id) => ticketNumber(Number(id))),
+  }));
+}
+
+/** How many leads and tickets there are, for the top bar. */
+export async function countLeadsAndTickets() {
+  const [row] = await getDb()
+    .select({
+      leads: sql<number>`(select count(*) from ${leads})`.mapWith(Number),
+      tickets: sql<number>`(select count(*) from ${tickets})`.mapWith(Number),
+    })
+    .from(sql`(select 1) as one`);
+  return row;
 }
