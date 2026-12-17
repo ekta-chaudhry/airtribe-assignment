@@ -5,6 +5,8 @@ import { problem } from "../problems";
 
 const input = z.object({
   contactId: z.number().int().positive(),
+  /** An Unfinished row's program. Without it, the one they mentioned last. */
+  programId: z.number().int().positive().nullish(),
   text: z.string().trim().min(1).max(NUDGE_LIMIT),
 });
 
@@ -13,7 +15,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const { data } = input.safeParse(body);
   if (!data) return problem("nudge_invalid");
-  const sent = await sendNudge(data.contactId, data.text);
+  const { text, ...target } = data;
+  const sent = await sendNudge(target, text);
   if (!sent) return problem("contact_not_found");
   if (!sent.ok) {
     const { reason } = sent;

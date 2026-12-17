@@ -7,8 +7,9 @@ import {
   readConversation,
   startConversation as start,
 } from "@/db/conversations";
-import { nudgeFor } from "@/db/nudges";
-import { contacts } from "@/db/schema";
+import { listAskedAboutProgram } from "@/db/leads";
+import { nudgeFor, nudgesFor } from "@/db/nudges";
+import { contacts, programs } from "@/db/schema";
 import { fakeLlm, replyTo, say, seedProgram } from "./helpers";
 
 async function startConversation(phone: string) {
@@ -409,5 +410,94 @@ describe("answering a nudge", () => {
       optedOutAt: null,
       nudgeDeclinedAt: expect.any(Date),
     });
+  });
+});
+
+describe("on the Leads page", () => {
+  /** Wants to join Product Management, so they are Unfinished, then asks about Data Analytics. */
+  async function unfinishedWhoAskedAgain(phone = "91234 56789") {
+    const chat = await startConversation(phone);
+    await say(chat.conversationId, "I want to join product management");
+    await replyTo(
+      chat.conversationId,
+      fakeLlm({
+        needs: ["interested_in_program"],
+        programs: ["Product Management"],
+        wantsProgram: "Product Management",
+        detailsQuestion: "What's your name and email?",
+        reply: "Great!",
+      }).llm
+    );
+    await say(chat.conversationId, "and how long is data analytics?");
+    await replyTo(
+      chat.conversationId,
+      fakeLlm({
+        needs: ["program_question"],
+        programs: ["Data Analytics"],
+        reply: "It runs for 12 weeks.",
+      }).llm
+    );
+    return chat.contactId;
+  }
+  const idOf = async (name: string) =>
+    (await getDb().query.programs.findFirst({
+      where: eq(programs.name, name),
+    }))!.id;
+
+  it("lists visitors who only asked, without Unfinished people, learners or leads", async () => {
+    const asked = await visitorWhoAsked("Data Analytics", "98765 43210");
+    await unfinishedWhoAskedAgain("91234 56789");
+    const learner = await visitorWhoAsked("Data Analytics", "90000 00001");
+    await update(learner, {
+      enrolledProgramId: await idOf("Data Analytics"),
+      cohort: 3,
+    });
+
+    expect(await listAskedAboutProgram()).toMatchObject([
+      { contactId: asked, program: "Data Analytics", phone: "+919876543210" },
+    ]);
+  });
+
+  it("nudges an Unfinished row about its own program, not the one they asked about last", async () => {
+    const contactId = await unfinishedWhoAskedAgain();
+    const productManagement = await idOf("Product Management");
+
+    expect(await nudgeFor(contactId)).toMatchObject({
+      program: "Data Analytics",
+    });
+    expect(
+      await nudgesFor([
+        { contactId, programId: productManagement },
+        { contactId },
+      ])
+    ).toMatchObject([
+      { ok: true, program: "Product Management" },
+      { ok: true, program: "Data Analytics" },
+    ]);
+
+    const response = await send({
+      contactId,
+      text: "Hi!",
+      programId: productManagement,
+    });
+    const { conversationId } = await response.json();
+    const { llm, requests } = fakeLlm({ needs: ["unclear"], reply: "Sorry?" });
+    await say(conversationId, "?");
+    await replyTo(conversationId, llm);
+    expect(requests[0].messages[0].content).toContain(
+      "Our team wrote to them first, about Product Management"
+    );
+  });
+
+  it("doesn't nudge about a program they never mentioned", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const programId = await idOf("Product Management");
+
+    expect(await nudgesFor([{ contactId, programId }])).toEqual([
+      { ok: false, reason: "no_program" },
+    ]);
+    expect((await send({ contactId, text: "Hi!", programId })).status).toBe(
+      409
+    );
   });
 });

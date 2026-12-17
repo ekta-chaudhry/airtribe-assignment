@@ -118,6 +118,18 @@ describe("what the bot did", () => {
       "Noted they don't want to be called",
     ]);
   });
+
+  it("notes a no to a nudge, also with a wish not to be called", () => {
+    expect(doneInWords({ ...done, saidNoToNudge: true })).toEqual([
+      "Noted they said no to the nudge",
+    ]);
+    expect(
+      doneInWords({ ...done, saidNoToNudge: true, optedOut: "now" })
+    ).toEqual([
+      "Noted they don't want to be called",
+      "Noted they said no to the nudge",
+    ]);
+  });
 });
 
 describe("the read-back of a new lead", () => {

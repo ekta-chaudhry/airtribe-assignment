@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { problemMessage } from "@/problem-messages";
-import type { ScreenChat, ScreenDecision } from "./chat-data";
+import {
+  nudgeDecisionId,
+  type ScreenChat,
+  type ScreenDecision,
+} from "./chat-data";
 import { Icon } from "./icons";
 import { cn } from "./ui/cn";
 import {
@@ -111,6 +115,7 @@ function Steps({
       : chat.messages.filter(
           ({ sender, decisionId }) => sender === "contact" && !decisionId
         );
+  const isNudge = decision.id === nudgeDecisionId(chat);
   const working = decision.outcome === "working";
   const failed = decision.outcome === "failed";
   const totals = chatTotals([decision]);
@@ -120,16 +125,20 @@ function Steps({
       <ol className="mt-3">
         <Step title="What they wrote">
           <p className="whitespace-pre-wrap">
-            {read.map(({ text }) => text).join("\n") || "Nothing new"}
+            {isNudge
+              ? "Nothing: the team started this chat"
+              : read.map(({ text }) => text).join("\n") || "Nothing new"}
           </p>
         </Step>
         <Step title="What the bot understood">
           <p className={cn(working && "text-grey")}>
             {working
               ? "Reading it now…"
-              : decision.error === "declined"
-                ? "It wouldn't answer this."
-                : understoodInWords(decision.understood)}
+              : isNudge
+                ? "Nothing to read"
+                : decision.error === "declined"
+                  ? "It wouldn't answer this."
+                  : understoodInWords(decision.understood)}
           </p>
         </Step>
         {working ? null : (
@@ -140,7 +149,10 @@ function Steps({
               </p>
             ) : (
               <ul className="flex flex-col items-start gap-1.5">
-                {doneInWords(decision.done).map((line) => (
+                {(isNudge
+                  ? ["Sent the team's nudge, as written"]
+                  : doneInWords(decision.done)
+                ).map((line) => (
                   <li
                     key={line}
                     className="rounded-control bg-plum-tint px-2 py-0.5 font-semibold text-plum"

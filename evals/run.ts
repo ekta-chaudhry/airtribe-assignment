@@ -159,7 +159,7 @@ async function nudge(phone: string, program: string) {
     .where(eq(conversations.id, chat.conversationId));
   const allowed = await nudgeFor(chat.contactId);
   if (!allowed?.ok) throw new Error(`Can't nudge: ${allowed?.reason}`);
-  const sent = await sendNudge(chat.contactId, allowed.text);
+  const sent = await sendNudge({ contactId: chat.contactId }, allowed.text);
   if (!sent?.ok) throw new Error(`Can't nudge: ${sent?.reason}`);
   console.log(`Team:   ${allowed.text}`);
   return sent.conversationId;

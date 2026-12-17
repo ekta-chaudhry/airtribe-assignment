@@ -10,8 +10,15 @@ import {
 import { GroupIcon } from "@/components/icons";
 import { TopBar } from "@/components/top-bar";
 import { cn } from "@/components/ui/cn";
+import { NudgeButton, type NudgeState } from "@/components/nudge-button";
 import { groupLeads, missingInWords } from "@/components/words";
-import { LEADS_LIMIT, listLeads, listUnfinished } from "@/db/leads";
+import {
+  LEADS_LIMIT,
+  listAskedAboutProgram,
+  listLeads,
+  listUnfinished,
+} from "@/db/leads";
+import { NUDGE_BLOCKED, nudgesFor } from "@/db/nudges";
 import { formatPhone } from "@/phone";
 
 // Read the database on every visit, so the list is never out of date.
@@ -33,11 +40,28 @@ const chatAt = (conversationId: number, messageId: string | null) =>
     : `/chat/${conversationId}`;
 
 export default async function Leads() {
-  const [leads, unfinished] = await Promise.all([
+  const [leads, unfinished, asked] = await Promise.all([
     listLeads(),
     listUnfinished(),
+    listAskedAboutProgram(),
   ]);
   const groups = groupLeads(leads);
+  // An Unfinished row is about its own program, the rest about the last one.
+  const nudges: NudgeState[] = (
+    await nudgesFor([
+      ...unfinished.map(({ contactId, programId }) => ({
+        contactId,
+        programId,
+      })),
+      ...asked.map(({ contactId }) => ({ contactId })),
+    ])
+  ).map((found) =>
+    found?.ok
+      ? found
+      : { ok: false, reason: NUDGE_BLOCKED[found?.reason ?? "no_program"] }
+  );
+  const unfinishedNudges = nudges.slice(0, unfinished.length);
+  const askedNudges = nudges.slice(unfinished.length);
 
   return (
     <>
@@ -45,7 +69,9 @@ export default async function Leads() {
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-4 py-6 split:px-8 split:py-10">
           <PageTitle>Leads</PageTitle>
-          {leads.length === 0 && unfinished.length === 0 ? <Empty /> : null}
+          {leads.length + unfinished.length + asked.length === 0 ? (
+            <Empty />
+          ) : null}
           {groups.map((group) => (
             <Group
               key={group.callTime ?? "no time"}
@@ -103,7 +129,7 @@ export default async function Leads() {
           ) : null}
           {unfinished.length ? (
             <Group icon="half" title="Unfinished" sub="Details missing">
-              {unfinished.map((person) => (
+              {unfinished.map((person, at) => (
                 <li
                   key={`${person.conversationId}-${person.program}`}
                   className={rowClass}
@@ -137,6 +163,52 @@ export default async function Leads() {
                   <span className="flex-1 text-[15px]">
                     {missingInWords(person.missing)}
                   </span>
+                  <NudgeButton
+                    contactId={person.contactId}
+                    programId={person.programId}
+                    who={person.name ?? formatPhone(person.phone)}
+                    nudge={unfinishedNudges[at]}
+                  />
+                  <Chevron />
+                </li>
+              ))}
+            </Group>
+          ) : null}
+          {asked.length ? (
+            <Group
+              icon="chat"
+              title="Asked about a program"
+              sub="Haven't asked to join"
+            >
+              {asked.map((person, at) => (
+                <li key={person.contactId} className={rowClass}>
+                  <span className="flex items-center gap-3 split:w-72 split:shrink-0">
+                    <Initials name={person.name} />
+                    <span className="min-w-0">
+                      <Link
+                        href={chatAt(person.conversationId, person.messageId)}
+                        className={cn(
+                          "block text-[17px] font-semibold",
+                          stretchedLink
+                        )}
+                      >
+                        {person.name ?? "No name given"}
+                      </Link>
+                      <a
+                        href={`tel:${person.phone}`}
+                        className={cn(aboveLink, "text-[15px] text-grey")}
+                      >
+                        {formatPhone(person.phone)}
+                      </a>
+                    </span>
+                  </span>
+                  <span className="flex-1 text-[15px]">{person.program}</span>
+                  <NudgeButton
+                    contactId={person.contactId}
+                    programId={null}
+                    who={person.name ?? formatPhone(person.phone)}
+                    nudge={askedNudges[at]}
+                  />
                   <Chevron />
                 </li>
               ))}
