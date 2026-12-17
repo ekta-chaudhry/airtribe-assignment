@@ -62,7 +62,7 @@ export default async function Tickets() {
                         {ticket.summary}
                       </Link>
                     </span>
-                    <span className="flex flex-col text-[15px] split:w-44 split:shrink-0">
+                    <span className="flex flex-col text-[15px] split:w-44 min-w-0">
                       {ticket.name ? (
                         <>
                           <span>{ticket.name}</span>
@@ -75,7 +75,7 @@ export default async function Tickets() {
                         </>
                       )}
                     </span>
-                    <span className="flex flex-col text-[15px] split:w-48 split:shrink-0">
+                    <span className="flex flex-col text-[15px] split:w-48 min-w-0">
                       {ticket.wasEnrolled ? (
                         <>
                           <span>{ticket.program}</span>
@@ -87,7 +87,7 @@ export default async function Tickets() {
                         <>
                           <span>Enrollment not found</span>
                           {ticket.enrolledWith ? (
-                            <span className="break-words text-grey">
+                            <span className="text-grey">
                               Says they used {ticket.enrolledWith}
                             </span>
                           ) : null}

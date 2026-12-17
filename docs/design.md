@@ -36,6 +36,7 @@ The sample chat is read-only, so everyone sees the same example. Its Send button
 | New chat          | Your own, Try a case, Chat as someone                                                   | Name and one line about it                                                               |
 
 - A row opens the chat at the message behind the lead or ticket. Phone numbers and emails are links.
+- On a wide screen the row's arrow has its own column at the right, centred in the row, so no content can push it out. When a row is short of room, the fixed-width columns give way first, so the widest column keeps whole words. A word too long for its column, such as an email, breaks.
 - Unfinished lists people who said they want to join a program but haven't given all six details. Only asking about a program doesn't put someone there.
 - A lead whose person later asked not to be called shows "Asked not to be called" in place of the phone number. Someone unfinished who asks not to be called leaves Unfinished, because the bot drops the program they wanted.
 - A ticket from a number we don't know says "Enrollment not found", and below it what they say they used.
