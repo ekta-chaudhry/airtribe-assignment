@@ -17,8 +17,11 @@ import type { Transaction } from "@/bot/turn";
 
 const sampleChat = recordedSample as SampleChat;
 
-/** Adds what is missing and refreshes the summaries. Safe to run again. */
-export async function seed() {
+/**
+ * Adds what is missing and refreshes the summaries. Safe to run again. Leave
+ * out the sample chat only to record a new one: its person can't chat.
+ */
+export async function seed({ withSampleChat = true } = {}) {
   await getDb().transaction(async (tx) => {
     const saved = await tx
       .insert(programs)
@@ -79,7 +82,7 @@ export async function seed() {
         ]);
       }
     }
-    await addSampleChat(tx, programId);
+    if (withSampleChat) await addSampleChat(tx, programId);
   });
 }
 

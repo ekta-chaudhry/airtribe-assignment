@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { asc, eq, inArray, sum } from "drizzle-orm";
+import { Client } from "pg";
 import { replyTo } from "../src/bot";
 import { getDb } from "../src/db";
 import { saveMessage, startConversation } from "../src/db/conversations";
@@ -24,9 +25,16 @@ import { openRouter } from "../src/llm";
 const LIMIT_USD = 0.01;
 
 /**
+ * The local database the sample is recorded in. Every run drops it and starts
+ * again, so its name is fixed here and nothing can point the drop elsewhere.
+ */
+const SAMPLE_DATABASE = "airtribe_sample";
+const SERVER = "postgresql://localhost:5432";
+
+/**
  * Records the sample chat everyone sees first, with the real LLM, through the
- * same entry function as the app. It costs money, so run it only when the
- * sample has to change:
+ * same entry function as the app, in a local database of its own that each run
+ * makes afresh. It costs money, so run it only when the sample has to change:
  *
  *   npx tsx evals/record-sample.ts
  */
@@ -35,17 +43,12 @@ async function main() {
     readFileSync(".env.local", "utf8")
   ).OPENROUTER_API_KEY;
   if (!apiKey) return stop("Put OPENROUTER_API_KEY in .env.local first");
-  process.env.DATABASE_URL =
-    process.env.EVAL_DATABASE_URL ??
-    "postgresql://localhost:5432/airtribe_evals";
+  await startAfresh();
+  process.env.DATABASE_URL = `${SERVER}/${SAMPLE_DATABASE}`;
   await migrateDatabase();
-  await seed();
+  // The sample person can't chat, so the recording starts without them.
+  await seed({ withSampleChat: false });
 
-  const db = getDb();
-  const taken = await db.query.contacts.findFirst({
-    where: eq(contacts.phone, samplePerson.phone),
-  });
-  if (taken) return stop(`${samplePerson.phone} is already used here`);
   const chat = await startConversation(samplePerson.phone);
   if (!chat || chat === "sample") return stop("Can't chat as that number");
   const { conversationId } = chat;
@@ -163,6 +166,15 @@ async function exportChat(conversationId: number): Promise<SampleChat> {
       callTime,
     })),
   };
+}
+
+/** Drops the sample database, if it is there, and creates it empty. */
+async function startAfresh() {
+  const server = new Client({ connectionString: `${SERVER}/postgres` });
+  await server.connect();
+  await server.query(`drop database if exists ${SAMPLE_DATABASE} with (force)`);
+  await server.query(`create database ${SAMPLE_DATABASE}`);
+  await server.end();
 }
 
 async function spentIn(conversationId: number) {

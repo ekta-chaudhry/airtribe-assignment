@@ -68,3 +68,14 @@ it("lets the team nudge the sample visitors about the program they asked about",
     "Product Management",
   ]);
 });
+
+it("can leave out the sample chat, for recording a new one", async () => {
+  await seed({ withSampleChat: false });
+
+  const people = await getDb().query.contacts.findMany();
+  expect(await getDb().select().from(programs)).toHaveLength(3);
+  expect(people.map(({ phone }) => phone).sort()).toEqual(
+    readyMadePeople.map(({ phone }) => phone).sort()
+  );
+  expect(people.some(({ isSample }) => isSample)).toBe(false);
+});
