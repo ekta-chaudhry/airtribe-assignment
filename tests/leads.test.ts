@@ -961,7 +961,12 @@ describe("someone who asks not to be called", () => {
     );
     const told = requests[1].messages[0].content;
     expect(told).not.toContain("needs a few details");
-    expect(reply.text).toBe("Got it, the team won't call you.");
+    expect(told).toContain(
+      "Nobody can email them: the team only calls, and you can answer their questions here."
+    );
+    expect(reply.text).toBe(
+      "Got it, the team won't call you. Nobody can email you from here, but I can answer your questions in this chat."
+    );
     expect(reply.text).not.toContain("Could you share");
   });
 

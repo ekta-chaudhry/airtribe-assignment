@@ -188,8 +188,9 @@ function results({ now, person, leads }: Situation, done: Done) {
           }
         : {
             forTheLlm:
-              "They asked not to be called, so the team won't call them.",
-            fixed: "Got it, the team won't call you.",
+              "They asked not to be called, so the team won't call them. Nobody can email them: the team only calls, and you can answer their questions here.",
+            fixed:
+              "Got it, the team won't call you. Nobody can email you from here, but I can answer your questions in this chat.",
           }
     );
   }
