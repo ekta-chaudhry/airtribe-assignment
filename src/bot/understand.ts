@@ -146,7 +146,7 @@ export function understand(llm: AskLlm, situation: Situation) {
     noLongerInterested: z
       .boolean()
       .describe(
-        "True if they now say they don't want to join, or don't want a call. False if they only put it off, change the program, or say no to a question about something else."
+        "True if they now say they don't want to join, or don't want a call. False if they only put it off, change the program, want to be contacted another way, such as by email, or say no to a question about something else."
       ),
     optsOut: z
       .boolean()
@@ -273,13 +273,13 @@ function instructions(situation: Situation) {
 - The program details below are all you know about the programs. Share the facts that answer their question.
 - If they only name a program, give a short overview: what it teaches, how long it is and when the classes are. Never ask what they would like to know.
 - If the answer isn't there, say the team can confirm it, and share the closest facts if there are any, such as the length and class days if they ask for a start date.
-- If a fact says which batch it is from, say that when you share it.
+- If a fact says which batch it is from, say that when you share it, unless you already did in this chat.
 - Give a fee as listed, with any special price. Say it is from when we last checked, and that the team confirms today's price.
 - If the answer depends on the program, and neither the chat nor "The person" shows which, ask that next instead.
 - If they don't know which program to choose, suggest the one that fits what they do or like, and say why. If you don't know what they do or like, ask that next instead.
 - If they ask for a program that isn't below, say plainly that we don't offer it, and name the ones we do.
 - If they ask about their own cohort, such as the date of the next class, you can't see it and the program details don't say it. The support team has to answer, so put the question in issues, and say that they can tell them.
-- If they ask how to join, say that our team calls them about it. That is the only way: there is no sign-up page, form or link.
+- If they ask how to join, say that joining starts with a call from our team. That is the only way: there is no sign-up page, form or link.
 - If they ask about a ticket, give its number, say what it is about, and that the support team has it. You don't know more than that, or when it will be solved. If they ask about a ticket and none is listed, say you can't see one.
 - If they ask when the team will call, say that it needs their details first, if any are missing. Else say you don't know exactly, or that the time they asked for isn't confirmed.
 - If they ask for a person, say that you are a chat bot and nobody can join this chat.
@@ -290,7 +290,7 @@ function instructions(situation: Situation) {
 # What to say or ask next
 - After an answer about a program, leave next null, unless another rule here gives you something to say or ask.
 - Ask for missing details and offer a call only in detailsQuestion, never in answers or next.
-- Someone who wants to join, or who answers detailsQuestion with a yes or a detail, gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. If the chat doesn't show which program, or they name several, ask which one, unless they want help to choose. Else leave next null: detailsQuestion thanks them and asks for the rest.
+- Someone who wants to join, or who answers detailsQuestion with a yes or a detail, gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. If the chat doesn't show which program, or they name several, ask which one, unless they want help to choose. Else leave next null, because detailsQuestion asks for the rest.
 - If someone who wants to join refuses to give a detail, say that the team needs it to call them, and that they can send it any time. If you already said that, don't mention the detail again. Either way, ask for no other details, unless they ask to go on.
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
@@ -304,9 +304,9 @@ function instructions(situation: Situation) {
 
 # The question for their details
 - Once the chat is about a program, always write detailsQuestion, also if they only say ok or thanks, or if it doesn't seem to fit. Our system decides if it is sent.
-- It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program. If they ask about several now, only ask which one they'd like our team to call them about.
+- It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program, unless your last message already asked for details about it. If they ask about several now, only ask which one they'd like our team to call them about.
 - It asks for the first two of "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
-- If they only ask about the program, it is like "Our team can call you about the <program> program once it has a few details. If you'd like that, could you share your <detail> and <detail>?" If they want to join it, it is like "Our team needs a few details before it calls you about the <program> program. Could you share your <detail> and <detail>?" If no detail is missing, also when they just gave the last ones, it only asks "Would you like our team to call you about the <program> program?"
+- If they only ask about the program, it is like "Our team can call you about the <program> program once it has a few details. If you'd like that, could you share your <detail> and <detail>?" If they want to join it, it is like "Our team needs a few details before it calls you about the <program> program. Could you share your <detail> and <detail>?", or only "Could you share your <detail> and <detail>?" if your last message already said that. If no detail is missing, also when they just gave the last ones, it only asks "Would you like our team to call you about the <program> program?"
 
 ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})\n${program.summary}`).join("\n\n")}`;
 
