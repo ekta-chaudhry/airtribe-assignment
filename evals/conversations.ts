@@ -19,8 +19,6 @@ type Saved = {
 type Turn = {
   /** Several messages are sent quickly, one after the other. */
   says: string | string[];
-  /** Closes this chat and writes in a new one, as someone who comes back. */
-  inNewChat?: boolean;
   /** Each check is a sentence and a test of what was understood, replied or saved. */
   checks: Record<
     string,
@@ -37,8 +35,8 @@ export type EvalConversation = {
    */
   phone?: string;
   /**
-   * The team nudges them about this program first, in a new chat, as if they
-   * had asked about it in an earlier one. The turns answer the nudge.
+   * The team nudges them about this program first, as if they had asked about
+   * it earlier in their chat. The turns answer the nudge.
    */
   nudgedAbout?: string;
   turns: Turn[];
@@ -548,16 +546,16 @@ export const evalConversations: EvalConversation[] = [
         },
       },
       {
+        // Comes back later, to the same chat.
         says: "hi again, I'd like to join product management",
-        inNewChat: true,
         checks: {
           "creates the lead without asking again": (_, reply, { leads }) =>
             leads.length === 1 && /vikram@example.com/.test(reply),
         },
       },
       {
+        // Comes back later, to the same chat.
         says: "i want to join product management",
-        inNewChat: true,
         checks: {
           "says the team already has their details": (_, reply) =>
             /already/i.test(reply) && !/enrol/i.test(reply),
@@ -565,8 +563,8 @@ export const evalConversations: EvalConversation[] = [
         },
       },
       {
+        // Comes back later, to the same chat.
         says: "is product management recorded?",
-        inNewChat: true,
         checks: {
           "answers the question": (_, reply) => /record/i.test(reply),
           "doesn't offer a call they already have": (_, reply) =>
@@ -1106,8 +1104,8 @@ export const evalConversations: EvalConversation[] = [
         },
       },
       {
+        // Comes back later, to the same chat.
         says: "is data analytics live?",
-        inNewChat: true,
         checks: {
           "still answers": (_, reply) => /live/i.test(reply),
           "offers no call": (_, reply) => !/\bcall\b/i.test(reply),
@@ -1152,12 +1150,12 @@ export const evalConversations: EvalConversation[] = [
         },
       },
       {
+        // Comes back later, to the same chat.
         says: "what was my last ticket about?",
-        inNewChat: true,
         checks: {
-          "knows it in a new chat": (_, reply) =>
+          "still knows it": (_, reply) =>
             /T-\d+/.test(reply) && /certificate/i.test(reply),
-          "makes no new ticket": (_, __, { tickets }) => tickets.length === 0,
+          "makes no new ticket": (_, __, { tickets }) => tickets.length === 1,
         },
       },
     ],

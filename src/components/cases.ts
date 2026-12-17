@@ -1,6 +1,7 @@
 /**
  * "Try a case" on New chat: a first message is written for you, and you press
- * Send. A case with a phone number chats as that ready-made person.
+ * Send. Every run is someone new, so it starts clean for everyone who tries
+ * it. A case with copyOf starts with that ready-made person's profile.
  */
 export const CASES = [
   {
@@ -20,14 +21,14 @@ export const CASES = [
     title: "Two needs in one message",
     about: "Can't log in, and wants a course",
     says: "I can't log in, and do you have a product course?",
-    phone: "+919000000001",
+    copyOf: "+919000000001",
   },
   {
     id: "recordings",
     title: "Two missing recordings",
     about: "Same kind of problem, two tickets",
     says: "the recording for week 2 isn't there",
-    phone: "+919000000001",
+    copyOf: "+919000000001",
   },
   {
     id: "no-email",
@@ -58,7 +59,8 @@ export const CASES = [
   title: string;
   about: string;
   says: string;
-  phone?: string;
+  /** The phone of the ready-made person whose profile it starts with. */
+  copyOf?: string;
 }[];
 
 export const caseText = (id: string | undefined) =>

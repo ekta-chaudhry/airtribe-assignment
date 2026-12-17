@@ -56,10 +56,10 @@ beforeEach(async () => {
 });
 
 describe("the profile", () => {
-  it("keeps details as soon as they are given, and knows them in a later chat", async () => {
-    const first = await newChat();
+  it("keeps details as soon as they are given, and knows them when they come back", async () => {
+    const chat = await newChat();
     const { saved, requests, reply } = await turn(
-      first,
+      chat,
       "I'm Asha, asha@example.com",
       {
         details: { name: "Asha", email: "asha@example.com" },
@@ -71,8 +71,9 @@ describe("the profile", () => {
     expect(requests).toHaveLength(1);
     expect(reply.text).toContain("What do you do at the moment?");
 
-    const later = await newChat();
-    const { requests: next } = await turn(later, "hi", { reply: "Hi Asha!" });
+    const { requests: next } = await turn(await newChat(), "hi", {
+      reply: "Hi Asha!",
+    });
     const instructions = next[0].messages[0].content;
     expect(instructions).toContain("Their name: Asha");
     expect(instructions).toContain("Their email: asha@example.com");
@@ -338,62 +339,6 @@ describe("a lead", () => {
     const id = await say(chat, "Asha Verma, asha@example.com, accountant, 3y");
     await turn(chat, "lol thanks", everything, readBack);
     expect(await listLeads()).toMatchObject([{ messageId: id }]);
-  });
-
-  it("is created once by two chats that finish at the same moment", async () => {
-    const chats = [await newChat(), await newChat()];
-    for (const chat of chats) await say(chat, "everything");
-    // Neither call ends before both chats have loaded, and seen no lead.
-    let loaded = 0;
-    let bothLoaded = () => {};
-    const both = new Promise<void>((done) => (bothLoaded = done));
-    const results = await Promise.all(
-      chats.map((chat) =>
-        replyTo(
-          chat,
-          meanwhile(fakeLlm(everything, readBack).llm, () => {
-            if (++loaded === 2) bothLoaded();
-            return both;
-          })
-        )
-      )
-    );
-    expect(results.every(({ status }) => status === "replied")).toBe(true);
-    expect(await listLeads()).toHaveLength(1);
-    const done = await Promise.all(
-      chats.map(async (id) => (await readConversation(id))!.decisions[0].done)
-    );
-    expect(done.map((each) => each?.lead?.status).sort()).toEqual([
-      "already_there",
-      "created",
-    ]);
-  });
-
-  it("is completed by two chats that each bring a part at the same moment", async () => {
-    const chats = [await newChat(), await newChat()];
-    for (const chat of chats) await say(chat, "a part");
-    const parts = [
-      { name: asha.name, email: asha.email },
-      { yearsOfExperience: 3, currentRole: "Accountant" },
-    ];
-    let loaded = 0;
-    let bothLoaded = () => {};
-    const both = new Promise<void>((done) => (bothLoaded = done));
-    await Promise.all(
-      chats.map((chat, i) =>
-        replyTo(
-          chat,
-          meanwhile(
-            fakeLlm({ ...everything, details: parts[i] }, readBack).llm,
-            () => {
-              if (++loaded === 2) bothLoaded();
-              return both;
-            }
-          )
-        )
-      )
-    );
-    expect(await listLeads()).toMatchObject([asha]);
   });
 });
 
@@ -758,15 +703,11 @@ describe("the time for a call", () => {
     }
   );
 
-  it("can go back to an earlier choice after another chat changed it", async () => {
+  it("can go back to an earlier choice", async () => {
     const [friday, monday] = ["Fri 18 Dec, after 7 PM", "Mon 21 Dec, 10 AM"];
-    const [one, two] = [await newChat(), await newChat()];
-    await turn(one, "everything", everything, readBack);
-    for (const [chat, callTime] of [
-      [one, friday],
-      [two, monday],
-      [one, friday],
-    ] as const) {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    for (const callTime of [friday, monday, friday]) {
       await turn(
         chat,
         callTime,
@@ -811,7 +752,7 @@ describe("the time for a call", () => {
     expect(requests[1].messages[0].content).toContain("Fri 18 Dec, after 7 PM");
   });
 
-  it("can be set in a later chat", async () => {
+  it("can be set when they come back after the lead", async () => {
     await turn(await newChat(), "everything", everything, readBack);
     const callTime = "Fri 18 Dec, after 7 PM";
     await turn(

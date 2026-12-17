@@ -26,8 +26,8 @@ export function missingDetails(
 }
 
 /**
- * The only function that creates a lead (ADR 0003). It reads the contact again
- * and locks it, because another chat may have changed it a moment ago.
+ * The only function that creates a lead (ADR 0003). It reads the contact again,
+ * with what this reply saved, and locks it, so nothing changes it meanwhile.
  */
 export async function createLead(
   tx: Transaction,

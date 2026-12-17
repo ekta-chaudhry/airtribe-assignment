@@ -33,7 +33,7 @@ _Avoid_: Batch, class
 ## Chats and results
 
 **Conversation**:
-One chat between a contact and the bot. A contact can have several.
+A contact's one chat with the bot, like a WhatsApp chat. Every visit and every nudge goes into it, so it holds everything they and the bot have said.
 _Avoid_: Session, thread
 
 **Context**:
@@ -49,7 +49,7 @@ One issue raised in a conversation, for the support team to follow up.
 _Avoid_: Complaint, case
 
 **Nudge**:
-A message the team writes to a visitor who asked about a program, about that program, which starts a new conversation. Someone on the team sends each one; nothing is sent on a timer.
+A message the team writes to a visitor who asked about a program, about that program, posted in their conversation. Someone on the team sends each one; nothing is sent on a timer.
 _Avoid_: Follow-up, reminder, campaign
 
 **Decision log**:

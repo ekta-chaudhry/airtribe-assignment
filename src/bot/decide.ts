@@ -51,7 +51,7 @@ export type Decision = {
   lastProgramId: number | null;
   /** What they asked about being called. Null if they said nothing about it. */
   contactWish: "dont_call" | "call_again" | null;
-  /** A no in a chat the team started with a nudge, so it is never nudged again. */
+  /** A no after the team nudged them, so they are never nudged again. */
   saysNoToNudge: boolean;
   tickets: TicketStep[];
   /** An issue the draft asks about, which we may do only once. */
@@ -170,7 +170,9 @@ export function decide(
   const hasProblem =
     understood.needs.includes("problem") || understood.issues.length > 0;
   const asksQuestion = understood.needs.includes("program_question");
-  const wasAsked = situation.asked.includes("call_offer");
+  // A nudge offers a call, so their answer to it is an answer to the offer.
+  const wasAsked =
+    situation.asked.includes("call_offer") || situation.answeringNudge;
   const forACall = programsForACall(situation);
   const named = programs.filter(({ name }) =>
     understood.programs.includes(name)

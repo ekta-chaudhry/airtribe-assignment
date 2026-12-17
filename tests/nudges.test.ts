@@ -7,7 +7,7 @@ import {
   readConversation,
   startConversation as start,
 } from "@/db/conversations";
-import { listAskedAboutProgram } from "@/db/leads";
+import { listAskedAboutProgram, listUnfinished } from "@/db/leads";
 import { nudgeFor, nudgesFor } from "@/db/nudges";
 import { contacts, programs } from "@/db/schema";
 import { fakeLlm, replyTo, say, seedProgram } from "./helpers";
@@ -26,7 +26,7 @@ const send = (body: unknown) =>
     })
   );
 
-/** Sends the default nudge and returns the new chat. */
+/** Sends the default nudge and returns their chat. */
 async function sendDefault(contactId: number) {
   const found = await nudgeFor(contactId);
   if (!found?.ok) throw new Error(`Can't nudge: ${found?.reason}`);
@@ -41,7 +41,7 @@ const update = (
   set: Partial<typeof contacts.$inferInsert>
 ) => getDb().update(contacts).set(set).where(eq(contacts.id, contactId));
 
-/** A visitor who asked about a program in an earlier chat, and left. */
+/** A visitor who asked about a program, and left. */
 async function visitorWhoAsked(
   program = "Data Analytics",
   phone = "98765 43210"
@@ -85,7 +85,7 @@ describe("who can be nudged", () => {
     );
   });
 
-  it("about the program they mentioned last, also in a later chat", async () => {
+  it("about the program they mentioned last", async () => {
     const contactId = await visitorWhoAsked("Data Analytics");
     await visitorWhoAsked("Product Management");
 
@@ -158,8 +158,9 @@ describe("who can be nudged", () => {
 });
 
 describe("sending a nudge", () => {
-  it("starts a new chat with the message as written and three answers, without an LLM call", async () => {
+  it("posts the message as written in their chat, with three answers and without an LLM call", async () => {
     const contactId = await visitorWhoAsked("Data Analytics");
+    const { conversationId: theirs } = await startConversation("98765 43210");
 
     const response = await send({
       contactId,
@@ -167,15 +168,20 @@ describe("sending a nudge", () => {
     });
     expect(response.status).toBe(200);
     const { conversationId } = await response.json();
+    expect(conversationId).toBe(theirs);
     const chat = await readConversation(conversationId);
-    expect(chat?.messages).toMatchObject([
-      {
-        sender: "bot",
-        text: "Still keen on Data Analytics?",
-        choices: ANSWERS,
-      },
+    expect(chat?.messages.map(({ text }) => text)).toEqual([
+      "Tell me about Data Analytics",
+      "Data Analytics runs for 12 weeks.",
+      "Still keen on Data Analytics?",
     ]);
-    expect(chat?.decisions.flatMap(({ calls }) => calls)).toEqual([]);
+    expect(chat?.messages.at(-1)).toMatchObject({
+      sender: "bot",
+      choices: ANSWERS,
+    });
+    const nudge = chat?.decisions.at(-1);
+    expect(nudge).toMatchObject({ isNudge: true, calls: [] });
+    expect(chat?.decisions.at(0)).toMatchObject({ isNudge: false });
   });
 
   it("waits for their answer: no reply is made until they write", async () => {
@@ -228,6 +234,27 @@ describe("sending a nudge", () => {
       fakeLlm({ needs: ["small_talk"], declinesCall: true, reply: "Sure!" }).llm
     );
     expect(await nudgeFor(contactId)).toMatchObject({ ok: true });
+  });
+
+  it("puts a second nudge in the same chat, once they answered the first", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const first = await sendDefault(contactId);
+    await say(first, "Maybe later");
+    await replyTo(
+      first,
+      fakeLlm({ needs: ["small_talk"], declinesCall: true, reply: "Sure!" }).llm
+    );
+
+    const second = await sendDefault(contactId);
+
+    expect(second).toBe(first);
+    const chat = await readConversation(second);
+    expect(chat?.decisions.map(({ isNudge }) => isNudge)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
   });
 
   it("sends only one of two nudges sent at the same moment", async () => {
@@ -283,9 +310,9 @@ describe("answering a nudge", () => {
 
     const [system, ...chat] = requests[0].messages;
     expect(system.content).toContain(
-      "Our team wrote to them first, about Data Analytics, and their new messages answer that"
+      "Our team wrote to them about Data Analytics, and their new messages answer that"
     );
-    expect(chat).toEqual([
+    expect(chat.slice(-4)).toEqual([
       {
         role: "assistant",
         content: expect.stringMatching(
@@ -314,6 +341,22 @@ describe("answering a nudge", () => {
     });
 
     expect(requests[0].messages[0].content).not.toContain("Our team wrote");
+  });
+
+  it("takes a detail sent in answer as a yes, though the bot never offered a call before", async () => {
+    const { conversationId } = await nudgedKarthik();
+    await answer(conversationId, "I'm a teacher", {
+      needs: ["small_talk"],
+      details: { currentRole: "Teacher" },
+      reply: "Thanks!",
+    });
+
+    const [unfinished] = await listUnfinished();
+    expect(unfinished).toMatchObject({
+      conversationId,
+      program: "Data Analytics",
+      missing: ["yearsOfExperience"],
+    });
   });
 
   it("goes on with a yes, asking only for the details still missing", async () => {
@@ -388,7 +431,7 @@ describe("answering a nudge", () => {
     });
   });
 
-  it("doesn't mark a no in a chat they started themselves", async () => {
+  it("doesn't mark a no from someone who was never nudged", async () => {
     const contactId = await visitorWhoAsked("Data Analytics");
     const { conversationId } = await startConversation("98765 43210");
     await answer(conversationId, "I don't want to join after all", {
@@ -412,8 +455,7 @@ describe("answering a nudge", () => {
       },
       { reply: "Sorry for the trouble. We won't contact you." }
     );
-    const { conversationId: later } = await startConversation("98765 43210");
-    await answer(later, "Actually, I'd like to join Data Analytics", {
+    await answer(conversationId, "Actually, I'd like to join Data Analytics", {
       needs: ["interested_in_program"],
       programs: ["Data Analytics"],
       wantsProgram: "Data Analytics",
@@ -500,7 +542,7 @@ describe("on the Leads page", () => {
     await say(conversationId, "?");
     await replyTo(conversationId, llm);
     expect(requests[0].messages[0].content).toContain(
-      "Our team wrote to them first, about Product Management"
+      "Our team wrote to them about Product Management"
     );
   });
 

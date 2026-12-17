@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { normalizePhone } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { getDb } from ".";
+import { readyMadePeople } from "./seed-data";
 import {
   contacts,
   conversations,
@@ -16,9 +17,13 @@ import {
   tickets,
 } from "./schema";
 
+type Db = ReturnType<typeof getDb>;
+type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
 /**
- * Opens a new conversation. Returns null if the phone number isn't valid, and
- * "sample" for the person in the sample chat, who stays the same for everyone.
+ * Opens the person's one chat, starting it the first time. Returns null if the
+ * phone number isn't valid, and "sample" for the person in the sample chat, who
+ * stays the same for everyone.
  */
 export async function startConversation(writtenPhone: string) {
   const phone = normalizePhone(writtenPhone);
@@ -32,41 +37,89 @@ export async function startConversation(writtenPhone: string) {
       .onConflictDoUpdate({ target: contacts.phone, set: { phone } })
       .returning({ id: contacts.id, isSample: contacts.isSample });
     if (contact.isSample) return "sample" as const;
-    const [conversation] = await tx
-      .insert(conversations)
-      .values({ contactId: contact.id })
-      .returning({ id: conversations.id });
-    return { contactId: contact.id, conversationId: conversation.id };
+    return {
+      contactId: contact.id,
+      conversationId: await chatOf(tx, contact.id),
+    };
   });
 }
 
-/**
- * Opens a chat as someone new, under a made-up number nobody has used yet, so
- * the bot knows nothing about them.
- */
+/** The id of the contact's one chat, made the first time it's needed. */
+export async function chatOf(tx: Db | Transaction, contactId: number) {
+  // Updating contact_id to itself makes Postgres return the existing row too.
+  const [conversation] = await tx
+    .insert(conversations)
+    .values({ contactId })
+    .onConflictDoUpdate({ target: conversations.contactId, set: { contactId } })
+    .returning({ id: conversations.id });
+  return conversation.id;
+}
+
 /** Numbers can run out, so trying for a free one stops after this many. */
 const NEW_VISITOR_ATTEMPTS = 20;
 
-export async function startAsNewVisitor() {
+/**
+ * Opens a chat as someone new, under a made-up number nobody has used yet, so
+ * the bot knows nothing about them. Given a profile, they start with it.
+ */
+export async function startAsNewVisitor(profile: NewProfile = {}) {
   return getDb().transaction(async (tx) => {
     for (let attempt = 0; attempt < NEW_VISITOR_ATTEMPTS; attempt++) {
       // 98000 followed by five digits: a valid Indian mobile number.
       const digits = String(randomInt(100_000)).padStart(5, "0");
       const [contact] = await tx
         .insert(contacts)
-        .values({ phone: `+9198000${digits}` })
+        .values({ ...profile, phone: `+9198000${digits}` })
         .onConflictDoNothing()
         .returning({ id: contacts.id });
       if (!contact) continue;
-      const [conversation] = await tx
-        .insert(conversations)
-        .values({ contactId: contact.id })
-        .returning({ id: conversations.id });
-      return { contactId: contact.id, conversationId: conversation.id };
+      return {
+        contactId: contact.id,
+        conversationId: await chatOf(tx, contact.id),
+      };
     }
     throw new Error("No free number for a new visitor");
   });
 }
+
+/**
+ * Opens a chat as someone new with a ready-made person's profile, so a case
+ * starts clean for everyone who tries it. Their chat and tickets stay theirs.
+ */
+export async function startAsCopyOf(readyPhone: string) {
+  const ready = readyMadePeople.find(
+    ({ phone }) => phone === normalizePhone(readyPhone)
+  );
+  if (!ready) throw new Error(`Not a ready-made person: ${readyPhone}`);
+  const { name, email, yearsOfExperience, currentRole, enrolled } = ready;
+  const [program] = enrolled
+    ? await getDb()
+        .select({ id: programs.id })
+        .from(programs)
+        .where(eq(programs.name, enrolled.program))
+    : [];
+  return startAsNewVisitor({
+    name,
+    email,
+    yearsOfExperience,
+    currentRole,
+    enrolledProgramId: program?.id,
+    cohort: program && enrolled?.cohort,
+  });
+}
+
+/** What a new visitor may start with: a profile, never a number or flags. */
+export type NewProfile = Partial<
+  Pick<
+    typeof contacts.$inferInsert,
+    | "name"
+    | "email"
+    | "yearsOfExperience"
+    | "currentRole"
+    | "enrolledProgramId"
+    | "cohort"
+  >
+>;
 
 /**
  * Saves a message from the contact. Saving the same id again changes nothing.
@@ -114,7 +167,6 @@ export async function readConversation(id: number) {
           contactId: conversations.contactId,
           createdAt: conversations.createdAt,
           asked: conversations.asked,
-          nudgedAt: conversations.nudgedAt,
           wantsProgram: wanted.name,
           phone: contacts.phone,
           name: contacts.name,
@@ -195,9 +247,18 @@ export async function readConversation(id: number) {
 /** The most conversations the list shows. Older ones still open by their link. */
 export const LIST_LIMIT = 100;
 
-/** The latest conversations, newest first, with what each one led to. */
+/**
+ * The chats with the latest activity first, like WhatsApp, with what each one
+ * led to. A chat without messages counts from when it started.
+ */
 export async function listConversations() {
   const db = getDb();
+  const lastActive = sql`coalesce((${db
+    .select({ at: sql`max(${messages.createdAt})` })
+    .from(messages)
+    .where(
+      eq(messages.conversationId, conversations.id)
+    )}), ${conversations.createdAt})`;
   const lastMessage = db
     .select({ text: messages.text })
     .from(messages)
@@ -228,7 +289,7 @@ export async function listConversations() {
     })
     .from(conversations)
     .innerJoin(contacts, eq(contacts.id, conversations.contactId))
-    .orderBy(desc(conversations.id))
+    .orderBy(desc(lastActive), desc(conversations.id))
     .limit(LIST_LIMIT);
   return found.map(({ ticketIds, ...chat }) => ({
     ...chat,

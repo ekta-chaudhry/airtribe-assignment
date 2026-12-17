@@ -2,11 +2,7 @@
 
 import { useState } from "react";
 import { problemMessage } from "@/problem-messages";
-import {
-  nudgeDecisionId,
-  type ScreenChat,
-  type ScreenDecision,
-} from "./chat-data";
+import { type ScreenChat, type ScreenDecision } from "./chat-data";
 import { Icon } from "./icons";
 import { cn } from "./ui/cn";
 import {
@@ -98,7 +94,7 @@ function StepButton({
 
 /** A nudge is the team's own message, so the bot read and decided nothing. */
 const NUDGE_STEPS = {
-  wrote: "Nothing: the team started this chat",
+  wrote: "Nothing: the team wrote this nudge",
   understood: "Nothing to read",
   did: ["Sent the team's nudge, as written"],
 };
@@ -122,7 +118,7 @@ function Steps({
       : chat.messages.filter(
           ({ sender, decisionId }) => sender === "contact" && !decisionId
         );
-  const nudge = decision.id === nudgeDecisionId(chat) ? NUDGE_STEPS : null;
+  const nudge = decision.isNudge ? NUDGE_STEPS : null;
   const working = decision.outcome === "working";
   const failed = decision.outcome === "failed";
   const totals = chatTotals([decision]);

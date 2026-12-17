@@ -59,10 +59,10 @@ function situation(
     asked: [],
     vagueIssue: null,
     nudgedAt: null,
+    answeringNudge: false,
     programs,
     leads: [],
     tickets: [],
-    earlierTickets: [],
     history,
     unanswered: history.slice(-1),
     isFirstReply: history.length === 1,
@@ -364,8 +364,8 @@ const cases: {
       ],
       {
         nudgedAt: new Date(),
+        answeringNudge: true,
         lastProgramId: backendEngineering.id,
-        asked: ["call_offer"],
         isFirstReply: false,
       },
       { name: "Karthik Rao", email: "karthik.rao@example.com" }
@@ -383,8 +383,8 @@ const cases: {
       ],
       {
         nudgedAt: new Date(),
+        answeringNudge: true,
         lastProgramId: productManagement.id,
-        asked: ["call_offer"],
         isFirstReply: false,
       }
     ),
@@ -398,7 +398,7 @@ const cases: {
           "3 days and nothing!! what about my ticket? get me a human",
         ],
       ],
-      { earlierTickets: [failedPayment] },
+      { tickets: [failedPayment], isFirstReply: false },
       {
         name: "Rohan Mehta",
         enrolledProgramId: dataAnalytics.id,

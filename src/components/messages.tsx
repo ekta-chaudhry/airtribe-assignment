@@ -6,7 +6,7 @@ import { OLD_SORRY, SORRY } from "@/bot/fixed-replies";
 import type { Category } from "@/bot/understand";
 import { problemMessage } from "@/problem-messages";
 import {
-  nudgeDecisionId,
+  nudgeDecisionIds,
   type ScreenChat,
   type ScreenDecision,
   type ScreenMessage,
@@ -78,7 +78,7 @@ export function Messages({
   }, [count, replying, openAt, firstIds]);
 
   const lastDecision = chat.decisions.at(-1);
-  const nudgeId = nudgeDecisionId(chat);
+  const nudgeIds = nudgeDecisionIds(chat);
   const categories = new Map(
     chat.tickets.map(({ number, category }) => [number, category])
   );
@@ -144,7 +144,8 @@ export function Messages({
             const number = botNumber.get(message.id)!;
             const isSelected =
               !failed && decision !== undefined && selected === decision.id;
-            const isNudge = nudgeId !== null && message.decisionId === nudgeId;
+            const isNudge =
+              message.decisionId !== null && nudgeIds.has(message.decisionId);
             return (
               <li
                 key={message.id}

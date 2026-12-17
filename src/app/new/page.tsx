@@ -28,7 +28,7 @@ export default async function NewChat() {
             </p>
             <Group icon="chat" title="Your own" sub="You write everything">
               <li className={rowClass}>
-                <StartRow phone={null}>
+                <StartRow who={{ phone: null }}>
                   <span className="block text-[17px] font-semibold">
                     New visitor
                   </span>
@@ -50,7 +50,9 @@ export default async function NewChat() {
               {CASES.map((one) => (
                 <li key={one.id} className={rowClass}>
                   <StartRow
-                    phone={"phone" in one ? one.phone : null}
+                    who={
+                      "copyOf" in one ? { copyOf: one.copyOf } : { phone: null }
+                    }
                     caseId={one.id}
                   >
                     <span className="block text-[17px] font-semibold">
@@ -78,7 +80,7 @@ export default async function NewChat() {
                     >
                       <Icon name="people" />
                     </span>
-                    <StartRow phone={person.phone}>
+                    <StartRow who={{ phone: person.phone }}>
                       <span className="block text-[17px] font-semibold">
                         {person.name}
                       </span>
