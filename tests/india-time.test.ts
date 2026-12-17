@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { chatDay, clockTime, dayAndMonth, startsADay } from "@/india-time";
+import {
+  chatDay,
+  clockTime,
+  dayAndMonth,
+  HOUR,
+  startsADay,
+  untilNextDay,
+} from "@/india-time";
 
 // 17 Dec 2026, 3:05 pm in India.
 const now = new Date("2026-12-17T09:35:00Z");
@@ -49,4 +56,16 @@ describe("the day above a day's first message", () => {
 
 it("writes a day as its date and month, such as for a closed ticket", () => {
   expect(dayAndMonth(new Date("2026-12-16T19:00:00Z"))).toBe("17 Dec");
+});
+
+describe("untilNextDay", () => {
+  it("counts down to the next midnight in India", () => {
+    // 23:59 in India is 18:29 UTC.
+    expect(untilNextDay(new Date("2026-12-17T18:29:00Z"))).toBe(60_000);
+  });
+
+  it("waits a whole day from midnight itself", () => {
+    // Midnight in India is 18:30 UTC the day before.
+    expect(untilNextDay(new Date("2026-12-17T18:30:00Z"))).toBe(24 * HOUR);
+  });
 });

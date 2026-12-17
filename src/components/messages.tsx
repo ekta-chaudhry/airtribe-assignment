@@ -19,6 +19,7 @@ import { Button } from "./ui/button";
 import { cn } from "./ui/cn";
 import { ReasonButton } from "./ui/reason-button";
 import { splitReadBack, ticketTitle } from "./words";
+import { useIndiaDay } from "./use-india-day";
 
 const STARTERS = ["Explore programs", "Report a problem"];
 
@@ -67,7 +68,7 @@ export function Messages({
       })),
   ];
   const count = messages.length;
-  const now = new Date();
+  const now = useIndiaDay();
 
   // Opens at the message behind a lead or ticket, otherwise at the newest.
   useEffect(() => {
