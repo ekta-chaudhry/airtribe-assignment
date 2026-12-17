@@ -170,7 +170,9 @@ export function decide(
   const hasProblem =
     understood.needs.includes("problem") || understood.issues.length > 0;
   const asksQuestion = understood.needs.includes("program_question");
-  const wasAsked = situation.asked.includes("call_offer");
+  // A nudge offers a call, so their answer to it is an answer to the offer.
+  const wasAsked =
+    situation.asked.includes("call_offer") || situation.answeringNudge;
   const forACall = programsForACall(situation);
   const named = programs.filter(({ name }) =>
     understood.programs.includes(name)

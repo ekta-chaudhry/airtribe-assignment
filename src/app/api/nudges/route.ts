@@ -10,7 +10,7 @@ const input = z.object({
   text: z.string().trim().min(1).max(NUDGE_LIMIT),
 });
 
-/** Sends a nudge, written by the team, in a new chat. No LLM call. */
+/** Sends a nudge, written by the team, in the person's chat. No LLM call. */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const { data } = input.safeParse(body);

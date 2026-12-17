@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { count, eq, max, sql, sum } from "drizzle-orm";
+import { count, eq, sql, sum } from "drizzle-orm";
 import { replyTo } from "../src/bot";
 import { getDb } from "../src/db";
 import {
   readConversation,
   saveMessage,
-  startConversation,
+  startAsCopyOf,
+  startAsNewVisitor,
 } from "../src/db/conversations";
 import { migrateDatabase } from "../src/db/migrate";
 import { listLeads } from "../src/db/leads";
@@ -15,9 +16,7 @@ import { nudgeFor, sendNudge } from "../src/db/nudges";
 import { listTickets } from "../src/db/tickets";
 import { contacts, conversations, llmCalls, programs } from "../src/db/schema";
 import { seed } from "../src/db/seed";
-import { readyMadePeople } from "../src/db/seed-data";
 import { openRouter } from "../src/llm";
-import { normalizePhone } from "../src/phone";
 import { nothing } from "../tests/helpers";
 import { evalConversations } from "./conversations";
 
@@ -63,14 +62,12 @@ async function main() {
   for (const { name, phone, nudgedAbout, turns } of chosen) {
     console.log(`\n## ${name}`);
     const costBefore = (await spent()).costUsd;
-    const from = await newNumber();
-    if (phone) await copyPerson(phone, from);
-    let conversationId = nudgedAbout
-      ? await nudge(from, nudgedAbout)
-      : await newChat(from);
+    // Someone new each run, so the bot knows nothing from an earlier one.
+    const chat = phone ? await startAsCopyOf(phone) : await startAsNewVisitor();
+    const { conversationId } = chat;
+    if (nudgedAbout) await nudge(chat, nudgedAbout);
 
-    for (const { says, inNewChat, checks } of turns) {
-      if (inNewChat) conversationId = await newChat(from);
+    for (const { says, checks } of turns) {
       if ((await spent()).costUsd >= limit) {
         await getDb().$client.end();
         return stop(`Stopped: the $${limit} limit is used up`);
@@ -140,60 +137,23 @@ async function main() {
   if (failed > 0) process.exitCode = 1;
 }
 
-async function newChat(phone: string) {
-  const chat = await startConversation(phone);
-  if (!chat || chat === "sample") throw new Error(`Can't chat as ${phone}`);
-  return chat.conversationId;
-}
-
-/** An earlier chat about the program, then the default nudge in a new chat. */
-async function nudge(phone: string, program: string) {
-  const chat = await startConversation(phone);
-  if (!chat || chat === "sample") throw new Error(`Can't chat as ${phone}`);
+/** An earlier question about the program, then the default nudge. */
+async function nudge(
+  { contactId, conversationId }: { contactId: number; conversationId: number },
+  program: string
+) {
   const found = await getDb().query.programs.findFirst({
     where: eq(programs.name, program),
   });
   await getDb()
     .update(conversations)
     .set({ lastProgramId: found!.id })
-    .where(eq(conversations.id, chat.conversationId));
-  const allowed = await nudgeFor(chat.contactId);
+    .where(eq(conversations.id, conversationId));
+  const allowed = await nudgeFor(contactId);
   if (!allowed?.ok) throw new Error(`Can't nudge: ${allowed?.reason}`);
-  const sent = await sendNudge({ contactId: chat.contactId }, allowed.text);
+  const sent = await sendNudge({ contactId }, allowed.text);
   if (!sent?.ok) throw new Error(`Can't nudge: ${sent?.reason}`);
   console.log(`Team:   ${allowed.text}`);
-  return sent.conversationId;
-}
-
-/** The same person under another number, without their chats and tickets. */
-async function copyPerson(phone: string, to: string) {
-  const ready = readyMadePeople.find(
-    (person) => person.phone === normalizePhone(phone)
-  );
-  if (!ready) throw new Error(`Not a ready-made person: ${phone}`);
-  const { name, email, yearsOfExperience, currentRole, enrolled } = ready;
-  const program = enrolled
-    ? await getDb().query.programs.findFirst({
-        where: eq(programs.name, enrolled.program),
-      })
-    : undefined;
-  await getDb().insert(contacts).values({
-    phone: to,
-    name,
-    email,
-    yearsOfExperience,
-    currentRole,
-    enrolledProgramId: program?.id,
-    cohort: enrolled?.cohort,
-  });
-}
-
-/** Nobody has used it in an earlier run, so the bot knows nothing about them. */
-async function newNumber() {
-  const [{ latest }] = await getDb()
-    .select({ latest: max(contacts.id) })
-    .from(contacts);
-  return `+9198${String(latest ?? 0).padStart(8, "0")}`;
 }
 
 /** A timeout may still be billed, so it counts as $0.001: more than a call costs. */

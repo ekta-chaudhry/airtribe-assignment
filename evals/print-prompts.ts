@@ -59,6 +59,7 @@ function situation(
     asked: [],
     vagueIssue: null,
     nudgedAt: null,
+    answeringNudge: false,
     programs,
     leads: [],
     tickets: [],
@@ -364,8 +365,8 @@ const cases: {
       ],
       {
         nudgedAt: new Date(),
+        answeringNudge: true,
         lastProgramId: backendEngineering.id,
-        asked: ["call_offer"],
         isFirstReply: false,
       },
       { name: "Karthik Rao", email: "karthik.rao@example.com" }
@@ -383,8 +384,8 @@ const cases: {
       ],
       {
         nudgedAt: new Date(),
+        answeringNudge: true,
         lastProgramId: productManagement.id,
-        asked: ["call_offer"],
         isFirstReply: false,
       }
     ),

@@ -136,6 +136,37 @@ describe("the key", () => {
   });
 });
 
+describe("starting a chat", () => {
+  const started = async (body: unknown) => {
+    const response = await start(request("POST", body));
+    return { status: response.status, ...(await response.json()) };
+  };
+
+  it("opens the same chat again for the same number", async () => {
+    const first = await started({ phone: "98765 43210" });
+    const again = await started({ phone: "+91 98765 43210" });
+    expect(again.conversationId).toBe(first.conversationId);
+  });
+
+  it("starts a case as someone new with a ready-made person's profile", async () => {
+    const rohan = await started({ phone: "+919000000001" });
+    const first = await started({ copyOf: "+919000000001" });
+    const second = await started({ copyOf: "+919000000001" });
+
+    const ids = [rohan, first, second].map((chat) => chat.conversationId);
+    expect(new Set(ids).size).toBe(3);
+    const saved = await (
+      await read(request("GET"), inChat(first.conversationId))
+    ).json();
+    expect(saved.name).toBe("Rohan Mehta");
+  });
+
+  it("refuses to copy someone who isn't a ready-made person", async () => {
+    const { status } = await started({ copyOf: "+919876543210" });
+    expect(status).toBe(400);
+  });
+});
+
 describe("chatting", () => {
   it("goes from a message to a reply", async () => {
     const cookie = await cookieWithKey();

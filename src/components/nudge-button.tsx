@@ -71,7 +71,7 @@ export function NudgeButton({
       setError(sent.error);
       return;
     }
-    // Opens the new chat, so the tester can answer as this person.
+    // Opens their chat, so the tester can answer as this person.
     router.push(`/chat/${sent.data.conversationId}`);
   };
 
@@ -106,9 +106,9 @@ export function NudgeButton({
             Nudge {who}
           </h2>
           <p className="text-[15px] text-grey">
-            About {nudge.program}. It starts a new chat and is sent exactly as
-            written. They can answer “Yes, I&apos;m interested”, “Maybe later”
-            or “No, thanks”.
+            About {nudge.program}. It goes into their chat, exactly as written.
+            They can answer “Yes, I&apos;m interested”, “Maybe later” or “No,
+            thanks”.
           </p>
           <label htmlFor={textId} className="text-[15px] font-semibold">
             Message

@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import {
   contacts,
   conversations,
+  decisions,
   leads,
   messages,
   programs,
@@ -40,6 +41,20 @@ export async function loadSituation(conversationId: number) {
         asked: conversations.asked,
         vagueIssue: conversations.vagueIssue,
         nudgedAt: conversations.nudgedAt,
+        /** The team's latest nudge has no answered message from them after it. */
+        answeringNudge: sql<boolean>`exists (
+          select 1 from ${messages} as nudge
+          join ${decisions} on ${decisions.id} = nudge.decision_id
+          where nudge.conversation_id = ${conversations.id}
+          and ${decisions.isNudge}
+          and not exists (
+            select 1 from ${messages} as answer
+            where answer.conversation_id = nudge.conversation_id
+            and answer.sender = 'contact'
+            and answer.decision_id is not null
+            and answer.position > nudge.position
+          )
+        )`,
       })
       .from(conversations)
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))

@@ -73,12 +73,14 @@ export const contacts = pgTable(
   ]
 );
 
+/** A person's one chat, like a WhatsApp thread: every visit and nudge goes here. */
 export const conversations = pgTable(
   "conversations",
   {
     id: id(),
     contactId: bigint("contact_id", { mode: "number" })
       .notNull()
+      .unique()
       .references(() => contacts.id),
     /** The program they want to join. Only asking about one doesn't set it. */
     programId: bigint("program_id", { mode: "number" }).references(
@@ -97,12 +99,11 @@ export const conversations = pgTable(
     /** The busy mark: until when one reply, the owner, has this chat to itself. */
     busyUntil: timestamp("busy_until", { withTimezone: true }),
     busyOwner: uuid("busy_owner"),
-    /** When the team started this chat with a nudge. Empty if the contact started it. */
+    /** When the team last nudged them in this chat. Empty if never. */
     nudgedAt: timestamp("nudged_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
-    index("conversations_contact_id_idx").on(table.contactId),
     index("conversations_program_id_idx").on(table.programId),
     index("conversations_last_program_id_idx").on(table.lastProgramId),
     check(
@@ -124,6 +125,8 @@ export const decisions = pgTable(
     understood: jsonb().$type<Understanding>(),
     /** What our code then saved, refused or created. */
     done: jsonb().$type<Done>(),
+    /** A nudge the team wrote: the bot read and decided nothing. */
+    isNudge: boolean("is_nudge").notNull().default(false),
     /** "working" until the reply is saved. It stays so if that never happens. */
     outcome: text().$type<"working" | "replied" | "failed">().notNull(),
     error: text(),

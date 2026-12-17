@@ -98,6 +98,16 @@ it("labels each chat in the list with its lead and its ticket numbers", async ()
   expect(find(plain)).toMatchObject({ hasLead: false, tickets: [] });
 });
 
+it("lists the chat with the latest message first, like WhatsApp", async () => {
+  const older = await newChat("98765 43211");
+  const newer = await newChat("98765 43212");
+  await say(older, "hello again");
+
+  const chats = await listConversations();
+
+  expect(chats.map(({ id }) => id)).toEqual([older, newer]);
+});
+
 it("counts leads and tickets for the top bar", async () => {
   expect(await countLeadsAndTickets()).toEqual({ leads: 0, tickets: 0 });
 
@@ -147,22 +157,26 @@ it("leaves out people who only asked about a program, and people with a lead", a
   expect(await listUnfinished()).toEqual([]);
 });
 
-it("lists someone once for a program, from their latest chat", async () => {
-  await joinsWithName(await newChat("98765 43212"));
-  const latest = await newChat("98765 43212");
-  await joinsWithName(latest);
+it("lists the person who wrote last first", async () => {
+  const leela = await newChat("98765 43212");
+  await joinsWithName(leela);
+  const arjun = await newChat("98765 43213");
+  await joinsWithName(arjun, "Arjun Das");
+  await say(leela, "are you there?");
 
   const unfinished = await listUnfinished();
 
   expect(unfinished.map(({ conversationId }) => conversationId)).toEqual([
-    latest,
+    leela,
+    arjun,
   ]);
 });
 
-it("leaves out someone who later asked not to be called, even in another chat", async () => {
-  await joinsWithName(await newChat("98765 43212"));
+it("leaves out someone who later asked not to be called", async () => {
+  const chat = await newChat("98765 43212");
+  await joinsWithName(chat);
   await turn(
-    await newChat("98765 43212"),
+    chat,
     "please don't call me",
     {
       optsOut: true,

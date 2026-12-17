@@ -8,18 +8,24 @@ import { Input } from "./ui/input";
 import { ReasonButton } from "./ui/reason-button";
 import { cn } from "./ui/cn";
 
-/** Starts a chat for a number, or as a new visitor, and opens it. */
+/**
+ * Who a chat is with: the person with this number, someone new without one, or
+ * someone new with a ready-made person's profile.
+ */
+type Who = { phone: string | null } | { copyOf: string };
+
+/** Opens the chat, and a case with its first message written. */
 function useStart() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function start(phone: string | null, caseId?: string) {
+  async function start(who: Who, caseId?: string) {
     if (busy) return;
     setBusy(true);
     const { data, error } = await callApi<{ conversationId: number }>(
       "POST",
       "/api/conversations",
-      { phone }
+      who
     );
     setError(error);
     if (!data) return setBusy(false);
@@ -32,11 +38,11 @@ function useStart() {
 
 /** A row whose whole area starts a chat. */
 export function StartRow({
-  phone,
+  who,
   caseId,
   children,
 }: {
-  phone: string | null;
+  who: Who;
   caseId?: string;
   children: ReactNode;
 }) {
@@ -46,7 +52,7 @@ export function StartRow({
       <button
         type="button"
         aria-busy={busy}
-        onClick={() => void start(phone, caseId)}
+        onClick={() => void start(who, caseId)}
         className={cn("cursor-pointer text-left", stretchedLink)}
       >
         {children}
@@ -69,7 +75,7 @@ export function PhoneForm() {
       className="flex w-full flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (phone.trim()) void start(phone);
+        if (phone.trim()) void start({ phone });
       }}
     >
       <label htmlFor="phone" className="text-[17px] font-semibold">

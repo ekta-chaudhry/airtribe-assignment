@@ -342,18 +342,10 @@ Tickets from earlier chats, which can't be changed here:${list(earlierTickets)}
   return { shared, own };
 }
 
-/** The team wrote first, and nobody has answered yet. Null otherwise. */
-function answersNudge({
-  nudgedAt,
-  history,
-  lastProgramId,
-  programs,
-}: Situation) {
-  const answeredBefore = history.some(
-    ({ sender, decisionId }) => sender === "contact" && decisionId !== null
-  );
+/** The team wrote, and they haven't answered yet. Null otherwise. */
+function answersNudge({ answeringNudge, lastProgramId, programs }: Situation) {
   const program = programs.find(({ id }) => id === lastProgramId);
-  if (!nudgedAt || answeredBefore || !program) return null;
+  if (!answeringNudge || !program) return null;
   return `Our team wrote to them first, about ${program.name}, and their new messages answer that: a yes means they want to join ${program.name}.`;
 }
 

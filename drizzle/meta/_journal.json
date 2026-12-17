@@ -71,6 +71,13 @@
       "when": 1797489209357,
       "tag": "0009_nudge",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797491621900,
+      "tag": "0010_one_chat_per_person",
+      "breakpoints": true
     }
   ]
 }

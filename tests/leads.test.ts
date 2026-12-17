@@ -339,62 +339,6 @@ describe("a lead", () => {
     await turn(chat, "lol thanks", everything, readBack);
     expect(await listLeads()).toMatchObject([{ messageId: id }]);
   });
-
-  it("is created once by two chats that finish at the same moment", async () => {
-    const chats = [await newChat(), await newChat()];
-    for (const chat of chats) await say(chat, "everything");
-    // Neither call ends before both chats have loaded, and seen no lead.
-    let loaded = 0;
-    let bothLoaded = () => {};
-    const both = new Promise<void>((done) => (bothLoaded = done));
-    const results = await Promise.all(
-      chats.map((chat) =>
-        replyTo(
-          chat,
-          meanwhile(fakeLlm(everything, readBack).llm, () => {
-            if (++loaded === 2) bothLoaded();
-            return both;
-          })
-        )
-      )
-    );
-    expect(results.every(({ status }) => status === "replied")).toBe(true);
-    expect(await listLeads()).toHaveLength(1);
-    const done = await Promise.all(
-      chats.map(async (id) => (await readConversation(id))!.decisions[0].done)
-    );
-    expect(done.map((each) => each?.lead?.status).sort()).toEqual([
-      "already_there",
-      "created",
-    ]);
-  });
-
-  it("is completed by two chats that each bring a part at the same moment", async () => {
-    const chats = [await newChat(), await newChat()];
-    for (const chat of chats) await say(chat, "a part");
-    const parts = [
-      { name: asha.name, email: asha.email },
-      { yearsOfExperience: 3, currentRole: "Accountant" },
-    ];
-    let loaded = 0;
-    let bothLoaded = () => {};
-    const both = new Promise<void>((done) => (bothLoaded = done));
-    await Promise.all(
-      chats.map((chat, i) =>
-        replyTo(
-          chat,
-          meanwhile(
-            fakeLlm({ ...everything, details: parts[i] }, readBack).llm,
-            () => {
-              if (++loaded === 2) bothLoaded();
-              return both;
-            }
-          )
-        )
-      )
-    );
-    expect(await listLeads()).toMatchObject([asha]);
-  });
 });
 
 describe("interest in a program", () => {

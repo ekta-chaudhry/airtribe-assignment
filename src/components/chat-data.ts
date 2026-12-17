@@ -32,9 +32,6 @@ export type ScreenChat = ReturnType<typeof forTheScreen>;
 export type ScreenMessage = ScreenChat["messages"][number];
 export type ScreenDecision = ScreenChat["decisions"][number];
 
-/**
- * The decision behind a nudge the team wrote. It made no LLM call. A nudge
- * always starts its chat, so it is the first message.
- */
-export const nudgeDecisionId = ({ nudgedAt, messages }: ScreenChat) =>
-  nudgedAt ? (messages[0]?.decisionId ?? null) : null;
+/** The decisions behind nudges the team wrote. They made no LLM call. */
+export const nudgeDecisionIds = ({ decisions }: ScreenChat) =>
+  new Set(decisions.filter(({ isNudge }) => isNudge).map(({ id }) => id));

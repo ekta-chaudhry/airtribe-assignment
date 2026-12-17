@@ -113,7 +113,7 @@ export async function save(
   };
   const isUnanswered = (messageId: string) =>
     unanswered.some(({ id }) => id === messageId);
-  // In a new chat, a time without a program is about their latest lead.
+  // A time without a program they want to join is about their latest lead.
   let lead = situation.leads.findLast(
     (lead) => programId === null || lead.programId === programId
   );

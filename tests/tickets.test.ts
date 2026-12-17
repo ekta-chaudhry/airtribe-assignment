@@ -336,9 +336,13 @@ describe("writing again after a ticket", () => {
     ]);
   });
 
-  it("never touches a ticket from another chat, even if the LLM names it", async () => {
+  it("never touches another person's ticket, even if the LLM names it", async () => {
     await chatWithTicket();
-    const other = await newChat(LEARNER);
+    const other = await newChat("+919000000002");
+    await getDb()
+      .update(contacts)
+      .set({ name: "Priya Nair", enrolledProgramId: 1, cohort: 8 })
+      .where(eq(contacts.phone, "+919000000002"));
     const { requests } = await turn(
       other,
       "any more on T-1001? it's the Saturday class",
