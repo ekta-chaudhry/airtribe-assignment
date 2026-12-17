@@ -39,6 +39,7 @@ export async function loadSituation(conversationId: number) {
         lastProgramId: conversations.lastProgramId,
         asked: conversations.asked,
         vagueIssue: conversations.vagueIssue,
+        nudgedAt: conversations.nudgedAt,
       })
       .from(conversations)
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))

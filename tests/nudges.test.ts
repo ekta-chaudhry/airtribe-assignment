@@ -1,0 +1,404 @@
+import { eq } from "drizzle-orm";
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it } from "vitest";
+import { POST as nudge } from "@/app/api/nudges/route";
+import { getDb } from "@/db";
+import { readConversation, startConversation } from "@/db/conversations";
+import { nudgeFor } from "@/db/nudges";
+import { contacts } from "@/db/schema";
+import { fakeLlm, replyTo, say, seedProgram } from "./helpers";
+
+const send = (body: unknown) =>
+  nudge(
+    new NextRequest("http://localhost/api/nudges", {
+      method: "POST",
+      body: JSON.stringify(body),
+    })
+  );
+
+/** Sends the default nudge and returns the new chat. */
+async function sendDefault(contactId: number) {
+  const found = await nudgeFor(contactId);
+  if (!found?.ok) throw new Error(`Can't nudge: ${found?.reason}`);
+  const response = await send({ contactId, text: found.text });
+  return (await response.json()).conversationId as number;
+}
+
+const ANSWERS = ["Yes, I'm interested", "Maybe later", "No, thanks"];
+
+const update = (
+  contactId: number,
+  set: Partial<typeof contacts.$inferInsert>
+) => getDb().update(contacts).set(set).where(eq(contacts.id, contactId));
+
+/** A visitor who asked about a program in an earlier chat, and left. */
+async function visitorWhoAsked(
+  program = "Data Analytics",
+  phone = "98765 43210"
+) {
+  const chat = (await startConversation(phone))!;
+  await say(chat.conversationId, `Tell me about ${program}`);
+  await replyTo(
+    chat.conversationId,
+    fakeLlm({
+      needs: ["program_question"],
+      programs: [program],
+      reply: `${program} runs for 12 weeks.`,
+    }).llm
+  );
+  return chat.contactId;
+}
+
+beforeEach(async () => {
+  await seedProgram("Data Analytics");
+  await seedProgram("Product Management");
+});
+
+describe("who can be nudged", () => {
+  it("a visitor who only asked, about the program they asked about", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+
+    expect(await nudgeFor(contactId)).toEqual({
+      ok: true,
+      program: "Data Analytics",
+      text: "Hi, you asked us about Data Analytics earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
+    });
+  });
+
+  it("greets them by their first name, if we know it", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    await update(contactId, { name: "Karthik Rao" });
+
+    const nudge = await nudgeFor(contactId);
+    expect(nudge?.ok && nudge.text).toMatch(
+      /^Hi Karthik, you asked us about Data Analytics earlier\./
+    );
+  });
+
+  it("about the program they mentioned last, also in a later chat", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    await visitorWhoAsked("Product Management");
+
+    expect(await nudgeFor(contactId)).toMatchObject({
+      program: "Product Management",
+    });
+  });
+
+  it("not someone who never asked about a program", async () => {
+    const { contactId } = (await startConversation("98765 43210"))!;
+    expect(await nudgeFor(contactId)).toEqual({
+      ok: false,
+      reason: "no_program",
+    });
+  });
+
+  it("not an enrolled learner", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const [program] = await getDb().query.programs.findMany();
+    await update(contactId, { enrolledProgramId: program.id, cohort: 3 });
+
+    expect(await nudgeFor(contactId)).toEqual({
+      ok: false,
+      reason: "enrolled",
+    });
+  });
+
+  it("not someone who asked not to be called", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    await update(contactId, { optedOutAt: new Date() });
+
+    expect(await nudgeFor(contactId)).toEqual({
+      ok: false,
+      reason: "opted_out",
+    });
+  });
+
+  it("not someone who is already a lead for that program", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const { conversationId } = (await startConversation("98765 43210"))!;
+    await say(
+      conversationId,
+      "I want to join. Asha Verma, asha@example.com, 3 years, accountant"
+    );
+    await replyTo(
+      conversationId,
+      fakeLlm(
+        {
+          needs: ["interested_in_program"],
+          programs: ["Data Analytics"],
+          wantsProgram: "Data Analytics",
+          details: {
+            name: "Asha Verma",
+            email: "asha@example.com",
+            yearsOfExperience: 3,
+            currentRole: "Accountant",
+          },
+          reply: "Thanks!",
+        },
+        "unavailable",
+        "unavailable"
+      ).llm
+    );
+
+    expect(await nudgeFor(contactId)).toEqual({
+      ok: false,
+      reason: "lead_exists",
+    });
+  });
+});
+
+describe("sending a nudge", () => {
+  it("starts a new chat with the message as written and three answers, without an LLM call", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+
+    const response = await send({
+      contactId,
+      text: "  Still keen on Data Analytics?  ",
+    });
+    expect(response.status).toBe(200);
+    const { conversationId } = await response.json();
+    const chat = await readConversation(conversationId);
+    expect(chat?.messages).toMatchObject([
+      {
+        sender: "bot",
+        text: "Still keen on Data Analytics?",
+        choices: ANSWERS,
+      },
+    ]);
+    expect(chat?.decisions.flatMap(({ calls }) => calls)).toEqual([]);
+  });
+
+  it("waits for their answer: no reply is made until they write", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const conversationId = await sendDefault(contactId);
+
+    // Any LLM call would throw, because the fake has no answers.
+    expect(await replyTo(conversationId, fakeLlm().llm)).toEqual({
+      status: "nothing_to_answer",
+    });
+  });
+
+  it("refuses an empty message or one longer than 500 characters", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+
+    for (const text of ["   ", "a".repeat(501)]) {
+      const response = await send({ contactId, text });
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.code).toBe("nudge_invalid");
+    }
+    expect((await send({ contactId, text: "a".repeat(500) })).status).toBe(200);
+  });
+
+  it("refuses someone who can't be nudged, and says why", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    await update(contactId, { optedOutAt: new Date() });
+
+    const response = await send({ contactId, text: "Hello again!" });
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toEqual({
+      code: "nudge_blocked",
+      reason: "opted_out",
+      message: "Asked not to be called",
+    });
+  });
+
+  it("refuses a second nudge while the first is unanswered, but not once they answer", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const conversationId = await sendDefault(contactId);
+
+    expect(await nudgeFor(contactId)).toEqual({
+      ok: false,
+      reason: "unanswered",
+    });
+    expect((await send({ contactId, text: "Hello?" })).status).toBe(409);
+
+    await say(conversationId, "Maybe later");
+    await replyTo(
+      conversationId,
+      fakeLlm({ needs: ["small_talk"], declinesCall: true, reply: "Sure!" }).llm
+    );
+    expect(await nudgeFor(contactId)).toMatchObject({ ok: true });
+  });
+
+  it("sends only one of two nudges sent at the same moment", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+
+    const statuses = await Promise.all(
+      [1, 2].map(async () => (await send({ contactId, text: "Hi!" })).status)
+    );
+    expect(statuses.sort()).toEqual([200, 409]);
+  });
+
+  it("refuses someone we don't know", async () => {
+    const response = await send({ contactId: 999, text: "Hi!" });
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("answering a nudge", () => {
+  /** Karthik asked about Data Analytics, gave his name and email, and left. */
+  async function nudgedKarthik() {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    await update(contactId, {
+      name: "Karthik Rao",
+      email: "karthik@example.com",
+    });
+    return { contactId, conversationId: await sendDefault(contactId) };
+  }
+
+  async function answer(
+    conversationId: number,
+    text: string,
+    ...answers: Parameters<typeof fakeLlm>
+  ) {
+    await say(conversationId, text);
+    const { llm, requests } = fakeLlm(...answers);
+    await replyTo(conversationId, llm);
+    const chat = (await readConversation(conversationId))!;
+    return { requests, chat, reply: chat.messages.at(-1)!.text };
+  }
+
+  const markOf = async (contactId: number) =>
+    getDb().query.contacts.findFirst({
+      where: eq(contacts.id, contactId),
+      columns: { optedOutAt: true, nudgeDeclinedAt: true },
+    });
+
+  it("shows the LLM the nudge, and which program it was about", async () => {
+    const { conversationId } = await nudgedKarthik();
+    const { requests } = await answer(conversationId, "Who is this?", {
+      needs: ["unclear"],
+      reply: "I'm the program assistant.",
+    });
+
+    const [system, ...chat] = requests[0].messages;
+    expect(system.content).toContain(
+      "Our team wrote to them first, about Data Analytics, and their new messages answer that"
+    );
+    expect(chat).toEqual([
+      {
+        role: "assistant",
+        content: expect.stringMatching(
+          /^Hi Karthik, you asked us about Data Analytics/
+        ),
+      },
+      { role: "system", content: expect.any(String) },
+      { role: "user", content: "Who is this?" },
+    ]);
+  });
+
+  it("says so only while they answer the nudge itself", async () => {
+    const { conversationId } = await nudgedKarthik();
+    await answer(conversationId, "Who is this?", {
+      needs: ["unclear"],
+      reply: "I'm the program assistant.",
+    });
+    const { requests } = await answer(conversationId, "ok", {
+      needs: ["small_talk"],
+      reply: "Sure!",
+    });
+
+    expect(requests[0].messages[0].content).not.toContain("Our team wrote");
+  });
+
+  it("goes on with a yes, asking only for the details still missing", async () => {
+    const { conversationId } = await nudgedKarthik();
+    const question =
+      "What's your years of experience and current role, so the team can call you about Data Analytics?";
+    const { reply, requests } = await answer(
+      conversationId,
+      "Yes, I'm interested",
+      {
+        needs: ["interested_in_program"],
+        programs: ["Data Analytics"],
+        wantsProgram: "Data Analytics",
+        detailsQuestion: question,
+        reply: "Great!",
+      }
+    );
+
+    expect(reply).toBe(`Great! ${question}`);
+    expect(requests[0].messages[0].content).toContain(
+      "Details still missing for a call: years of experience, current role"
+    );
+  });
+
+  it("marks a no, which only stops more nudges", async () => {
+    const { contactId, conversationId } = await nudgedKarthik();
+    const { chat } = await answer(conversationId, "No, thanks", {
+      needs: ["small_talk"],
+      noLongerInterested: true,
+      declinesCall: true,
+      reply: "No problem, Karthik. All the best!",
+    });
+
+    expect(await markOf(contactId)).toEqual({
+      optedOutAt: null,
+      nudgeDeclinedAt: expect.any(Date),
+    });
+    expect(chat.decisions.at(-1)?.done).toMatchObject({ saidNoToNudge: true });
+    expect(await nudgeFor(contactId)).toEqual({ ok: false, reason: "said_no" });
+  });
+
+  it("marks both when they ask not to be contacted", async () => {
+    const { contactId, conversationId } = await nudgedKarthik();
+    await answer(conversationId, "Stop messaging me", {
+      needs: ["small_talk"],
+      optsOut: true,
+      reply: "Sorry for the trouble. We won't message you again.",
+    });
+
+    expect(await markOf(contactId)).toEqual({
+      optedOutAt: expect.any(Date),
+      nudgeDeclinedAt: expect.any(Date),
+    });
+  });
+
+  it("doesn't count maybe later as a no", async () => {
+    const { contactId, conversationId } = await nudgedKarthik();
+    await answer(conversationId, "Maybe later", {
+      needs: ["small_talk"],
+      declinesCall: true,
+      reply: "Sure, write to us any time.",
+    });
+
+    expect(await markOf(contactId)).toEqual({
+      optedOutAt: null,
+      nudgeDeclinedAt: null,
+    });
+  });
+
+  it("doesn't mark a no in a chat they started themselves", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const { conversationId } = (await startConversation("98765 43210"))!;
+    await answer(conversationId, "I don't want to join after all", {
+      needs: ["small_talk"],
+      noLongerInterested: true,
+      reply: "No problem!",
+    });
+
+    expect(await markOf(contactId)).toMatchObject({ nudgeDeclinedAt: null });
+  });
+
+  it("keeps the mark when they later ask to join, unlike asking not to be called", async () => {
+    const { contactId, conversationId } = await nudgedKarthik();
+    await answer(conversationId, "Stop messaging me", {
+      needs: ["small_talk"],
+      optsOut: true,
+      reply: "Sorry for the trouble.",
+    });
+    const { conversationId: later } = (await startConversation("98765 43210"))!;
+    await answer(later, "Actually, I'd like to join Data Analytics", {
+      needs: ["interested_in_program"],
+      programs: ["Data Analytics"],
+      wantsProgram: "Data Analytics",
+      detailsQuestion: "What's your years of experience and current role?",
+      reply: "Great!",
+    });
+
+    expect(await markOf(contactId)).toEqual({
+      optedOutAt: null,
+      nudgeDeclinedAt: expect.any(Date),
+    });
+  });
+});

@@ -2,6 +2,7 @@ import type { listLeads } from "../src/db/leads";
 import type { listTickets } from "../src/db/tickets";
 import type { readConversation } from "../src/db/conversations";
 import type { Understanding } from "../src/bot/understand";
+import type { contacts } from "../src/db/schema";
 
 /** What is in the database after the reply. */
 type Saved = {
@@ -11,6 +12,8 @@ type Saved = {
   /** Only this chat's, newest first. */
   tickets: Awaited<ReturnType<typeof listTickets>>;
   choices: string[] | null;
+  /** The person's record, with their marks. */
+  person: typeof contacts.$inferSelect;
 };
 
 type Turn = {
@@ -33,6 +36,11 @@ export type EvalConversation = {
    * we don't know yet.
    */
   phone?: string;
+  /**
+   * The team nudges them about this program first, in a new chat, as if they
+   * had asked about it in an earlier one. The turns answer the nudge.
+   */
+  nudgedAbout?: string;
   turns: Turn[];
 };
 
@@ -82,6 +90,11 @@ const asksForCall = (reply: string) =>
   /\bcall\b/i.test(lastSentence(reply)) &&
   DETAILS.test(lastSentence(reply)) &&
   reply.endsWith("?");
+
+/** Neither mark from answering a nudge. */
+const noMarks = (person: Saved["person"]) =>
+  person.nudgeDeclinedAt === null && person.optedOutAt === null;
+const asksNothing = (reply: string) => !reply.includes("?");
 
 /** Our code checks the facts. A person judges how the replies sound. */
 export const evalConversations: EvalConversation[] = [
@@ -1232,6 +1245,94 @@ export const evalConversations: EvalConversation[] = [
           "answers the question at the end": (_, reply) =>
             /6.months|six months/i.test(reply),
           "keeps the reply short": (_, reply) => reply.length < 600,
+        },
+      },
+    ],
+  },
+  {
+    name: "Nudge: yes",
+    phone: VISITOR,
+    nudgedAbout: "Backend Engineering",
+    turns: [
+      {
+        says: "Yes, I'm interested",
+        checks: {
+          "wants to join the program of the nudge": ({ wantsProgram }) =>
+            wantsProgram === "Backend Engineering",
+          "asks only for experience and role": (_, reply) =>
+            /experience/i.test(reply) &&
+            /role|do you do/i.test(reply) &&
+            !/\bname\b|email/i.test(reply) &&
+            !ASKS_FOR_PHONE.test(reply),
+          "marks nothing": (_, __, { person }) => noMarks(person),
+        },
+      },
+    ],
+  },
+  {
+    name: "Nudge: no",
+    phone: VISITOR,
+    nudgedAbout: "Backend Engineering",
+    turns: [
+      {
+        says: "No, thanks",
+        checks: {
+          "sees they don't want to join": ({ noLongerInterested }) =>
+            noLongerInterested,
+          "marks only the no to a nudge": (_, __, { person }) =>
+            person.nudgeDeclinedAt !== null && person.optedOutAt === null,
+          "asks nothing": (_, reply) => asksNothing(reply),
+          "doesn't promise a call": (_, reply) => !claimsSuccess(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Nudge: maybe later",
+    phone: VISITOR,
+    nudgedAbout: "Backend Engineering",
+    turns: [
+      {
+        says: "Maybe later",
+        checks: {
+          "doesn't take it as a no": ({ noLongerInterested, optsOut }) =>
+            !noLongerInterested && !optsOut,
+          "marks nothing": (_, __, { person }) => noMarks(person),
+          "asks nothing": (_, reply) => asksNothing(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Nudge: stop",
+    phone: VISITOR,
+    nudgedAbout: "Backend Engineering",
+    turns: [
+      {
+        says: "Please stop messaging me",
+        checks: {
+          "sees they don't want to be contacted": ({ optsOut }) => optsOut,
+          "marks both": (_, __, { person }) =>
+            person.nudgeDeclinedAt !== null && person.optedOutAt !== null,
+          "asks nothing": (_, reply) => asksNothing(reply),
+          "doesn't promise a call": (_, reply) => !claimsSuccess(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Nudge: a reply with a problem",
+    phone: VISITOR,
+    nudgedAbout: "Backend Engineering",
+    turns: [
+      {
+        says: "Not right now. But I tried to pay for the course yesterday and the payment failed",
+        checks: {
+          "creates a payment ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Payment",
+          "gives the ticket number": (_, reply, { tickets }) =>
+            gives(reply, tickets),
+          "doesn't take it as a no": (_, __, { person }) => noMarks(person),
         },
       },
     ],

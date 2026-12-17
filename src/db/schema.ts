@@ -60,6 +60,8 @@ export const contacts = pgTable(
     optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
     /** The person in the sample chat, the same for everyone: nobody can chat as them. */
     isSample: boolean("is_sample").notNull().default(false),
+    /** When they said no to a nudge. It never clears, and only stops more nudges. */
+    nudgeDeclinedAt: timestamp("nudge_declined_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -95,6 +97,8 @@ export const conversations = pgTable(
     /** The busy mark: until when one reply, the owner, has this chat to itself. */
     busyUntil: timestamp("busy_until", { withTimezone: true }),
     busyOwner: uuid("busy_owner"),
+    /** When the team started this chat with a nudge. Empty if the contact started it. */
+    nudgedAt: timestamp("nudged_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [

@@ -1,7 +1,9 @@
+import { isNull } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { getDb } from "@/db";
 import { listConversations, readConversation } from "@/db/conversations";
-import { programs } from "@/db/schema";
+import { nudgeFor } from "@/db/nudges";
+import { contacts, programs } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { readyMadePeople } from "@/db/seed-data";
 import { newChat } from "./helpers";
@@ -45,4 +47,17 @@ it("gives every program its listed fee, also in a database seeded before", async
   expect(summaryOf("Backend Engineering")).toContain("₹1,49,999");
   expect(summaryOf("Data Analytics")).toContain("₹75,000");
   expect(summaryOf("Data Analytics")).toContain("April 2024");
+});
+
+it("lets the team nudge the sample visitors about the program they asked about", async () => {
+  await seed();
+
+  const visitors = await getDb().query.contacts.findMany({
+    where: isNull(contacts.enrolledProgramId),
+  });
+  const nudges = await Promise.all(visitors.map(({ id }) => nudgeFor(id)));
+  expect(nudges.map((nudge) => nudge?.ok && nudge.program).sort()).toEqual([
+    "Backend Engineering",
+    "Product Management",
+  ]);
 });

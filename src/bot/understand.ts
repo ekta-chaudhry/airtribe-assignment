@@ -258,6 +258,7 @@ function instructions(situation: Situation) {
       )
       .join("") || " none";
 
+  const nudge = answersNudge(situation);
   const hindi = situation.history.some(
     ({ sender, text }) => sender === "contact" && isHindi(text)
   );
@@ -332,9 +333,24 @@ Tickets from earlier chats, which can't be changed here:${list(earlierTickets)}
 
 # Right now
 - It is ${timeInIndia(now)} in India.${situation.isFirstReply ? "\n- This is your first reply, so write introduction." : ""}
-- ${detailsQuestion(situation)}
+- ${detailsQuestion(situation)}${nudge ? `\n- ${nudge}` : ""}
 - ${vagueProblem(situation)}${hindi ? `\n- ${NO_GENDER}` : ""}`;
   return { shared, own };
+}
+
+/** The team wrote first, and nobody has answered yet. Null otherwise. */
+function answersNudge({
+  nudgedAt,
+  history,
+  lastProgramId,
+  programs,
+}: Situation) {
+  const answeredBefore = history.some(
+    ({ sender, decisionId }) => sender === "contact" && decisionId !== null
+  );
+  const program = programs.find(({ id }) => id === lastProgramId);
+  if (!nudgedAt || answeredBefore || !program) return null;
+  return `Our team wrote to them first, about ${program.name}, and their new messages answer that: a yes means they want to join ${program.name}.`;
 }
 
 /** Our code asks about a vague problem once, and then makes a ticket of it. */

@@ -51,9 +51,14 @@ export async function seed() {
         .returning({ id: contacts.id });
       if (!contact || !earlierChat) continue;
 
+      // The program they asked about last, so the team can nudge them.
+      const named = earlierChat.at(-1)?.understood.programs ?? [];
       const [conversation] = await tx
         .insert(conversations)
-        .values({ contactId: contact.id })
+        .values({
+          contactId: contact.id,
+          lastProgramId: named.length === 1 ? programId(named[0]) : null,
+        })
         .returning({ id: conversations.id });
       for (const { text, understood, reply } of earlierChat) {
         const [decision] = await tx

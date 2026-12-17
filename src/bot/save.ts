@@ -19,6 +19,8 @@ export type Done = {
   lead: LeadResult | null;
   /** Details they changed after there was a lead, with the new value. */
   corrected: Corrected[];
+  /** They said no in a chat the team started with a nudge. */
+  saidNoToNudge: boolean;
   /** Set if they asked not to be called, so the reply can't promise a call. */
   optedOut: "now" | "before" | null;
   /** A call time added to a lead that was already there. */
@@ -64,6 +66,10 @@ export async function save(
   if (contactWish === "call_again" && person.optedOutAt) {
     changes.optedOutAt = null;
   }
+  // Unlike asking not to be called, this never clears.
+  if (decision.saysNoToNudge && !person.nudgeDeclinedAt) {
+    changes.nudgeDeclinedAt = new Date();
+  }
   if (Object.keys(changes).length > 0) {
     await tx.update(contacts).set(changes).where(eq(contacts.id, person.id));
   }
@@ -84,6 +90,7 @@ export async function save(
     missing: [],
     lead: null,
     corrected: [],
+    saidNoToNudge: decision.saysNoToNudge,
     optedOut:
       contactWish === "dont_call"
         ? "now"
