@@ -180,8 +180,14 @@ export async function replyTo(
 
   // If this server stops here, the messages are still unanswered. The next
   // reply covers them, and knows what is already saved.
+  // Asking to be written to instead of called reads like a question, but only
+  // our code knows the answer: the second call states it. So the draft's
+  // answers go on only if they also asked about a program.
+  const answersAContactWish =
+    saved.done.optedOut === "now" &&
+    !understood.needs.includes("program_question");
   const written = await writeReply(limitedLlm, situation, saved.done, {
-    answers,
+    answers: answersAContactWish ? null : answers,
     language,
   });
   if (!written.ok) return fail(written.reason);

@@ -866,6 +866,40 @@ describe("someone who asks not to be called", () => {
     expect(reply.choices).toBeNull();
   });
 
+  it("gets no draft answer about being written to, which only our code can answer", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me, just email me the details",
+      {
+        ...optsOut,
+        needs: ["interested_in_program"],
+        answers: "I'm a chat bot, so I can't email you.",
+      },
+      wontCall
+    );
+    expect(requests[1].messages[0].content).not.toContain("can't email");
+  });
+
+  it("still gets the answer to a question asked along with it", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me. is it live?",
+      {
+        ...optsOut,
+        needs: ["small_talk", "program_question"],
+        answers: "Yes, the classes are live on weekends.",
+      },
+      wontCall
+    );
+    expect(requests[1].messages[0].content).toContain(
+      "Yes, the classes are live on weekends."
+    );
+  });
+
   it("can be called again once they ask to join", async () => {
     const chat = await newChat();
     await turn(chat, "everything", everything, readBack);
