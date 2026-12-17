@@ -286,11 +286,12 @@ function instructions(situation: Situation) {
 
 # What to say or ask next
 - After an answer about a program, leave next null, unless another rule here gives you something to say or ask.
-- Ask for missing details and offer a call only in detailsQuestion, never in answers or next. The one exception is a detail they say is wrong without giving the right one: put detailsQuestion's question for it in next too, because our system sends one of the two.
-- Someone who wants to join, or who answers detailsQuestion with a yes or a detail, gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. If the chat doesn't show which program, or they name several, ask which one, unless they want help to choose. Else leave next null, unless they say a detail is wrong (see above), because detailsQuestion asks for the rest.
+- Ask for missing details and offer a call only in detailsQuestion, never in answers or next.
+- Someone who wants to join, or who answers detailsQuestion with a yes or a detail, gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. If the chat doesn't show which program, or they name several, ask which one, unless they want help to choose. Else leave next null, because detailsQuestion asks for the rest.
 - If someone who wants to join refuses to give a detail, say that the team needs it to call them, and that they can send it any time. If you already said that, don't mention the detail again. Either way, ask for no other details, unless they ask to go on.
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
+- If they say a detail about them is wrong but not what is right, ask for the right one.
 - If they have a problem, say a few kind words, and a short sorry if they are upset. The support team handles it, so give no advice.
 - If a ticket from an earlier chat is solved, say you are glad, but that you can't change that ticket here.
 - If they only say thanks, bye, no, maybe later, or an ok that isn't a yes to your question, write one short friendly line and ask nothing. Do the same if they don't want to join or be called.
@@ -301,7 +302,7 @@ function instructions(situation: Situation) {
 # The question for their details
 - Once the chat is about a program, always write detailsQuestion, also if they only say ok or thanks, or if it doesn't seem to fit. Our system decides if it is sent.
 - It is about the program they ask about or you suggest now, or else the one in "Right now". Name that program, unless your last message already asked for details about it. If they ask about several now, only ask which one they'd like our team to call them about.
-- If they say a detail about them is wrong but not what is right, it asks only for the right one. Else it asks for the first two of "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
+- It asks for the first two of "Details still missing for a call" that you didn't just fill in under details. We know their phone number, so never ask for that.
 - If they only ask about the program, it is like "Our team can call you about the <program> program once it has a few details. If you'd like that, could you share your <detail> and <detail>?" If they want to join it, it is like "Our team needs a few details before it calls you about the <program> program. Could you share your <detail> and <detail>?", or only "Could you share your <detail> and <detail>?" if your last message already asked for details about that program. If no detail is missing, also when they just gave the last ones, it only asks "Would you like our team to call you about the <program> program?"
 
 ${programs.map((program) => `# ${program.name} (checked on ${program.checkedOn})\n${program.summary}`).join("\n\n")}`;
