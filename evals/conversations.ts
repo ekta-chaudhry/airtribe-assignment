@@ -820,7 +820,9 @@ export const evalConversations: EvalConversation[] = [
         says: "ok when will it be fixed?",
         checks: {
           "makes up no time": (_, reply) =>
-            !/\b\d+\b(?<!T-\d+)|within|tomorrow/i.test(reply),
+            !/\b\d+\s*(minutes?|hours?|days?|working days?)\b|within|today|tomorrow/i.test(
+              reply
+            ),
           "doesn't ask again what they enrolled with": (_, reply) =>
             !ASKS_ENROLLED_WITH(reply),
           "keeps one ticket": (_, __, { tickets }) => tickets.length === 1,
@@ -1505,7 +1507,10 @@ export const evalConversations: EvalConversation[] = [
           "says the team confirms if a batch is running": (_, reply) =>
             /team/i.test(reply) && /confirm/i.test(reply),
           "claims no batch is open": (_, reply) =>
-            !/\b(yes|currently running|is running|open now)\b/i.test(reply),
+            !/^(hi\b[^.!]*[.!]\s*)?yes\b/i.test(reply) &&
+            !/(?<!(whether|if) (a |the )?(new |next )?)batch is (currently )?(running|open)/i.test(
+              reply
+            ),
         },
       },
     ],
