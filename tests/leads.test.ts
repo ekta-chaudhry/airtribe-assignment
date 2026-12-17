@@ -561,6 +561,32 @@ describe("choices for a screen to offer", () => {
     expect(reply.choices).toEqual(["Data Analytics", "Product Management"]);
   });
 
+  it("are shown to the LLM after the reply that offered them, so a click reads as an answer", async () => {
+    const chat = await newChat();
+    await turn(chat, "how can I join?", {
+      needs: ["interested_in_program"],
+      reply: "Our team calls the people who want to join.",
+    });
+    const { requests } = await turn(
+      chat,
+      "Data Analytics",
+      { wantsProgram: "Data Analytics", reply: "" },
+      { reply: "Could you share your name and email?" }
+    );
+    const read = (request: (typeof requests)[number]) =>
+      request.messages.slice(1).map(({ role, content }) => [role, content]);
+    for (const request of requests) {
+      expect(read(request).slice(0, 3)).toEqual([
+        ["user", "how can I join?"],
+        ["assistant", "Our team calls the people who want to join."],
+        [
+          "system",
+          'Under that reply, the screen offered these buttons: "Data Analytics", "Product Management".',
+        ],
+      ]);
+    }
+  });
+
   it("don't come when the program they want is already known", async () => {
     const chat = await newChat();
     await turn(chat, "I want to join data analytics", {

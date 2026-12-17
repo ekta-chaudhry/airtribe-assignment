@@ -1,8 +1,9 @@
 import { z } from "zod";
-import type { AskLlm, LlmRequest } from "@/llm";
+import type { AskLlm } from "@/llm";
 import { phoneToCall } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { nextCallTimes, timeInIndia } from "./call-times";
+import { chatForTheLlm } from "./chat-history";
 import { isHindi, NO_GENDER } from "./hindi";
 import { programsForACall, type Situation } from "./situation";
 
@@ -195,12 +196,8 @@ export function understand(llm: AskLlm, situation: Situation) {
   });
   // A blank draft is fine here: only after saving does our code know whether
   // the draft is sent or the second call writes the reply.
-  const chat: LlmRequest<unknown>["messages"] = situation.history.map(
-    ({ sender, text }) => ({
-      role: sender === "bot" ? "assistant" : "user",
-      content: text,
-    })
-  );
+  const chat = chatForTheLlm(situation.history);
+  // The new messages are last, after any note about buttons.
   // Without this line, the LLM fills in what older messages said once more.
   const older = chat.length - situation.unanswered.length;
   if (older > 0) {

@@ -5,6 +5,7 @@ import { sayCallTimes } from "./call-times";
 import type { Missing } from "./create-lead";
 import type { Done } from "./save";
 import type { Situation } from "./situation";
+import { chatForTheLlm } from "./chat-history";
 import { NO_GENDER } from "./hindi";
 import { readBack } from "./read-back";
 
@@ -41,10 +42,7 @@ export async function writeReply(
       role: "system",
       content: instructions(situation, done, answers, language),
     },
-    ...history.map(({ sender, text }) => ({
-      role: sender === "bot" ? ("assistant" as const) : ("user" as const),
-      content: text,
-    })),
+    ...chatForTheLlm(history),
   ];
   const written = await llm.fillIn({ purpose: "write_reply", messages, form });
   if (written.ok) return { ok: true, reply: written.value.reply };
