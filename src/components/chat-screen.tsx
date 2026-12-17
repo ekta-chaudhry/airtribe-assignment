@@ -61,6 +61,31 @@ export function ChatScreen({
     if (isNarrow()) setView("panel");
   }
 
+  /** Brings a reply's bot message into view, up or down the chat. */
+  function showInChat(decisionId: number | null) {
+    const message = chat.messages
+      .filter((m) => m.sender === "bot" && m.decisionId === decisionId)
+      .at(-1);
+    const target = message && document.getElementById(`message-${message.id}`);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target?.scrollIntoView({
+      block: "nearest",
+      behavior: still ? "auto" : "smooth",
+    });
+  }
+
+  // Stepping through replies in the panel moves the chat along with it.
+  function chooseInPanel(decisionId: number) {
+    setChosen(decisionId);
+    showInChat(decisionId);
+  }
+
+  function backToChat() {
+    setView("chat");
+    // Once the chat is shown again, at the reply they last looked at.
+    requestAnimationFrame(() => showInChat(selected));
+  }
+
   async function sendNow(message: string) {
     if (!canWrite) return;
     // In the box until it is saved, so a failed one can be sent again.
@@ -163,7 +188,7 @@ export function ChatScreen({
           ) : null}
           <button
             type="button"
-            onClick={() => setView("chat")}
+            onClick={backToChat}
             className="flex h-11 items-center gap-1 rounded-control px-2 font-semibold hover:bg-bubble"
           >
             <Icon name="back" /> Back to the chat
@@ -171,7 +196,11 @@ export function ChatScreen({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <TeamPanel chat={chat} />
-          <ReplyPanel chat={chat} selected={selected} onSelect={setChosen} />
+          <ReplyPanel
+            chat={chat}
+            selected={selected}
+            onSelect={chooseInPanel}
+          />
         </div>
         <WholeChat chat={chat} />
       </aside>
