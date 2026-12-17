@@ -136,6 +136,8 @@ export function Messages({
                 : (decision?.error ?? null)
               : null;
             const number = botNumber.get(message.id)!;
+            const isSelected =
+              !failed && decision !== undefined && selected === decision.id;
             return (
               <li
                 key={message.id}
@@ -149,10 +151,10 @@ export function Messages({
                   className={cn(
                     "relative max-w-[min(34rem,90%)] rounded-bubble px-3.5 py-2 text-base",
                     failed ? "border-2 border-red bg-white" : "bg-bubble",
-                    endsRun && !failed && "tail-left rounded-bl-none",
-                    selected === message.decisionId &&
-                      !failed &&
-                      "ring-2 ring-ink ring-offset-0"
+                    // An outline can't follow the tail, so an outlined bubble has none.
+                    isSelected
+                      ? "ring-2 ring-ink ring-offset-0"
+                      : endsRun && !failed && "tail-left rounded-bl-none"
                   )}
                 >
                   <span className="sr-only">The bot wrote: </span>
