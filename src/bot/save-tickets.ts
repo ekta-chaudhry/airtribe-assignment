@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ticketMessages, tickets } from "@/db/schema";
 import { ticketNumber } from "@/ticket-number";
 import type { Decision } from "./decide";
@@ -7,7 +7,8 @@ import type { Transaction } from "./turn";
 
 export type TicketResult = {
   number: string;
-  status: "created" | "updated";
+  /** Reopened: a new fact from them opened a ticket the team had closed. */
+  status: "created" | "updated" | "reopened";
   summary: string;
 };
 
@@ -21,8 +22,15 @@ export async function saveTickets(
   for (const { ticketId, category, summary, messageIds } of decision.tickets) {
     const told = { category, summary };
     let id = ticketId;
+    const wasClosed =
+      known.find((ticket) => ticket.id === id)?.closedAt != null;
+    const reopens = wasClosed && messageIds.length > 0;
     if (id) {
-      await tx.update(tickets).set(told).where(eq(tickets.id, id));
+      const reopened = { closedAt: null, reopenedAt: sql`now()` };
+      await tx
+        .update(tickets)
+        .set(reopens ? { ...told, ...reopened } : told)
+        .where(eq(tickets.id, id));
     } else {
       const [created] = await tx
         .insert(tickets)
@@ -45,7 +53,7 @@ export async function saveTickets(
       !createdBy || unanswered.some((message) => message.id === createdBy);
     results.push({
       number: ticketNumber(id),
-      status: isNews ? "created" : "updated",
+      status: isNews ? "created" : reopens ? "reopened" : "updated",
       summary,
     });
   }

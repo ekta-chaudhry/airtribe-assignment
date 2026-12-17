@@ -1,4 +1,13 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import { ticketNumber } from "@/ticket-number";
 import { getDb } from ".";
 import {
@@ -24,6 +33,8 @@ export async function listTickets() {
       summary: tickets.summary,
       wasEnrolled: tickets.wasEnrolled,
       enrolledWith: tickets.enrolledWith,
+      closedAt: tickets.closedAt,
+      reopenedAt: tickets.reopenedAt,
       name: contacts.name,
       phone: contacts.phone,
       program: programs.name,
@@ -52,11 +63,36 @@ export async function listTickets() {
       )
     )
     .orderBy(asc(messages.position));
-  return found.map(({ id, ...ticket }) => ({
-    number: ticketNumber(id),
+  return found.map((ticket) => ({
+    number: ticketNumber(ticket.id),
     ...ticket,
     messages: words
-      .filter(({ ticketId }) => ticketId === id)
+      .filter(({ ticketId }) => ticketId === ticket.id)
       .map(({ id, text }) => ({ id, text })),
   }));
+}
+
+/**
+ * Closes a ticket, or opens it again and notes when. A ticket already that way
+ * stays as it is. False if there is no such ticket.
+ */
+export async function setTicketClosed(id: number, closed: boolean) {
+  const db = getDb();
+  const changed = await db
+    .update(tickets)
+    .set(
+      closed
+        ? { closedAt: sql`now()` }
+        : { closedAt: null, reopenedAt: sql`now()` }
+    )
+    .where(
+      and(
+        eq(tickets.id, id),
+        closed ? isNull(tickets.closedAt) : isNotNull(tickets.closedAt)
+      )
+    )
+    .returning({ id: tickets.id });
+  if (changed.length > 0) return true;
+  const found = await db.query.tickets.findFirst({ where: eq(tickets.id, id) });
+  return found !== undefined;
 }

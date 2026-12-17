@@ -227,6 +227,10 @@ export const tickets = pgTable(
     wasEnrolled: boolean("was_enrolled").notNull(),
     /** The number or email they say they enrolled with. Nobody has checked it. */
     enrolledWith: text("enrolled_with"),
+    /** When the team closed it. Empty while it is open. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** When it was last opened again, by the team or by a new fact from the person. */
+    reopenedAt: timestamp("reopened_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [

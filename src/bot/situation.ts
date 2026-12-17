@@ -71,6 +71,8 @@ export async function loadSituation(conversationId: number) {
           category: tickets.category,
           summary: tickets.summary,
           enrolledWith: tickets.enrolledWith,
+          /** When the team closed it. Empty while it is open. */
+          closedAt: tickets.closedAt,
           /** Every message on it. */
           messageIds: sql<string[]>`json_agg(${ticketMessages.messageId})`,
         })

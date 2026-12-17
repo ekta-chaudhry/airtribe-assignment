@@ -13,7 +13,7 @@ import {
 import { migrateDatabase } from "../src/db/migrate";
 import { listLeads } from "../src/db/leads";
 import { nudgeFor, sendNudge } from "../src/db/nudges";
-import { listTickets } from "../src/db/tickets";
+import { listTickets, setTicketClosed } from "../src/db/tickets";
 import { contacts, conversations, llmCalls, programs } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { openRouter } from "../src/llm";
@@ -67,11 +67,12 @@ async function main() {
     const { conversationId } = chat;
     if (nudgedAbout) await nudge(chat, nudgedAbout);
 
-    for (const { says, checks } of turns) {
+    for (const { says, checks, teamClosesTickets } of turns) {
       if ((await spent()).costUsd >= limit) {
         await getDb().$client.end();
         return stop(`Stopped: the $${limit} limit is used up`);
       }
+      if (teamClosesTickets) await closeTickets(conversationId);
       for (const text of [says].flat()) {
         await saveMessage({ id: randomUUID(), conversationId, text });
       }
@@ -154,6 +155,15 @@ async function nudge(
   const sent = await sendNudge({ contactId }, allowed.text);
   if (!sent?.ok) throw new Error(`Can't nudge: ${sent?.reason}`);
   console.log(`Team:   ${allowed.text}`);
+}
+
+/** The team closes every open ticket of the chat, as the Close button does. */
+async function closeTickets(conversationId: number) {
+  for (const ticket of await listTickets()) {
+    if (ticket.conversationId !== conversationId || ticket.closedAt) continue;
+    await setTicketClosed(ticket.id, true);
+    console.log(`Team:   closed ${ticket.number}`);
+  }
 }
 
 /** A timeout may still be billed, so it counts as $0.001: more than a call costs. */

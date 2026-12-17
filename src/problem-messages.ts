@@ -56,6 +56,8 @@ export const PROBLEMS = {
   nudge_invalid: [400, `Write a message of up to ${NUDGE_LIMIT} characters.`],
   contact_not_found: [404, "This person doesn't exist."],
   nudge_blocked: [409, "This person can't be nudged."],
+  ticket_change_invalid: [400, "Say whether the ticket is closed."],
+  ticket_not_found: [404, "This ticket doesn't exist."],
 } as const satisfies Record<string, [status: number, message: string]>;
 
 export type ProblemCode = keyof typeof PROBLEMS;
