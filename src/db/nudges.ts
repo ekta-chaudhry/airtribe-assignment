@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, exists, isNotNull, sql } from "drizzle-orm";
-import { NUDGE_LIMIT } from "@/limits";
 import { getDb } from ".";
 import {
   contacts,
@@ -59,9 +58,6 @@ export async function nudgeFor(contactId: number) {
  * record, never from the text. Returns why not, if they can't be nudged.
  */
 export async function sendNudge(contactId: number, text: string) {
-  if (text.trim() === "" || text.length > NUDGE_LIMIT) {
-    throw new Error(`A nudge needs 1 to ${NUDGE_LIMIT} characters`);
-  }
   return getDb().transaction(async (tx) => {
     // Two nudges sent at once wait here for each other, so only one is sent.
     const found = await check(tx, contactId, { lock: true });

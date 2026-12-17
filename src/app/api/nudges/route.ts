@@ -17,11 +17,7 @@ export async function POST(request: Request) {
   if (!sent) return problem("contact_not_found");
   if (!sent.ok) {
     const { reason } = sent;
-    const message = NUDGE_BLOCKED[reason];
-    return Response.json(
-      { error: { code: "nudge_blocked", reason, message } },
-      { status: 409 }
-    );
+    return problem("nudge_blocked", { reason, message: NUDGE_BLOCKED[reason] });
   }
   return Response.json({ conversationId: sent.conversationId });
 }
