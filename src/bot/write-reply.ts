@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AskLlm, LlmRequest } from "@/llm";
+import type { AskLlm, LlmFailure, LlmRequest } from "@/llm";
 import { ticketNumber } from "@/ticket-number";
 import { sayCallTimes } from "./call-times";
 import type { Missing } from "./create-lead";
@@ -10,14 +10,16 @@ import { readBack } from "./read-back";
 
 /**
  * The second LLM call (ADR 0002). It knows what our code did, so it can say so.
- * If it fails, or leaves out a fact, a fixed sentence states the result.
+ * If it fails, or leaves out a fact, a fixed sentence states the result. It
+ * also writes the reply when the draft is blank: then, if nothing happened, it
+ * has no fixed sentence, and the failure stands.
  */
 export async function writeReply(
   llm: AskLlm,
   { history, now, tickets, earlierTickets }: Situation,
   done: Done,
   { answers, language }: { answers: string | null; language: string }
-): Promise<string> {
+): Promise<{ ok: true; reply: string } | { ok: false; reason: LlmFailure }> {
   const numbers = [
     ...[...tickets, ...earlierTickets].map(({ id }) => ticketNumber(id)),
     ...done.tickets.map(({ number }) => number),
@@ -41,7 +43,9 @@ export async function writeReply(
     })),
   ];
   const written = await llm.fillIn({ purpose: "write_reply", messages, form });
-  return written.ok ? written.value.reply : fixedReply(done, now);
+  if (written.ok) return { ok: true, reply: written.value.reply };
+  const fixed = fixedReply(done, now);
+  return fixed ? { ok: true, reply: fixed } : written;
 }
 
 const MAX_LANGUAGE = 40;
@@ -85,7 +89,8 @@ function instructions(
   const parts = [
     `You are the chat bot of a company that runs live, cohort-based programs. Our system has just handled this person's new messages. Write one reply with everything below, in this order.`,
     answers && `# First, your answer to what they asked\n${answers}`,
-    `# ${answers ? "Then tell" : "Tell"} them what happened\n${list(happened.map(({ forTheLlm }) => forTheLlm))}`,
+    happened.length > 0 &&
+      `# ${answers ? "Then tell" : "Tell"} them what happened\n${list(happened.map(({ forTheLlm }) => forTheLlm))}`,
     asks.length > 0
       ? `# Then ask\n${list(asks.map(({ forTheLlm }) => forTheLlm))}`
       : `# Then stop\nAsk and offer nothing.`,

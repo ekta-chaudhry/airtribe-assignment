@@ -3,7 +3,6 @@ import type { AskLlm, LlmRequest } from "@/llm";
 import { phoneToCall } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { nextCallTimes, timeInIndia } from "./call-times";
-import { decide } from "./decide";
 import { isHindi, NO_GENDER } from "./hindi";
 import { programsForACall, type Situation } from "./situation";
 
@@ -69,141 +68,133 @@ export function understand(llm: AskLlm, situation: Situation) {
   const numbers = situation.tickets.map(({ id }) => ticketNumber(id));
   const given = (what: string) =>
     z.string().nullable().describe(`${what} Null if they didn't give it.`);
-  const form = z
-    .object({
-      needs: z
-        .array(z.enum(needs))
-        .describe(
-          "Everything their new messages are about. problem is anything that belongs in issues, or a question or news about a ticket. small_talk is thanks, bye, no, maybe later, or an ok that isn't a yes to your question. A detail they give counts under the need it serves, and the number or email they enrolled with under problem."
-        ),
-      issues: z
-        .array(
-          z.object({
-            ticket: z
-              .enum(
-                numbers.length > 0 ? ["new", "not_sure", ...numbers] : ["new"]
-              )
-              .describe(
-                numbers.length > 0
-                  ? "The ticket in this chat about this same problem. new if none is: the recording of another class is another problem. not_sure if you can't tell."
-                  : "Always new: there are no tickets in this chat yet."
-              ),
-            category: z.enum(categories),
-            summary: z
-              .string()
-              .refine((text) => text.trim() !== "", "The summary is blank")
-              .describe(
-                "One short English sentence for the support team: what is broken or needed, with the facts that help to solve it, and a date like 15 Dec instead of 'yesterday'. If they don't say that, only what they said. If it has a ticket, keep the facts from there, and add that it is solved if they say so."
-              ),
-            saysWhatIsBroken: z
-              .boolean()
-              .describe(
-                "True if they or their ticket say what is broken or needed, such as 'can't log in', 'payment failed', 'I want a refund' or 'when is my next class'. False for only 'it's not working' or 'I want to talk to a person', if no ticket of theirs explains it."
-              ),
-          })
-        )
-        .describe(
-          "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, the number or email they enrolled with, or that a ticket from an earlier chat is solved."
-        ),
-      enrolledWith: given(
-        "The phone number or email they say they enrolled or paid with. If they say it was the number they write from, their phone."
+  const form = z.object({
+    needs: z
+      .array(z.enum(needs))
+      .describe(
+        "Everything their new messages are about. problem is anything that belongs in issues, or a question or news about a ticket. small_talk is thanks, bye, no, maybe later, or an ok that isn't a yes to your question. A detail they give counts under the need it serves, and the number or email they enrolled with under problem."
       ),
-      programs: z
-        .array(z.enum(programNames))
-        .describe(
-          "The programs that their new messages name, ask about or say they want to join, and one that you suggest to them now. Empty if none, or if they only ask which programs there are."
-        ),
-      missingFact: z
-        .string()
-        .nullable()
-        .describe(
-          "The fact about a program that they asked for and you don't know, in a few words, like 'class size'. Null if there is none, or if it is about their own cohort."
-        ),
-      wantsProgram: z
-        .enum(programNames)
-        .nullable()
-        .describe(
-          "The program that their new messages say they want to join, or want a call about before they join, also when they ask how to join it, say yes to a call, or answer your question about a call with a detail such as their name. Null if they only ask about it, only name it without you asking which one they want, name several, ask for someone else, want a call about a problem, or want to get into a class they say they enrolled in or paid for."
-        ),
-      details: z
-        .object({
-          name: given("Their own name."),
-          email: given(
-            "Their own email, exactly as they wrote it, even if it looks wrong."
-          ),
-          phone: given(
-            "Their own phone number, exactly as they wrote it, even if it looks wrong."
-          ),
-          yearsOfExperience: z
-            .number()
-            .nullable()
-            .describe("A fresher or student has 0. Null if they didn't say."),
-          currentRole: given(
-            "Their job, or what they are instead, such as 'Student', 'Final-year student' or 'Fresher'."
-          ),
+    issues: z
+      .array(
+        z.object({
+          ticket: z
+            .enum(
+              numbers.length > 0 ? ["new", "not_sure", ...numbers] : ["new"]
+            )
+            .describe(
+              numbers.length > 0
+                ? "The ticket in this chat about this same problem. new if none is: the recording of another class is another problem. not_sure if you can't tell."
+                : "Always new: there are no tickets in this chat yet."
+            ),
+          category: z.enum(categories),
+          summary: z
+            .string()
+            .refine((text) => text.trim() !== "", "The summary is blank")
+            .describe(
+              "One short English sentence for the support team: what is broken or needed, with the facts that help to solve it, and a date like 15 Dec instead of 'yesterday'. If they don't say that, only what they said. If it has a ticket, keep the facts from there, and add that it is solved if they say so."
+            ),
+          saysWhatIsBroken: z
+            .boolean()
+            .describe(
+              "True if they or their ticket say what is broken or needed, such as 'can't log in', 'payment failed', 'I want a refund' or 'when is my next class'. False for only 'it's not working' or 'I want to talk to a person', if no ticket of theirs explains it."
+            ),
         })
-        .describe(
-          "What their new messages tell about themselves, never about someone else they write for. The email and phone are ones to contact them on, not ones they only enrolled or paid with."
-        ),
-      noLongerInterested: z
-        .boolean()
-        .describe(
-          "True if they now say they don't want to join, or don't want a call. False if they only put it off, change the program, or say no to a question about something else."
-        ),
-      optsOut: z
-        .boolean()
-        .describe(
-          "True if they ask not to be called or contacted, or if the team already has their details and they no longer want its call. False for 'maybe later', a no to your offer of a call, or a change of program."
-        ),
-      callTime: given(
-        `When they want to be called, with a real date. "${nextCallTimes(situation.now).join('" or "')}" if they choose one of these. Else in the same style, like "Fri 18 Dec, 3 PM" or "Any time".`
+      )
+      .describe(
+        "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, the number or email they enrolled with, or that a ticket from an earlier chat is solved."
       ),
-      declinesCall: z
-        .boolean()
-        .describe(
-          "True if they say no or 'maybe later' to a call, to joining, or to giving their details for it."
+    enrolledWith: given(
+      "The phone number or email they say they enrolled or paid with. If they say it was the number they write from, their phone."
+    ),
+    programs: z
+      .array(z.enum(programNames))
+      .describe(
+        "The programs that their new messages name, ask about or say they want to join, and one that you suggest to them now. Empty if none, or if they only ask which programs there are."
+      ),
+    missingFact: z
+      .string()
+      .nullable()
+      .describe(
+        "The fact about a program that they asked for and you don't know, in a few words, like 'class size'. Null if there is none, or if it is about their own cohort."
+      ),
+    wantsProgram: z
+      .enum(programNames)
+      .nullable()
+      .describe(
+        "The program that their new messages say they want to join, or want a call about before they join, also when they ask how to join it, say yes to a call, or answer your question about a call with a detail such as their name. Null if they only ask about it, only name it without you asking which one they want, name several, ask for someone else, want a call about a problem, or want to get into a class they say they enrolled in or paid for."
+      ),
+    details: z
+      .object({
+        name: given("Their own name."),
+        email: given(
+          "Their own email, exactly as they wrote it, even if it looks wrong."
         ),
-      language: z
-        .string()
-        .describe(
-          "The language of your reply, such as 'English', 'Hindi' or 'Hindi in English letters': the one they write in now. If their new messages are only a number, name, email, job, time, or a word like ok, yes or thanks, the one they wrote in before, or else English."
+        phone: given(
+          "Their own phone number, exactly as they wrote it, even if it looks wrong."
         ),
-      introduction: z
-        .string()
-        .nullable()
-        .describe(
-          "The start of your reply: who you are. Null unless this is your first reply."
+        yearsOfExperience: z
+          .number()
+          .nullable()
+          .describe("A fresher or student has 0. Null if they didn't say."),
+        currentRole: given(
+          "Their job, or what they are instead, such as 'Student', 'Final-year student' or 'Fresher'."
         ),
-      answers: z
-        .string()
-        .nullable()
-        .describe(
-          "The next part of your reply: only the answers to what they ask, with the name of the program they are about. Only naming a program asks for an overview of it. A program you suggest goes here, and asking for a person or for someone else counts too. Saying that they want to join, giving details or reporting a problem asks nothing. Thanks, kind words and your own questions go in next. Null if they ask nothing."
-        ),
-      next: z
-        .string()
-        .nullable()
-        .describe(
-          "The part right after the answers: what you say or ask next. Null if the parts before it are enough."
-        ),
-      asksWhichProgram: z
-        .boolean()
-        .describe("True if next asks which program they want or mean."),
-      detailsQuestion: z
-        .string()
-        .describe(
-          "One separate sentence that asks for the next details we need to call them about a program. Our system adds it to the end of your reply, or leaves it out. Empty only if the chat isn't about any program yet."
-        ),
-    })
-    // The LLM never sees this rule: it isn't part of the form we send.
-    .refine((filled) => {
-      const { introduction, answers, next } = filled;
-      const intro = situation.isFirstReply ? introduction : null;
-      if (joined(intro, answers, next) !== "") return true;
-      // The question alone is a reply too, if our code is going to send it.
-      const { detailsQuestion, vagueIssue } = decide(filled, situation);
-      return detailsQuestion !== null && vagueIssue === null;
-    }, "The reply is blank");
+      })
+      .describe(
+        "What their new messages tell about themselves, never about someone else they write for. The email and phone are ones to contact them on, not ones they only enrolled or paid with."
+      ),
+    noLongerInterested: z
+      .boolean()
+      .describe(
+        "True if they now say they don't want to join, or don't want a call. False if they only put it off, change the program, or say no to a question about something else."
+      ),
+    optsOut: z
+      .boolean()
+      .describe(
+        "True if they ask not to be called or contacted, or if the team already has their details and they no longer want its call. False for 'maybe later', a no to your offer of a call, or a change of program."
+      ),
+    callTime: given(
+      `When they want to be called, with a real date. "${nextCallTimes(situation.now).join('" or "')}" if they choose one of these. Else in the same style, like "Fri 18 Dec, 3 PM" or "Any time".`
+    ),
+    declinesCall: z
+      .boolean()
+      .describe(
+        "True if they say no or 'maybe later' to a call, to joining, or to giving their details for it."
+      ),
+    language: z
+      .string()
+      .describe(
+        "The language of your reply, such as 'English', 'Hindi' or 'Hindi in English letters': the one they write in now. If their new messages are only a number, name, email, job, time, or a word like ok, yes or thanks, the one they wrote in before, or else English."
+      ),
+    introduction: z
+      .string()
+      .nullable()
+      .describe(
+        "The start of your reply: who you are. Null unless this is your first reply."
+      ),
+    answers: z
+      .string()
+      .nullable()
+      .describe(
+        "The next part of your reply: only the answers to what they ask, with the name of the program they are about. Only naming a program asks for an overview of it. A program you suggest goes here, and asking for a person or for someone else counts too. Saying that they want to join, giving details or reporting a problem asks nothing. Thanks, kind words and your own questions go in next. Null if they ask nothing."
+      ),
+    next: z
+      .string()
+      .nullable()
+      .describe(
+        "The part right after the answers: what you say or ask next. Null if the parts before it are enough."
+      ),
+    asksWhichProgram: z
+      .boolean()
+      .describe("True if next asks which program they want or mean."),
+    detailsQuestion: z
+      .string()
+      .describe(
+        "One separate sentence that asks for the next details we need to call them about a program. Our system adds it to the end of your reply, or leaves it out. Empty only if the chat isn't about any program yet."
+      ),
+  });
+  // A blank draft is fine here: only after saving does our code know whether
+  // the draft is sent or the second call writes the reply.
   const chat: LlmRequest<unknown>["messages"] = situation.history.map(
     ({ sender, text }) => ({
       role: sender === "bot" ? "assistant" : "user",

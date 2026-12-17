@@ -93,12 +93,9 @@ export async function replyTo(
         )
       );
 
-  // No transaction is open during an LLM call, and each one saves only if it
-  // is still this reply's turn.
-  const result = await understand(limitedLlm, situation);
-  if (!result.ok) {
-    const { reason } = result;
-    return db.transaction(async (tx): Promise<ReplyResult> => {
+  /** Nothing to send: the messages stay unanswered, unless asking again can't help. */
+  const fail = (reason: LlmFailure) =>
+    db.transaction(async (tx): Promise<ReplyResult> => {
       if (!(await endTurn(tx, turn))) return { status: "busy" };
       if (reason === "declined") {
         // Sending it again wouldn't help, so this counts as an answer.
@@ -117,23 +114,29 @@ export async function replyTo(
       }
       return { status: "failed", reason };
     });
-  }
+
+  // No transaction is open during an LLM call, and each one saves only if it
+  // is still this reply's turn.
+  const result = await understand(limitedLlm, situation);
+  if (!result.ok) return fail(result.reason);
 
   const { introduction, answers, next, language, ...understood } = result.value;
   const decision = decide(understood, situation);
 
-  const finish = async (
-    tx: Transaction,
-    done: Done,
-    body: string | null
-  ): Promise<ReplyResult> => {
-    if (!(await endTurn(tx, turn))) return { status: "busy" };
-    // Our code adds these two, so what it saves as asked is in the reply.
-    const reply = joined(
+  /** Our code adds these two, so what it saves as asked is in the reply. */
+  const withOurParts = (done: Done, body: string | null) =>
+    joined(
       situation.isFirstReply ? introduction : null,
       body,
       done.addsDetailsQuestion ? decision.detailsQuestion : null
     );
+
+  const finish = async (
+    tx: Transaction,
+    done: Done,
+    reply: string
+  ): Promise<ReplyResult> => {
+    if (!(await endTurn(tx, turn))) return { status: "busy" };
     await log(tx, { outcome: "replied" });
     // Saved with the reply that asks, so a question nobody saw isn't counted.
     await tx
@@ -163,19 +166,24 @@ export async function replyTo(
     const done = await save(tx, situation, decision);
     await log(tx, { understood, done });
     // The draft was written before our code acted, so it can't state a result.
-    // Only its answers still hold.
-    if (changesTheReply(done)) return { done };
-    return { result: await finish(tx, done, joined(answers, next)) };
+    // Only its answers still hold. A blank draft is written by the second call.
+    const draft = withOurParts(done, joined(answers, next));
+    if (changesTheReply(done) || draft === "") return { done };
+    return { result: await finish(tx, done, draft) };
   });
   if (saved.result) return saved.result;
 
   // If this server stops here, the messages are still unanswered. The next
   // reply covers them, and knows what is already saved.
-  const reply = await writeReply(limitedLlm, situation, saved.done, {
+  const written = await writeReply(limitedLlm, situation, saved.done, {
     answers,
     language,
   });
-  return db.transaction((tx) => finish(tx, saved.done, reply));
+  if (!written.ok) return fail(written.reason);
+  const { done } = saved;
+  return db.transaction((tx) =>
+    finish(tx, done, withOurParts(done, written.reply))
+  );
 }
 
 /** The only message a failed decision writes is the sorry one. */
