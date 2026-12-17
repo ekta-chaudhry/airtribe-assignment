@@ -128,7 +128,7 @@ async function check(db: Db | Transaction, targets: NudgeTarget[]) {
     db
       .select({
         contactId: conversations.contactId,
-        last: lastProgramId,
+        latestProgramId: lastProgramId,
         lastProgramId: conversations.lastProgramId,
         programId: conversations.programId,
       })
@@ -151,7 +151,7 @@ async function check(db: Db | Transaction, targets: NudgeTarget[]) {
       return blocked("unanswered");
     }
     const chat = chats.find((row) => row.contactId === contactId);
-    const wanted = chosen ?? chat?.last;
+    const wanted = chosen ?? chat?.latestProgramId;
     const wasMentioned =
       chat !== undefined &&
       (chat.lastProgramId === wanted || chat.programId === wanted);

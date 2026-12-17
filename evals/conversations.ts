@@ -35,8 +35,8 @@ export type EvalConversation = {
    */
   phone?: string;
   /**
-   * The team nudges them about this program first, in a new chat, as if they
-   * had asked about it in an earlier one. The turns answer the nudge.
+   * The team nudges them about this program first, as if they had asked about
+   * it earlier in their chat. The turns answer the nudge.
    */
   nudgedAbout?: string;
   turns: Turn[];

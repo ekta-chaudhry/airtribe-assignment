@@ -46,6 +46,7 @@ export async function startConversation(writtenPhone: string) {
 
 /** The id of the contact's one chat, made the first time it's needed. */
 export async function chatOf(tx: Db | Transaction, contactId: number) {
+  // Updating contact_id to itself makes Postgres return the existing row too.
   const [conversation] = await tx
     .insert(conversations)
     .values({ contactId })
@@ -166,7 +167,6 @@ export async function readConversation(id: number) {
           contactId: conversations.contactId,
           createdAt: conversations.createdAt,
           asked: conversations.asked,
-          nudgedAt: conversations.nudgedAt,
           wantsProgram: wanted.name,
           phone: contacts.phone,
           name: contacts.name,

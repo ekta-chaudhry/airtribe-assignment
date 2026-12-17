@@ -104,6 +104,9 @@ export const conversations = pgTable(
     createdAt: createdAt(),
   },
   (table) => [
+    // The unique contact_id makes this redundant. Drop it once the version
+    // that ran before one chat per person is gone (migrations only add).
+    index("conversations_contact_id_idx").on(table.contactId),
     index("conversations_program_id_idx").on(table.programId),
     index("conversations_last_program_id_idx").on(table.lastProgramId),
     check(

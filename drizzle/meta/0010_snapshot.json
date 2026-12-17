@@ -1,5 +1,5 @@
 {
-  "id": "b72ce528-51c8-4de6-9646-b4aa97a8dd85",
+  "id": "bf9ae445-1fab-4057-a168-518307cb3b48",
   "prevId": "441f19c3-7862-4770-a99b-477e410d9043",
   "version": "7",
   "dialect": "postgresql",
@@ -230,6 +230,21 @@
         }
       },
       "indexes": {
+        "conversations_contact_id_idx": {
+          "name": "conversations_contact_id_idx",
+          "columns": [
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "conversations_program_id_idx": {
           "name": "conversations_program_id_idx",
           "columns": [

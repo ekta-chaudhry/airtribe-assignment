@@ -2,7 +2,7 @@
 
 Name, email, years of experience and current role are saved once, on the contact, as soon as the person gives each one. What the chat is about (the program they want, the issue they have) is saved on the conversation. A lead only links a contact to a program, and is created when no detail is missing.
 
-This lets any later chat, or a nudge, reuse what the person already told us, and a correction is one change in one place.
+This lets a later visit, or a nudge, reuse what the person already told us, and a correction is one change in one place.
 
 ## Considered options
 
