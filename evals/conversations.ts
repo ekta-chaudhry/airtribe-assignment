@@ -1413,6 +1413,13 @@ export const evalConversations: EvalConversation[] = [
           "asks for two details at most": (_, reply) => asksTwoAtMost(reply),
         },
       },
+      {
+        says: "i'm a data analyst. oh wait, i spelled my name wrong",
+        checks: {
+          "asks for the right name": (_, reply) =>
+            /name/i.test(reply) && questionsIn(reply) >= 1,
+        },
+      },
     ],
   },
   {

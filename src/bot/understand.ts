@@ -286,12 +286,11 @@ function instructions(situation: Situation) {
 
 # What to say or ask next
 - After an answer about a program, leave next null, unless another rule here gives you something to say or ask.
-- Ask for missing details and offer a call only in detailsQuestion, never in answers or next.
+- Ask for missing details and offer a call only in detailsQuestion, never in answers or next. The one exception: if they say a detail about them is wrong but not what is right, ask only for the right one, with the same words in next and in detailsQuestion, because our system sends one of the two.
 - Someone who wants to join, or who answers detailsQuestion with a yes or a detail, gets a call from the team, but only once no detail is missing. Before that, never say that the team will call them or has their details. If the chat doesn't show which program, or they name several, ask which one, unless they want help to choose. Else leave next null, because detailsQuestion asks for the rest.
 - If someone who wants to join refuses to give a detail, say that the team needs it to call them, and that they can send it any time. If you already said that, don't mention the detail again. Either way, ask for no other details, unless they ask to go on.
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
-- If they say a detail about them is wrong but not what is right, ask for the right one.
 - If they have a problem, say a few kind words, and a short sorry if they are upset. The support team handles it, so give no advice.
 - If a ticket from an earlier chat is solved, say you are glad, but that you can't change that ticket here.
 - If they only say thanks, bye, no, maybe later, or an ok that isn't a yes to your question, write one short friendly line and ask nothing. Do the same if they don't want to join or be called.
