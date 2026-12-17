@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { CreatedLead } from "@/bot/save";
 import { OLD_SORRY, SORRY } from "@/bot/fixed-replies";
 import type { Category } from "@/bot/understand";
+import { chatDay, clockTime, startsADay } from "@/india-time";
 import { problemMessage } from "@/problem-messages";
 import {
   nudgeDecisionIds,
@@ -66,6 +67,7 @@ export function Messages({
       })),
   ];
   const count = messages.length;
+  const now = new Date();
 
   // Opens at the message behind a lead or ticket, otherwise at the newest.
   useEffect(() => {
@@ -107,25 +109,49 @@ export function Messages({
         <ol className="flex flex-col">
           {messages.map((message, at) => {
             const next = messages[at + 1];
-            const endsRun = !next || next.sender !== message.sender;
+            // A new day starts a new run, as the day comes between them.
+            const endsRun =
+              !next ||
+              next.sender !== message.sender ||
+              startsADay(message.createdAt, next.createdAt);
             const isLast = at === messages.length - 1;
+            const day = startsADay(
+              messages[at - 1]?.createdAt,
+              message.createdAt
+            ) ? (
+              <li className="mb-4 flex justify-center">
+                {/* Today on the server can be Yesterday by the time it loads. */}
+                <span
+                  suppressHydrationWarning
+                  className="rounded-full bg-bubble px-3 py-1 text-[13px] font-semibold text-grey"
+                >
+                  {chatDay(message.createdAt, now)}
+                </span>
+              </li>
+            ) : null;
             if (message.sender === "contact") {
               return (
-                <li
-                  key={message.id}
-                  id={`message-${message.id}`}
-                  className={cn("flex justify-end", endsRun ? "mb-4" : "mb-1")}
-                >
-                  <p
+                <Fragment key={message.id}>
+                  {day}
+                  <li
+                    id={`message-${message.id}`}
                     className={cn(
-                      "relative max-w-[min(32rem,85%)] rounded-bubble bg-ink px-3.5 py-2 text-base whitespace-pre-wrap text-white",
-                      endsRun && "tail-right rounded-br-none"
+                      "flex justify-end",
+                      endsRun ? "mb-4" : "mb-1"
                     )}
                   >
-                    <span className="sr-only">They wrote: </span>
-                    {message.text}
-                  </p>
-                </li>
+                    <p
+                      className={cn(
+                        "relative max-w-[min(32rem,85%)] rounded-bubble bg-ink px-3.5 py-2 text-base whitespace-pre-wrap text-white",
+                        endsRun && "tail-right rounded-br-none"
+                      )}
+                    >
+                      <span className="sr-only">They wrote: </span>
+                      {message.text}
+                      <SentAt time={message.createdAt} tone="light" />
+                    </p>
+                  </li>
+                </Fragment>
               );
             }
             const decision = message.decisionId
@@ -147,93 +173,99 @@ export function Messages({
             const isNudge =
               message.decisionId !== null && nudgeIds.has(message.decisionId);
             return (
-              <li
-                key={message.id}
-                id={`message-${message.id}`}
-                className={cn(
-                  "flex flex-col items-start",
-                  endsRun ? "mb-4" : "mb-1"
-                )}
-              >
-                {isNudge ? (
-                  <p aria-hidden="true" className="mb-1 text-sm text-grey">
-                    Nudge from the team
-                  </p>
-                ) : null}
-                <div
+              <Fragment key={message.id}>
+                {day}
+                <li
+                  id={`message-${message.id}`}
                   className={cn(
-                    "relative max-w-[min(34rem,90%)] rounded-bubble px-3.5 py-2 text-base",
-                    failed ? "border-2 border-red bg-white" : "bg-bubble",
-                    isSelected && "ring-2 ring-ink ring-offset-0",
-                    endsRun && "rounded-bl-none"
+                    "flex flex-col items-start",
+                    endsRun ? "mb-4" : "mb-1"
                   )}
                 >
-                  {endsRun ? (
-                    <BotTail
-                      outline={failed ? "red" : isSelected ? "ink" : null}
-                    />
+                  {isNudge ? (
+                    <p aria-hidden="true" className="mb-1 text-sm text-grey">
+                      Nudge from the team
+                    </p>
                   ) : null}
-                  <span className="sr-only">
-                    {isNudge
-                      ? "The team wrote, as a nudge: "
-                      : "The bot wrote: "}
-                  </span>
-                  <BotText
-                    text={message.text}
-                    decision={decision}
-                    categories={categories}
-                    animate={!firstIds.has(message.id)}
-                  />
-                  {decision ? (
-                    <button
-                      type="button"
-                      aria-pressed={selected === decision.id}
-                      onClick={() => onSelect(decision.id)}
-                      className="absolute inset-0 cursor-pointer rounded-bubble focus-visible:outline-offset-2"
-                    >
-                      <span className="sr-only">
-                        How reply {number} was made
-                      </span>
-                    </button>
-                  ) : null}
-                </div>
-                {failed && (reason || isLast) ? (
                   <div
-                    role={firstIds.has(message.id) ? undefined : "alert"}
-                    className="mt-2 max-w-[34rem]"
+                    className={cn(
+                      "relative max-w-[min(34rem,90%)] rounded-bubble px-3.5 py-2 text-base",
+                      failed ? "border-2 border-red bg-white" : "bg-bubble",
+                      isSelected && "ring-2 ring-ink ring-offset-0",
+                      endsRun && "rounded-bl-none"
+                    )}
                   >
-                    {reason ? (
-                      <p className="text-[15px] text-grey">
-                        {problemMessage(reason)}
-                      </p>
+                    {endsRun ? (
+                      <BotTail
+                        outline={failed ? "red" : isSelected ? "ink" : null}
+                      />
                     ) : null}
-                    {isLast && canWrite && !replying ? (
-                      <Button
-                        variant="outline"
-                        size="small"
-                        className="mt-2"
-                        onClick={onAskAgain}
+                    <span className="sr-only">
+                      {isNudge
+                        ? "The team wrote, as a nudge: "
+                        : "The bot wrote: "}
+                    </span>
+                    <BotText
+                      text={message.text}
+                      decision={decision}
+                      categories={categories}
+                      animate={!firstIds.has(message.id)}
+                      sentAt={message.createdAt}
+                    />
+                    {decision ? (
+                      <button
+                        type="button"
+                        aria-pressed={selected === decision.id}
+                        onClick={() => onSelect(decision.id)}
+                        className="absolute inset-0 cursor-pointer rounded-bubble focus-visible:outline-offset-2"
                       >
-                        Ask again
-                      </Button>
+                        <span className="sr-only">
+                          How reply {number} was made
+                        </span>
+                      </button>
                     ) : null}
                   </div>
-                ) : null}
-                {isLast && canWrite && !replying && message.choices?.length ? (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {message.choices.map((choice) => (
-                      <Button
-                        key={choice}
-                        variant="outline"
-                        size="small"
-                        onClick={() => onSend(choice)}
-                      >
-                        {choice}
-                      </Button>
-                    ))}
-                  </div>
-                ) : null}
-              </li>
+                  {failed && (reason || isLast) ? (
+                    <div
+                      role={firstIds.has(message.id) ? undefined : "alert"}
+                      className="mt-2 max-w-[34rem]"
+                    >
+                      {reason ? (
+                        <p className="text-[15px] text-grey">
+                          {problemMessage(reason)}
+                        </p>
+                      ) : null}
+                      {isLast && canWrite && !replying ? (
+                        <Button
+                          variant="outline"
+                          size="small"
+                          className="mt-2"
+                          onClick={onAskAgain}
+                        >
+                          Ask again
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {isLast &&
+                  canWrite &&
+                  !replying &&
+                  message.choices?.length ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {message.choices.map((choice) => (
+                        <Button
+                          key={choice}
+                          variant="outline"
+                          size="small"
+                          onClick={() => onSend(choice)}
+                        >
+                          {choice}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : null}
+                </li>
+              </Fragment>
             );
           })}
         </ol>
@@ -263,11 +295,13 @@ function BotText({
   decision,
   categories,
   animate,
+  sentAt,
 }: {
   text: string;
   decision: ScreenDecision | undefined;
   categories: Map<string, Category>;
   animate: boolean;
+  sentAt: Date | string;
 }) {
   const done = decision?.done;
   const lead = done?.lead?.status === "created" ? done.lead : null;
@@ -276,6 +310,9 @@ function BotText({
     ({ status }) => status === "created"
   );
 
+  // The time sits in the last line of text, or under a card that ends the message.
+  const endsInCard = newTickets.length > 0 || (parts !== null && !parts.after);
+  const time = <SentAt time={sentAt} tone="dark" />;
   return (
     <>
       {parts ? (
@@ -285,11 +322,17 @@ function BotText({
           ) : null}
           <CallRequestCard lead={lead!} animate={animate} />
           {parts.after ? (
-            <p className="whitespace-pre-wrap">{parts.after}</p>
+            <p className="whitespace-pre-wrap">
+              {parts.after}
+              {endsInCard ? null : time}
+            </p>
           ) : null}
         </>
       ) : (
-        <p className="whitespace-pre-wrap">{text}</p>
+        <p className="whitespace-pre-wrap">
+          {text}
+          {endsInCard ? null : time}
+        </p>
       )}
       {newTickets.map(({ number }) => (
         <TicketCard
@@ -299,6 +342,42 @@ function BotText({
           animate={animate}
         />
       ))}
+      {endsInCard ? <SentAt time={sentAt} tone="dark" below /> : null}
+    </>
+  );
+}
+
+/**
+ * The time a message was sent, in India, at the bottom right of its bubble. In
+ * a line of text it keeps room for itself at the end of the line, so the text
+ * never runs under it; under a card it takes a line of its own.
+ */
+function SentAt({
+  time,
+  tone,
+  below = false,
+}: {
+  time: Date | string;
+  tone: "light" | "dark";
+  below?: boolean;
+}) {
+  const label = (
+    <time
+      dateTime={new Date(time).toISOString()}
+      className={cn(
+        "text-[12px] leading-none whitespace-nowrap",
+        tone === "light" ? "text-white/75" : "text-grey"
+      )}
+    >
+      <span className="sr-only">, sent at </span>
+      {clockTime(time)}
+    </time>
+  );
+  if (below) return <span className="-mt-1 block text-right">{label}</span>;
+  return (
+    <>
+      <span aria-hidden="true" className="inline-block w-16" />
+      <span className="absolute right-3.5 bottom-2">{label}</span>
     </>
   );
 }
