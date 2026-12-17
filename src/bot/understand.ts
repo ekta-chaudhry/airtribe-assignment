@@ -112,7 +112,7 @@ export function understand(llm: AskLlm, situation: Situation) {
         })
       )
       .describe(
-        "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, the number or email they enrolled with, or that a ticket from an earlier chat is solved."
+        "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person that isn't about joining, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question about a ticket or when it is solved, a question about how refunds or certificates work, details for a call, or the number or email they enrolled with."
       ),
     enrolledWith: given(
       "The phone number or email they say they enrolled or paid with. If they say it was the number they write from, their phone."
@@ -239,7 +239,7 @@ export const joined = (...parts: (string | null)[]) =>
 
 function instructions(situation: Situation) {
   const { person, programs, programId, callTime, leads, now } = situation;
-  const { tickets, earlierTickets } = situation;
+  const { tickets } = situation;
   const nameOf = (id: number | null) =>
     programs.find((program) => program.id === id)?.name;
   const enrolment = person.enrolledProgramId
@@ -254,7 +254,7 @@ function instructions(situation: Situation) {
   const known = Object.entries(details).filter(([, value]) => value !== null);
   const missing = Object.entries(details).filter(([, value]) => value === null);
 
-  const list = (of: typeof earlierTickets) =>
+  const list = (of: typeof tickets) =>
     of
       .map(
         ({ id, category, summary }) =>
@@ -308,7 +308,6 @@ function instructions(situation: Situation) {
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
 - If they have a problem, say a few kind words, and a short sorry if they are upset. The support team handles it, so give no advice.
-- If a ticket from an earlier chat is solved, say you are glad, but that you can't change that ticket here.
 - If they only say thanks, bye, no, maybe later, or an ok that isn't a yes to your question, write one short friendly line and ask nothing. Do the same if they don't want to join or be called.
 - If they greet you again or go off topic, offer help with the programs or with a problem.
 - If you can't tell what they mean, say so and ask.
@@ -333,7 +332,6 @@ The team already has their details for: ${leads.map((lead) => nameOf(lead.progra
 Time they asked to be called: ${callTime ?? "none"}
 Enrolled in: ${enrolment}
 Tickets in this chat:${list(tickets)}
-Tickets from earlier chats, which can't be changed here:${list(earlierTickets)}
 
 # Right now
 - It is ${timeInIndia(now)} in India.${situation.isFirstReply ? "\n- This is your first reply, so write introduction." : ""}
@@ -346,7 +344,7 @@ Tickets from earlier chats, which can't be changed here:${list(earlierTickets)}
 function answersNudge({ answeringNudge, lastProgramId, programs }: Situation) {
   const program = programs.find(({ id }) => id === lastProgramId);
   if (!answeringNudge || !program) return null;
-  return `Our team wrote to them first, about ${program.name}, and their new messages answer that: a yes means they want to join ${program.name}.`;
+  return `Our team wrote to them about ${program.name}, and their new messages answer that: a yes means they want to join ${program.name}.`;
 }
 
 /** Our code asks about a vague problem once, and then makes a ticket of it. */

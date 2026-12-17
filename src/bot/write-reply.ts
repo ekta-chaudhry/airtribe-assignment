@@ -21,9 +21,9 @@ export async function writeReply(
   done: Done,
   { answers, language }: { answers: string | null; language: string }
 ): Promise<{ ok: true; reply: string } | { ok: false; reason: LlmFailure }> {
-  const { history, tickets, earlierTickets } = situation;
+  const { history, tickets } = situation;
   const numbers = [
-    ...[...tickets, ...earlierTickets].map(({ id }) => ticketNumber(id)),
+    ...tickets.map(({ id }) => ticketNumber(id)),
     ...done.tickets.map(({ number }) => number),
   ];
   const form = z.object({

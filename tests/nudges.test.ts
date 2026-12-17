@@ -310,9 +310,9 @@ describe("answering a nudge", () => {
 
     const [system, ...chat] = requests[0].messages;
     expect(system.content).toContain(
-      "Our team wrote to them first, about Data Analytics, and their new messages answer that"
+      "Our team wrote to them about Data Analytics, and their new messages answer that"
     );
-    expect(chat.slice(-3)).toEqual([
+    expect(chat.slice(-4)).toEqual([
       {
         role: "assistant",
         content: expect.stringMatching(
@@ -542,7 +542,7 @@ describe("on the Leads page", () => {
     await say(conversationId, "?");
     await replyTo(conversationId, llm);
     expect(requests[0].messages[0].content).toContain(
-      "Our team wrote to them first, about Product Management"
+      "Our team wrote to them about Product Management"
     );
   });
 

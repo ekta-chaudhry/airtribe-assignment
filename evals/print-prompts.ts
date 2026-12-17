@@ -63,7 +63,6 @@ function situation(
     programs,
     leads: [],
     tickets: [],
-    earlierTickets: [],
     history,
     unanswered: history.slice(-1),
     isFirstReply: history.length === 1,
@@ -399,7 +398,7 @@ const cases: {
           "3 days and nothing!! what about my ticket? get me a human",
         ],
       ],
-      { earlierTickets: [failedPayment] },
+      { tickets: [failedPayment], isFirstReply: false },
       {
         name: "Rohan Mehta",
         enrolledProgramId: dataAnalytics.id,

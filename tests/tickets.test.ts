@@ -1053,8 +1053,9 @@ describe("the two parts of the draft", () => {
   });
 });
 
-describe("a ticket from an earlier chat", () => {
-  async function laterChat() {
+describe("a ticket from an earlier visit", () => {
+  /** Raised a ticket, left, and came back to the same chat. */
+  async function comesBack() {
     await turn(
       await learnerChat(),
       "can't log in",
@@ -1066,7 +1067,7 @@ describe("a ticket from an earlier chat", () => {
 
   it("can be asked about, and stays as it is", async () => {
     const { requests, reply } = await turn(
-      await laterChat(),
+      await comesBack(),
       "what happened to my ticket?",
       { answers: "T-1001 is about logging in.", reply: "The team has it." }
     );
@@ -1083,7 +1084,7 @@ describe("a ticket from an earlier chat", () => {
     const answers = "T-1001 is about logging in.";
     const both = `${answers} I've also created T-1002 for the payment.`;
     const { reply } = await turn(
-      await laterChat(),
+      await comesBack(),
       "what happened to my ticket? and my payment failed",
       { issues: [failedPayment], answers, reply: "Sorry!" },
       { reply: both }
