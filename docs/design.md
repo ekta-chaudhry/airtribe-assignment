@@ -12,7 +12,7 @@ The chat is the product. Beside it, the app shows what the team gets and how eac
 
 **Chats** opens on a finished sample chat, in three parts:
 
-- **Left:** New chat, then every chat with its name or phone number, "Lead" or ticket numbers, and the last message.
+- **Left:** New chat, then every chat, the one with the latest message first, with its name or phone number, "Lead" or ticket numbers, and the last message. Each person has one chat (ADR 0006).
 - **Middle:** who it is, the messages, the message box. The visitor is on the right in near-black, the bot on the left in grey, each with a small pointer on the last bubble of a run. Answer buttons sit under the bot's message. The sample has "Start your own chat".
 - **Right:** "What the team gets" (the lead or ticket, with "Not given yet" for what is missing), then "How this reply was made" for the chosen reply: What they wrote, What the bot understood, What the bot did, time and cost, and the LLM calls with their Prompt and Answer. The whole chat's cost and calls stay at the bottom.
 
@@ -40,8 +40,8 @@ The sample chat is read-only, so everyone sees the same example. Its Send button
 - Unfinished lists people who said they want to join a program but haven't given all six details. Only asking about a program doesn't put someone there.
 - A lead whose person later asked not to be called shows "Asked not to be called" in place of the phone number. Someone unfinished who asks not to be called leaves Unfinished, because the bot drops the program they wanted.
 - A ticket from a number we don't know says "Enrollment not found", and below it what they say they used.
-- Unfinished and Asked about a program rows have a Nudge button. It opens a box with the default message, which can be changed, and sending opens the new chat. Someone who can't be nudged keeps the button, which says why: "Enrolled learner", "Asked not to be called", "Said no to a nudge", "Nudge not answered yet", "Already a lead for this program". Asked about a program leaves out learners, the sample person, anyone unfinished and anyone with a lead for that program.
-- In the chat, a nudge has "Nudge from the team" above it, and How this reply was made says the team wrote it, with no LLM call.
+- Unfinished and Asked about a program rows have a Nudge button. It opens a box with the default message, which can be changed, and sending opens their chat with the nudge in it. Someone who can't be nudged keeps the button, which says why: "Enrolled learner", "Asked not to be called", "Said no to a nudge", "Nudge not answered yet", "Already a lead for this program". Asked about a program leaves out learners, the sample person, anyone unfinished and anyone with a lead for that program.
+- In the chat, each nudge has "Nudge from the team" above it, and How this reply was made says the team wrote it, with no LLM call.
 
 **On a phone** (under 800 px) one part shows at a time: the chat, with a back arrow to the list, and a bar under the name ("Lead ready: Meera Iyer", "2 of 6 details") that opens the right-hand part. In lists, the group sits above its rows and the details stack.
 

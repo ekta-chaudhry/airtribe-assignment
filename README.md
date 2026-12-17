@@ -2,6 +2,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Known limits
 
+- Each person has one chat, and what the bot may ask only once lasts for the whole chat. A learner who comes back weeks later with a new, vague problem gets a ticket without a question about it, and the bot offers a call at most twice, ever.
+- A person's tickets stay open to updates for as long as the chat lasts, because tickets have no "solved" state. A new problem that the bot can't tell apart from an old one is added to the old ticket.
 - A nudge is sent exactly as the team writes it, with no LLM check. Anyone on the Leads page could write something misleading, such as a wrong price or a false deadline. The program it is about comes from the record, not the text.
 
 ## Getting Started
