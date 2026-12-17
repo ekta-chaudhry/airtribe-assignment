@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it } from "vitest";
+import { PATCH as changeTicket } from "@/app/api/tickets/[id]/route";
 import { getDb } from "@/db";
 import { readConversation } from "@/db/conversations";
-import { contacts, conversations } from "@/db/schema";
+import { contacts, conversations, tickets } from "@/db/schema";
 import { listTickets } from "@/db/tickets";
 import { listLeads } from "@/db/leads";
 import {
@@ -282,7 +284,7 @@ describe("writing again after a ticket", () => {
       { reply: "Thanks, I've added that to T-1001." }
     );
     expect(requests[0].messages[0].content).toContain(
-      "T-1001 (Recording): Week 3 recording is missing"
+      "T-1001 (Recording, open): Week 3 recording is missing"
     );
     expect(reply.text).toBe("Thanks, I've added that to T-1001.");
     expect(saved.decisions.at(-1)!.done!.tickets).toMatchObject([
@@ -1096,7 +1098,7 @@ describe("a ticket from an earlier visit", () => {
       { answers: "T-1001 is about logging in.", reply: "The team has it." }
     );
     expect(requests[0].messages[0].content).toContain(
-      "T-1001 (Login): Can't log in to the dashboard"
+      "T-1001 (Login, open): Can't log in to the dashboard"
     );
     expect(reply.text).toBe("T-1001 is about logging in. The team has it.");
     expect(await listTickets()).toMatchObject([
@@ -1157,6 +1159,123 @@ describe("what people write can't change what our code allows", () => {
     expect(saved).toMatchObject({ enrolledProgram: null, cohort: null });
     expect(await listTickets()).toMatchObject([
       { wasEnrolled: false, program: null },
+    ]);
+  });
+});
+
+/** What the Close and Reopen buttons send. */
+const setClosed = (id: number | string, closed: boolean) =>
+  changeTicket(
+    new NextRequest(`http://localhost/api/tickets/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ closed }),
+    }),
+    { params: Promise.resolve({ id: String(id) }) }
+  );
+
+describe("the team closes a ticket", () => {
+  async function chatWithTicket() {
+    const chat = await learnerChat();
+    await turn(
+      chat,
+      "can't log in",
+      { issues: [cantLogIn], reply: "Sorry!" },
+      { reply: "I've created T-1001." }
+    );
+    return chat;
+  }
+
+  it("and can reopen it, and the person hears nothing of either", async () => {
+    const chat = await chatWithTicket();
+
+    expect((await setClosed(1001, true)).status).toBe(200);
+    expect(await listTickets()).toMatchObject([
+      { number: "T-1001", closedAt: expect.any(Date), reopenedAt: null },
+    ]);
+    expect((await setClosed(1001, false)).status).toBe(200);
+    expect(await listTickets()).toMatchObject([
+      { number: "T-1001", closedAt: null, reopenedAt: expect.any(Date) },
+    ]);
+    expect((await readConversation(chat))!.messages).toHaveLength(2);
+  });
+
+  it("only if the ticket exists", async () => {
+    expect((await setClosed(1001, true)).status).toBe(404);
+    expect((await setClosed("T-1001", true)).status).toBe(404);
+  });
+});
+
+describe("a closed ticket", () => {
+  /** Raised a ticket, which the team closed on 17 Dec. */
+  async function chatWithClosedTicket() {
+    const chat = await learnerChat();
+    await turn(
+      chat,
+      "can't log in",
+      { issues: [cantLogIn], reply: "Sorry!" },
+      { reply: "I've created T-1001." }
+    );
+    await getDb()
+      .update(tickets)
+      .set({ closedAt: new Date("2026-12-17T05:00:00Z") });
+    return chat;
+  }
+
+  it("shows the LLM when it was closed, and a question leaves it closed", async () => {
+    const { requests } = await turn(
+      await chatWithClosedTicket(),
+      "what happened to my ticket?",
+      { answers: "The team closed T-1001 on 17 Dec.", reply: "" }
+    );
+    expect(requests[0].messages[0].content).toContain(
+      "T-1001 (Login, closed on 17 Dec): Can't log in to the dashboard"
+    );
+    expect(await listTickets()).toMatchObject([
+      { number: "T-1001", closedAt: expect.any(Date), reopenedAt: null },
+    ]);
+  });
+
+  it("is opened again by a new fact from the person, and the reply says so", async () => {
+    const { requests, saved, reply } = await turn(
+      await chatWithClosedTicket(),
+      "it's still not working",
+      { issues: [{ ...cantLogIn, ticket: "T-1001" }], reply: "Sorry!" },
+      "timeout",
+      "timeout"
+    );
+    expect(requests[1].messages[0].content).toContain(
+      "What they just wrote was added to their ticket T-1001: Can't log in to the dashboard. The support team had closed it, so it is open again, and the team will look into it."
+    );
+    expect(reply.text).toContain(
+      "I've added this to ticket T-1001 and reopened it, so the support team will look into it again."
+    );
+    expect(saved.decisions.at(-1)!.done!.tickets).toMatchObject([
+      { number: "T-1001", status: "reopened" },
+    ]);
+    expect(await listTickets()).toMatchObject([
+      {
+        number: "T-1001",
+        closedAt: null,
+        reopenedAt: expect.any(Date),
+        messages: [
+          { text: "can't log in" },
+          { text: "it's still not working" },
+        ],
+      },
+    ]);
+  });
+
+  it("stays closed when the person has a different problem", async () => {
+    const { reply } = await turn(
+      await chatWithClosedTicket(),
+      "my payment failed",
+      { issues: [failedPayment], reply: "Sorry!" },
+      { reply: "I've created T-1002." }
+    );
+    expect(reply.text).toBe("I've created T-1002.");
+    expect(await listTickets()).toMatchObject([
+      { number: "T-1002", closedAt: null },
+      { number: "T-1001", closedAt: expect.any(Date), reopenedAt: null },
     ]);
   });
 });

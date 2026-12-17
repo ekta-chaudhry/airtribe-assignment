@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AskLlm } from "@/llm";
+import { dayAndMonth } from "@/india-time";
 import { phoneToCall } from "@/phone";
 import { ticketNumber } from "@/ticket-number";
 import { nextCallTimes, timeInIndia } from "./call-times";
@@ -83,7 +84,7 @@ export function understand(llm: AskLlm, situation: Situation) {
     needs: z
       .array(z.enum(needs))
       .describe(
-        "Everything their new messages are about. problem is anything that belongs in issues, or a question or news about a ticket. small_talk is thanks, bye, no, maybe later, or an ok that isn't a yes to your question. A detail they give counts under the need it serves, and the number or email they enrolled with under problem."
+        "Everything their new messages are about. problem is anything that belongs in issues, or a question or news about a ticket, except news that a closed one is solved: that is small_talk. small_talk is thanks, bye, no, maybe later, or an ok that isn't a yes to your question. A detail they give counts under the need it serves, and the number or email they enrolled with under problem."
       ),
     issues: z
       .array(
@@ -94,7 +95,7 @@ export function understand(llm: AskLlm, situation: Situation) {
             )
             .describe(
               numbers.length > 0
-                ? "The ticket in this chat about this same problem. new if none is: the recording of another class is another problem. not_sure if you can't tell."
+                ? "The ticket in this chat about this same problem, open or closed. new if none is: the recording of another class is another problem. not_sure if you can't tell."
                 : "Always new: there are no tickets in this chat yet."
             ),
           category: z.enum(categories),
@@ -102,7 +103,7 @@ export function understand(llm: AskLlm, situation: Situation) {
             .string()
             .refine((text) => text.trim() !== "", "The summary is blank")
             .describe(
-              "One short English sentence for the support team: what is broken or needed, with the facts that help to solve it, and dates written out, like 15 Dec for 'yesterday' or 'around 9 Dec' for 'last week'. Only facts that they or their ticket give. If it has a ticket, keep the facts from there, and add that it is solved if they say so."
+              "One short English sentence for the support team: what is broken or needed, with the facts that help to solve it, and dates written out, like 15 Dec for 'yesterday' or 'around 9 Dec' for 'last week'. Only facts that they or their ticket give. If it has a ticket, keep the facts from there, and add their new facts."
             ),
           saysWhatIsBroken: z
             .boolean()
@@ -112,7 +113,7 @@ export function understand(llm: AskLlm, situation: Situation) {
         })
       )
       .describe(
-        "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person, unless it is about joining or about a ticket in this chat, or a new fact about a ticket in this chat, such as more detail or that it is solved. Empty if they bring none of these. Not one of these: thanks, a question or complaint about a ticket or how long it takes, a question about how refunds or certificates work, details for a call, or the number or email they enrolled with."
+        "What their new messages themselves bring to the support team, one for each separate thing: something broken, a request such as a refund or a certificate, a question about their own cohort such as the date of the next class, a wish to talk to a person (unless it is about joining or about a ticket in this chat), or a new fact about a ticket in this chat: for an open one, more detail or that it is solved; for a closed one, that they say or clearly mean it still isn't solved or is broken again. News that a closed one is solved, or thanks for it, never belongs here. Empty if they bring none of these. Not one of these: thanks, a question about a ticket, a complaint about how long one takes, a question about how refunds or certificates work, details for a call, or the number or email they enrolled with."
       ),
     enrolledWith: given(
       "The phone number or email they say they enrolled or paid with. If they say it was the number they write from, their phone."
@@ -255,8 +256,8 @@ function instructions(situation: Situation) {
   const list = (of: typeof tickets) =>
     of
       .map(
-        ({ id, category, summary }) =>
-          `\n- ${ticketNumber(id)} (${category}): ${summary}`
+        ({ id, category, summary, closedAt }) =>
+          `\n- ${ticketNumber(id)} (${category}, ${closedAt ? `closed on ${dayAndMonth(closedAt)}` : "open"}): ${summary}`
       )
       .join("") || " none";
 
@@ -291,7 +292,7 @@ function instructions(situation: Situation) {
 - If they ask for a program that isn't below, say plainly that we don't offer it, and name the ones we do.
 - If they ask about their own cohort, such as the date of the next class, you can't see it and the program details don't say it. The support team has to answer, so put the question in issues, and say that they can tell them.
 - If they ask how to join, say that our team calls the people who want to join. That is the only way: there is no sign-up page, form or link.
-- If they ask about a ticket, say in one sentence its number, what it is about, and that the support team has it. You can't see its progress or when it will be solved. If they ask about a ticket and none is listed, say you can't see one.
+- If they ask about a ticket, say in one sentence its number, what it is about, and either that the support team has it, or that the team closed it on the day shown. Say closed, never solved or resolved: you can't see more than that, not its progress, why it was closed, or when it will be solved. If it was closed, add that they can tell you if it still isn't solved. If they ask about a ticket and none is listed, say you can't see one.
 - If they ask when the team will call, say that it needs their details first, if any are missing. Else say you don't know exactly, or that the time they asked for isn't confirmed.
 - If they ask for a person, say that you are a chat bot and can't connect them to a person here.
 - If they ask for someone else, such as a friend who wants to join, say that this person should write to us from their own phone. Don't ask for that person's details.
@@ -306,7 +307,7 @@ function instructions(situation: Situation) {
 - If they ask to join the program under "Enrolled in", say only that they are already enrolled in it.
 - If they ask to join a program that the team already has their details for, say only that the team already has them. That doesn't make them enrolled.
 - If they have a problem, say a few kind words, and a short sorry if they are upset. Give no advice, and don't say that you will pass it on: our system does that and says so.
-- If all they say is thanks, bye, no, maybe later, an ok that isn't a yes to your question, or that they don't want to join or be called, write one short friendly line and ask nothing.
+- If all they say is thanks, bye, no, maybe later, that a closed ticket's problem is solved, an ok that isn't a yes to your question, or that they don't want to join or be called, write one short friendly line and ask nothing.
 - If they greet you again or go off topic, offer help with the programs or with a problem.
 - If you can't tell what they mean, say so and ask.
 - "Right now", at the end, has the rules for this reply only.

@@ -310,12 +310,15 @@ export async function sampleChatId() {
   return chat?.id ?? null;
 }
 
-/** How many leads and tickets there are, for the top bar. */
+/** How many leads and open tickets there are, for the top bar. */
 export async function countLeadsAndTickets() {
   const [row] = await getDb()
     .select({
       leads: sql<number>`(select count(*) from ${leads})`.mapWith(Number),
-      tickets: sql<number>`(select count(*) from ${tickets})`.mapWith(Number),
+      tickets:
+        sql<number>`(select count(*) from ${tickets} where ${tickets.closedAt} is null)`.mapWith(
+          Number
+        ),
     })
     .from(sql`(select 1) as one`);
   return row;

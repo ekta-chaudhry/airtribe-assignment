@@ -99,7 +99,9 @@ export function doneInWords(done: Partial<Done> | null): string[] {
     lines.push(
       status === "created"
         ? `Created ticket ${number}`
-        : `Added to ticket ${number}`
+        : status === "reopened"
+          ? `Reopened ticket ${number} and added to it`
+          : `Added to ticket ${number}`
     );
   }
   if (done.callTime) lines.push(`Noted the call time: ${done.callTime}`);

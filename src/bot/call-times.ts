@@ -1,17 +1,10 @@
+import { DAYS, HOUR, inIndia, MONTHS } from "@/india-time";
+
 /** When the team calls people each day, in India. */
 const SLOTS = [
   { from: 11, to: 13, hours: "11 AM–1 PM" },
   { from: 13, to: 18, hours: "1–6 PM" },
 ];
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = [
-  ...["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
-  ...["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-];
-
-const HOUR = 60 * 60 * 1_000;
-/** India is 5.5 hours ahead all year, so its clock can be read as if UTC. */
-const inIndia = (time: Date) => new Date(time.getTime() + 5.5 * HOUR);
 
 const dayLabel = (day: Date) =>
   `${DAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;

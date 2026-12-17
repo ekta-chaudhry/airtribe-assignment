@@ -136,10 +136,15 @@ function results({ now, person, leads }: Situation, done: Done) {
             forTheLlm: `Ticket ${number} was created for their problem: ${problem}. The support team will look into it.`,
             fixed: `I've created ticket ${number}: ${problem}. The support team will look into it.`,
           }
-        : {
-            forTheLlm: `What they just wrote was added to their ticket ${number}.`,
-            fixed: `I've added this to ticket ${number}.`,
-          }
+        : status === "reopened"
+          ? {
+              forTheLlm: `What they just wrote was added to their ticket ${number}: ${problem}. The support team had closed it, so it is open again, and the team will look into it.`,
+              fixed: `I've added this to ticket ${number} and reopened it, so the support team will look into it again.`,
+            }
+          : {
+              forTheLlm: `What they just wrote was added to their ticket ${number}.`,
+              fixed: `I've added this to ticket ${number}.`,
+            }
     );
   }
   if (lead?.status === "created") {

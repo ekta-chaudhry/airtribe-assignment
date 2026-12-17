@@ -25,7 +25,7 @@ it("adds the recorded sample chat once, with its lead and every LLM call", async
   expect(lead).toMatchObject({
     name: "Meera Iyer",
     program: "Data Analytics",
-    callTime: "Thu 17 Dec, 1–6 PM",
+    callTime: "Fri 18 Dec, 1–6 PM",
     conversationId: samples[0].id,
   });
   expect(lead.message).toBe("i work as an accountant, 3 years now");

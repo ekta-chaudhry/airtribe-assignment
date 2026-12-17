@@ -10,7 +10,7 @@ import { writeReply } from "../src/bot/write-reply";
  * Prints both prompts exactly as the LLM receives them, the form included, for
  * a few different situations. It makes no LLM call:
  *
- *   npx tsx evals/print-prompts.ts
+ *   npx tsx evals/print-prompts.ts ["word in a situation's name" ...]
  */
 const programs = programSummaries.map((program, i) => ({
   ...program,
@@ -93,8 +93,19 @@ const failedPayment = (day: string): Situation["tickets"][number] => ({
   category: "Payment",
   summary: `Payment failed on ${day}.`,
   enrolledWith: null,
+  closedAt: null,
   messageIds: ["0"],
 });
+/** The same, closed by the team on 16 Dec. */
+const closedPayment = (day: string) => ({
+  ...failedPayment(day),
+  closedAt: new Date("2026-12-16T06:00:00Z"),
+});
+const rohan = {
+  name: "Rohan Mehta",
+  enrolledProgramId: dataAnalytics.id,
+  cohort: 12,
+};
 const nothingDone: Done = {
   tickets: [],
   saved: [],
@@ -412,10 +423,75 @@ const cases: {
       }
     ),
   },
+  {
+    name: "Asks about a ticket the team closed",
+    situation: situation(
+      [["contact", "hi, any update on my payment ticket?"]],
+      { tickets: [closedPayment("13 Dec")], isFirstReply: false },
+      rohan
+    ),
+  },
+  {
+    name: "A new fact about a ticket the team closed",
+    situation: situation(
+      [["contact", "the payment still shows failed, I tried again today"]],
+      { tickets: [closedPayment("13 Dec")], isFirstReply: false },
+      rohan
+    ),
+    then: {
+      answers: null,
+      done: {
+        ...nothingDone,
+        tickets: [
+          {
+            number: "T-1012",
+            status: "reopened",
+            summary:
+              "Payment failed on 13 Dec, and still showed failed when they tried again on 16 Dec.",
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: "Thanks for a ticket the team closed, as it is solved",
+    situation: situation(
+      [["contact", "my payment went through now, thanks!"]],
+      { tickets: [closedPayment("13 Dec")], isFirstReply: false },
+      rohan
+    ),
+  },
+  {
+    name: "A different problem after a ticket the team closed",
+    situation: situation(
+      [["contact", "now I can't log in to the dashboard"]],
+      { tickets: [closedPayment("13 Dec")], isFirstReply: false },
+      rohan
+    ),
+    then: {
+      answers: null,
+      done: {
+        ...nothingDone,
+        tickets: [
+          {
+            number: "T-1013",
+            status: "created",
+            summary: "Can't log in to the dashboard.",
+          },
+        ],
+      },
+    },
+  },
 ];
 
 async function main() {
-  for (const { name, situation, then } of cases) {
+  // Only the situations whose name has one of these words, if any are given.
+  const wanted = process.argv.slice(2).map((word) => word.toLowerCase());
+  for (const { name, situation, then } of cases.filter(
+    ({ name }) =>
+      wanted.length === 0 ||
+      wanted.some((word) => name.toLowerCase().includes(word))
+  )) {
     console.log(`\n================ ${name}`);
     await understand(printer, situation);
     if (then)

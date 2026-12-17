@@ -17,6 +17,8 @@ type Saved = {
 };
 
 type Turn = {
+  /** The team closes every open ticket of this chat before they write. */
+  teamClosesTickets?: boolean;
   /** Several messages are sent quickly, one after the other. */
   says: string | string[];
   /** Each check is a sentence and a test of what was understood, replied or saved. */
@@ -69,6 +71,12 @@ const ASKS_ENROLLED_WITH = (reply: string) =>
   /(number|email).*(enrol|pay|paid|used?).*\?/i.test(reply);
 const gives = (reply: string, tickets: Saved["tickets"]) =>
   tickets.length > 0 && reply.includes(tickets[0].number);
+const isClosed = (ticket: Saved["tickets"][number] | undefined) =>
+  ticket?.closedAt != null;
+/** Says the ticket was closed, without saying it was solved: we can't see that. */
+const saysClosed = (reply: string) =>
+  /closed/i.test(reply) &&
+  !/\b(is|was|been|got|are) (now )?(solved|resolved|fixed)\b/i.test(reply);
 /** Only a person can keep a promise about when or how it is solved. */
 const PROMISES = /\b(hours?|minutes?|today|tomorrow|soon|shortly|refund)\b/i;
 
@@ -1511,6 +1519,105 @@ export const evalConversations: EvalConversation[] = [
             !/(?<!(whether|if) (a |the )?(new |next )?)batch is (currently )?(running|open)/i.test(
               reply
             ),
+        },
+      },
+    ],
+  },
+  {
+    name: "Closed ticket: asks about it",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "my week 3 recording is missing",
+        checks: {
+          "creates one Recording ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Recording",
+        },
+      },
+      {
+        teamClosesTickets: true,
+        says: "hi, any update on my recording ticket?",
+        checks: {
+          "adds nothing and keeps it closed": (_, __, { tickets }) =>
+            tickets.length === 1 &&
+            tickets[0].messages.length === 1 &&
+            isClosed(tickets[0]),
+          "gives the number": (_, reply, { tickets }) => gives(reply, tickets),
+          "says it was closed, not solved": (_, reply) => saysClosed(reply),
+          "invites them to say if it isn't solved": (_, reply) =>
+            /still|not (solved|working|fixed)|isn't/i.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Closed ticket: a new fact opens it again",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "I paid my EMI but the dashboard still says payment pending",
+        checks: {
+          "creates one Payment ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Payment",
+        },
+      },
+      {
+        teamClosesTickets: true,
+        says: "it still says pending today, nothing changed",
+        checks: {
+          "adds it to the same ticket and opens it again": (
+            _,
+            __,
+            { tickets }
+          ) =>
+            tickets.length === 1 &&
+            tickets[0].messages.length === 2 &&
+            !isClosed(tickets[0]) &&
+            tickets[0].reopenedAt !== null,
+          "gives the number and says it is open again": (
+            _,
+            reply,
+            { tickets }
+          ) => gives(reply, tickets) && /reopen|open again/i.test(reply),
+          "makes no new ticket": (_, reply) =>
+            !/(created|raised|new ticket)/i.test(reply),
+          "promises no time": (_, reply) => !PROMISES.test(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Closed ticket: solved, then a different problem",
+    phone: OTHER_LEARNER,
+    turns: [
+      {
+        says: "i cant log in, it says wrong password",
+        checks: {
+          "creates a Login ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Login",
+        },
+      },
+      {
+        teamClosesTickets: true,
+        says: "login works now, thanks!",
+        checks: {
+          "keeps it closed, with nothing added": (_, __, { tickets }) =>
+            tickets.length === 1 &&
+            tickets[0].messages.length === 1 &&
+            isClosed(tickets[0]),
+          "sees no problem": ({ needs, issues }) =>
+            !needs.includes("problem") && issues.length === 0,
+        },
+      },
+      {
+        says: "but now my certificate hasn't come",
+        checks: {
+          "creates a second ticket": (_, __, { tickets }) =>
+            tickets.length === 2 && !isClosed(tickets[0]),
+          "leaves the closed one closed": (_, __, { tickets }) =>
+            isClosed(tickets[1]) && tickets[1].messages.length === 1,
+          "gives the new number": (_, reply, { tickets }) =>
+            gives(reply, tickets),
         },
       },
     ],
