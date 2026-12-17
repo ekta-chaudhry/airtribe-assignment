@@ -176,14 +176,14 @@ function KeyBox({ autoFocus }: { autoFocus: boolean }) {
     // The message box takes the key box's place, or in the sample chat, the
     // button to start their own.
     const startedAt = Date.now();
-    const focusBox = () => {
-      const box =
+    const focusNext = () => {
+      const next =
         document.getElementById(MESSAGE_BOX_ID) ??
         document.getElementById(SAMPLE_START_ID);
-      if (box) box.focus();
-      else if (Date.now() - startedAt < 3_000) requestAnimationFrame(focusBox);
+      if (next) next.focus();
+      else if (Date.now() - startedAt < 3_000) requestAnimationFrame(focusNext);
     };
-    focusBox();
+    focusNext();
   }
 
   return (

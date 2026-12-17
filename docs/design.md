@@ -18,7 +18,7 @@ The chat is the product. Beside it, the app shows what the team gets and how eac
 
 Choosing a bot message shows how that reply was made.
 
-The sample chat is read-only, so everyone sees the same example. Its Send button says "This sample chat has ended. Start your own chat to write."
+The sample chat is read-only, so everyone sees the same example. In place of the message box it says "This is a finished example. Start your own chat to try the bot.", with a "Start your own chat" button. It looks the same with or without a key.
 
 **Cards in the chat** are for the visitor, so they never use the team's words:
 
@@ -47,16 +47,16 @@ The sample chat is read-only, so everyone sees the same example. Its Send button
 
 ## Awkward moments
 
-| Moment                 | What shows                                                                                                                                                                                                       |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No key                 | Everything can be read. The key box takes the place of the message box: "Add your OpenRouter key to chat. Looking around works without one. We keep it encrypted in a cookie for 7 days, never in our database." |
-| Empty chat             | "You're a new visitor" (or the person's name). "Start with one of these, or type anything." Explore programs, Report a problem                                                                                   |
-| Bot typing             | Three dots. The message box stays open: "Keep writing, the bot reads it all"                                                                                                                                     |
-| Reply failed           | The bot says "Sorry, I couldn't reply just now." in a red outline. Under it, the reason and Ask again. No second notice                                                                                          |
-| Key out of credit      | Notice above the message box, Use another key, Ask again                                                                                                                                                         |
-| Message not sent       | The text stays in the box, with a notice and Try again                                                                                                                                                           |
-| Lead or ticket created | The card slides in, and new details are tinted for two seconds on the right                                                                                                                                      |
-| No leads, no tickets   | "No leads yet. When someone gives all six details, they show up here, ready to call." / "No tickets yet. When a learner reports a problem, the bot creates a ticket and it shows up here." New chat              |
+| Moment                 | What shows                                                                                                                                                                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No key                 | Everything can be read. The key box takes the place of the message box: "Add your OpenRouter key to chat. Looking around works without one. We keep it encrypted in a cookie for 7 days, never in our database." In the sample chat, only after "Add key". |
+| Empty chat             | "You're a new visitor" (or the person's name). "Start with one of these, or type anything." Explore programs, Report a problem                                                                                                                             |
+| Bot typing             | Three dots. The message box stays open: "Keep writing, the bot reads it all"                                                                                                                                                                               |
+| Reply failed           | The bot says "Sorry, I couldn't reply just now." in a red outline. Under it, the reason and Ask again. No second notice                                                                                                                                    |
+| Key out of credit      | Notice above the message box, Use another key, Ask again                                                                                                                                                                                                   |
+| Message not sent       | The text stays in the box, with a notice and Try again                                                                                                                                                                                                     |
+| Lead or ticket created | The card slides in, and new details are tinted for two seconds on the right                                                                                                                                                                                |
+| No leads, no tickets   | "No leads yet. When someone gives all six details, they show up here, ready to call." / "No tickets yet. When a learner reports a problem, the bot creates a ticket and it shows up here." New chat                                                        |
 
 A button that can't be used yet stays focusable and says why: "Write a message first.", "Paste your key first."
 
@@ -88,6 +88,6 @@ Checked against WCAG 2.1 AA on every screen at 1280, 390 and 320 px with axe, pl
 - **List rows:** the link is the name or the problem, stretched over the row. Phone and email links sit above it.
 - "Skip to the messages" comes first on Chats, because the chat list is long.
 - The messages are a log that announces new ones; "The bot is typing" is a status; a failed reply is an alert. Only add a message to the log, never redraw it.
-- After sending, focus stays in the message box. After removing the key, it goes to the key box.
+- After sending, focus stays in the message box. After adding a key, it goes to the message box, or in the sample chat to "Start your own chat". After removing the key, it goes to the key box, or in the sample chat stays on "Add key".
 - The reason for a button that can't be used is linked to it only while it can't.
 - Links and small buttons are at least 24 px high. The back arrow is 40 by 44.
