@@ -5,7 +5,12 @@ import type { CreatedLead } from "@/bot/save";
 import { OLD_SORRY, SORRY } from "@/bot/fixed-replies";
 import type { Category } from "@/bot/understand";
 import { problemMessage } from "@/problem-messages";
-import type { ScreenChat, ScreenDecision, ScreenMessage } from "./chat-data";
+import {
+  nudgeDecisionId,
+  type ScreenChat,
+  type ScreenDecision,
+  type ScreenMessage,
+} from "./chat-data";
 import { CATEGORY_ICONS, Icon } from "./icons";
 import { MESSAGES_ID } from "./ids";
 import { DEMO_WARNING } from "./notices";
@@ -73,6 +78,7 @@ export function Messages({
   }, [count, replying, openAt, firstIds]);
 
   const lastDecision = chat.decisions.at(-1);
+  const nudgeId = nudgeDecisionId(chat);
   const categories = new Map(
     chat.tickets.map(({ number, category }) => [number, category])
   );
@@ -138,6 +144,7 @@ export function Messages({
             const number = botNumber.get(message.id)!;
             const isSelected =
               !failed && decision !== undefined && selected === decision.id;
+            const isNudge = nudgeId !== null && message.decisionId === nudgeId;
             return (
               <li
                 key={message.id}
@@ -147,6 +154,11 @@ export function Messages({
                   endsRun ? "mb-4" : "mb-1"
                 )}
               >
+                {isNudge ? (
+                  <p aria-hidden="true" className="mb-1 text-sm text-grey">
+                    Nudge from the team
+                  </p>
+                ) : null}
                 <div
                   className={cn(
                     "relative max-w-[min(34rem,90%)] rounded-bubble px-3.5 py-2 text-base",
@@ -160,7 +172,11 @@ export function Messages({
                       outline={failed ? "red" : isSelected ? "ink" : null}
                     />
                   ) : null}
-                  <span className="sr-only">The bot wrote: </span>
+                  <span className="sr-only">
+                    {isNudge
+                      ? "The team wrote, as a nudge: "
+                      : "The bot wrote: "}
+                  </span>
                   <BotText
                     text={message.text}
                     decision={decision}

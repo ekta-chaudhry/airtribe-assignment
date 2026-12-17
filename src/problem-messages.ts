@@ -1,4 +1,4 @@
-import { MESSAGE_LIMIT } from "@/limits";
+import { MESSAGE_LIMIT, NUDGE_LIMIT } from "@/limits";
 
 /**
  * Every problem our endpoints answer with, in words for the page. The chat
@@ -53,6 +53,9 @@ export const PROBLEMS = {
     403,
     "That's the number of the person in the sample chat. Use another number.",
   ],
+  nudge_invalid: [400, `Write a message of up to ${NUDGE_LIMIT} characters.`],
+  contact_not_found: [404, "This person doesn't exist."],
+  nudge_blocked: [409, "This person can't be nudged."],
 } as const satisfies Record<string, [status: number, message: string]>;
 
 export type ProblemCode = keyof typeof PROBLEMS;

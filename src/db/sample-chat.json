@@ -48,7 +48,8 @@
         "rejected": [],
         "corrected": [],
         "asksToJoin": null,
-        "addsDetailsQuestion": true
+        "addsDetailsQuestion": true,
+        "saidNoToNudge": false
       },
       "outcome": "replied",
       "error": null,
@@ -327,7 +328,8 @@
         "rejected": [],
         "corrected": [],
         "asksToJoin": null,
-        "addsDetailsQuestion": true
+        "addsDetailsQuestion": true,
+        "saidNoToNudge": false
       },
       "outcome": "replied",
       "error": null,
@@ -627,7 +629,8 @@
         "rejected": [],
         "corrected": [],
         "asksToJoin": null,
-        "addsDetailsQuestion": false
+        "addsDetailsQuestion": false,
+        "saidNoToNudge": false
       },
       "outcome": "replied",
       "error": null,
@@ -995,7 +998,8 @@
         "rejected": [],
         "corrected": [],
         "asksToJoin": null,
-        "addsDetailsQuestion": false
+        "addsDetailsQuestion": false,
+        "saidNoToNudge": false
       },
       "outcome": "replied",
       "error": null,
@@ -1379,7 +1383,8 @@
         "rejected": [],
         "corrected": [],
         "asksToJoin": null,
-        "addsDetailsQuestion": false
+        "addsDetailsQuestion": false,
+        "saidNoToNudge": false
       },
       "outcome": "replied",
       "error": null,

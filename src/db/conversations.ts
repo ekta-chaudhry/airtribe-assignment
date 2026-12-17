@@ -114,6 +114,7 @@ export async function readConversation(id: number) {
           contactId: conversations.contactId,
           createdAt: conversations.createdAt,
           asked: conversations.asked,
+          nudgedAt: conversations.nudgedAt,
           wantsProgram: wanted.name,
           phone: contacts.phone,
           name: contacts.name,

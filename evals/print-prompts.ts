@@ -16,7 +16,7 @@ const programs = programSummaries.map((program, i) => ({
   ...program,
   id: i + 1,
 }));
-const [productManagement, dataAnalytics] = programs;
+const [productManagement, dataAnalytics, backendEngineering] = programs;
 
 /** An LLM that prints what it is asked and never answers. */
 const printer: AskLlm = {
@@ -57,6 +57,7 @@ function situation(
     lastProgramId: null,
     asked: [],
     vagueIssue: null,
+    nudgedAt: null,
     programs,
     leads: [],
     tickets: [],
@@ -77,6 +78,7 @@ function situation(
       cohort: null,
       optedOutAt: null,
       isSample: false,
+      nudgeDeclinedAt: null,
       createdAt: new Date(),
       ...person,
     },
@@ -98,6 +100,7 @@ const nothingDone: Done = {
   missing: [],
   lead: null,
   corrected: [],
+  saidNoToNudge: false,
   optedOut: null,
   callTime: null,
   asks: [],
@@ -272,6 +275,43 @@ const cases: {
         corrected: [{ detail: "email", value: "meera.i@example.com" }],
       },
     },
+  },
+  {
+    name: "Answers a nudge from the team with a yes",
+    situation: situation(
+      [
+        [
+          "bot",
+          "Hi Karthik, you asked us about Backend Engineering earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
+        ],
+        ["contact", "Yes, I'm interested"],
+      ],
+      {
+        nudgedAt: new Date(),
+        lastProgramId: backendEngineering.id,
+        asked: ["call_offer"],
+        isFirstReply: false,
+      },
+      { name: "Karthik Rao", email: "karthik.rao@example.com" }
+    ),
+  },
+  {
+    name: "Answers a nudge from the team with a problem",
+    situation: situation(
+      [
+        [
+          "bot",
+          "Hi, you asked us about Product Management earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
+        ],
+        ["contact", "not now. but I paid the fee last week and got no receipt"],
+      ],
+      {
+        nudgedAt: new Date(),
+        lastProgramId: productManagement.id,
+        asked: ["call_offer"],
+        isFirstReply: false,
+      }
+    ),
   },
   {
     name: "An upset learner comes back, asks about a ticket and for a person",

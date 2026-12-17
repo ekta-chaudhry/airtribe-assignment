@@ -48,6 +48,10 @@ _Avoid_: Enquiry, signup
 One issue raised in a conversation, for the support team to follow up.
 _Avoid_: Complaint, case
 
+**Nudge**:
+A message the team writes to a visitor who asked about a program, about that program, which starts a new conversation. Someone on the team sends each one; nothing is sent on a timer.
+_Avoid_: Follow-up, reminder, campaign
+
 **Decision log**:
 The record of what the bot understood from a message, what it did, and what that cost.
 _Avoid_: Trace, audit log

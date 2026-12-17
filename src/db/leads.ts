@@ -6,6 +6,15 @@ import { contacts, conversations, leads, messages, programs } from "./schema";
 /** The most leads the list shows. */
 export const LEADS_LIMIT = 100;
 
+/**
+ * The program a chat was last about: the one they last mentioned, or else the
+ * one they wanted to join.
+ */
+export const lastProgramId =
+  sql<number>`coalesce(${conversations.lastProgramId}, ${conversations.programId})`.mapWith(
+    Number
+  );
+
 /** The latest leads, newest first, each with the message that completed it. */
 export async function listLeads() {
   return getDb()
@@ -39,6 +48,11 @@ export async function listLeads() {
  * Nobody who asked not to be called is listed.
  */
 export async function listUnfinished() {
+  return (await findUnfinished()).slice(0, LEADS_LIMIT);
+}
+
+/** Everyone unfinished, newest first, before the page limit. */
+async function findUnfinished() {
   const db = getDb();
   const hasLead = db
     .select({ id: leads.id })
@@ -87,11 +101,88 @@ export async function listUnfinished() {
   return found
     .map(({ person, programId, ...chat }) => ({
       ...chat,
+      contactId: person.id,
+      programId,
       name: person.name,
       phone: person.preferredPhone ?? person.phone,
       missing: missingDetails(person, programId),
     }))
     .filter(({ missing }) => missing.length > 0)
+    .sort((a, b) => b.conversationId - a.conversationId);
+}
+
+/**
+ * Visitors who asked about a program, for the team to nudge, about the one they
+ * mentioned last. Unfinished people, learners, the sample person and anyone
+ * with a lead for that program are left out.
+ */
+export async function listAskedAboutProgram() {
+  const db = getDb();
+  const programId = lastProgramId;
+  const lastMessage = db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversations.id),
+        eq(messages.sender, "contact")
+      )
+    )
+    .orderBy(desc(messages.position))
+    .limit(1);
+  const hasLead = db
+    .select({ id: leads.id })
+    .from(leads)
+    .where(
+      and(
+        eq(leads.contactId, conversations.contactId),
+        eq(leads.programId, programId)
+      )
+    );
+  const [latest, unfinished] = await Promise.all([
+    db
+      .selectDistinctOn([conversations.contactId], {
+        contactId: conversations.contactId,
+        conversationId: conversations.id,
+        programId,
+        program: programs.name,
+        hasLead: sql<boolean>`exists (${hasLead})`,
+        messageId: sql<string | null>`(${lastMessage})`,
+        person: contacts,
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+      .innerJoin(programs, eq(programs.id, programId))
+      .where(
+        and(isNull(contacts.enrolledProgramId), eq(contacts.isSample, false))
+      )
+      .orderBy(conversations.contactId, desc(conversations.id)),
+    // All of them, not only the first page, so nobody shows in both groups.
+    findUnfinished(),
+  ]);
+  const inUnfinished = new Set(unfinished.map(({ contactId }) => contactId));
+  return latest
+    .filter(
+      ({ contactId, hasLead }) => !hasLead && !inUnfinished.has(contactId)
+    )
+    .map(
+      ({
+        person,
+        contactId,
+        conversationId,
+        programId,
+        program,
+        messageId,
+      }) => ({
+        contactId,
+        conversationId,
+        programId,
+        program,
+        messageId,
+        name: person.name,
+        phone: person.preferredPhone ?? person.phone,
+      })
+    )
     .sort((a, b) => b.conversationId - a.conversationId)
     .slice(0, LEADS_LIMIT);
 }

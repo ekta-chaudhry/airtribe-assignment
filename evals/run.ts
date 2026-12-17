@@ -11,8 +11,9 @@ import {
 } from "../src/db/conversations";
 import { migrateDatabase } from "../src/db/migrate";
 import { listLeads } from "../src/db/leads";
+import { nudgeFor, sendNudge } from "../src/db/nudges";
 import { listTickets } from "../src/db/tickets";
-import { contacts, llmCalls, programs } from "../src/db/schema";
+import { contacts, conversations, llmCalls, programs } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { readyMadePeople } from "../src/db/seed-data";
 import { openRouter } from "../src/llm";
@@ -59,12 +60,14 @@ async function main() {
   let passed = 0;
   let failed = 0;
 
-  for (const { name, phone, turns } of chosen) {
+  for (const { name, phone, nudgedAbout, turns } of chosen) {
     console.log(`\n## ${name}`);
     const costBefore = (await spent()).costUsd;
     const from = await newNumber();
     if (phone) await copyPerson(phone, from);
-    let conversationId = await newChat(from);
+    let conversationId = nudgedAbout
+      ? await nudge(from, nudgedAbout)
+      : await newChat(from);
 
     for (const { says, inNewChat, checks } of turns) {
       if (inNewChat) conversationId = await newChat(from);
@@ -94,6 +97,9 @@ async function main() {
       }
       console.log(`Bot:    ${reply}`);
       const choices = saved.messages.at(-1)?.choices ?? null;
+      const person = (await getDb().query.contacts.findFirst({
+        where: eq(contacts.phone, saved.phone),
+      }))!;
       if (choices) console.log(`        [${choices.join("] [")}]`);
       console.log(`        ${JSON.stringify(decision.understood)}`);
       console.log(`        ${JSON.stringify(decision.done)}`);
@@ -106,6 +112,7 @@ async function main() {
             leads,
             tickets,
             choices,
+            person,
           });
         if (ok) passed++;
         else failed++;
@@ -137,6 +144,25 @@ async function newChat(phone: string) {
   const chat = await startConversation(phone);
   if (!chat || chat === "sample") throw new Error(`Can't chat as ${phone}`);
   return chat.conversationId;
+}
+
+/** An earlier chat about the program, then the default nudge in a new chat. */
+async function nudge(phone: string, program: string) {
+  const chat = await startConversation(phone);
+  if (!chat || chat === "sample") throw new Error(`Can't chat as ${phone}`);
+  const found = await getDb().query.programs.findFirst({
+    where: eq(programs.name, program),
+  });
+  await getDb()
+    .update(conversations)
+    .set({ lastProgramId: found!.id })
+    .where(eq(conversations.id, chat.conversationId));
+  const allowed = await nudgeFor(chat.contactId);
+  if (!allowed?.ok) throw new Error(`Can't nudge: ${allowed?.reason}`);
+  const sent = await sendNudge({ contactId: chat.contactId }, allowed.text);
+  if (!sent?.ok) throw new Error(`Can't nudge: ${sent?.reason}`);
+  console.log(`Team:   ${allowed.text}`);
+  return sent.conversationId;
 }
 
 /** The same person under another number, without their chats and tickets. */

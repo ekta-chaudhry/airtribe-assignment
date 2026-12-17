@@ -20,6 +20,7 @@ const done: Done = {
   missing: [],
   lead: null,
   corrected: [],
+  saidNoToNudge: false,
   optedOut: null,
   callTime: null,
   asks: [],
@@ -115,6 +116,18 @@ describe("what the bot did", () => {
       "Didn't save the email “meera@gmial”: it isn't valid",
       "Noted the call time: Thu 17 Dec, 1–6 PM",
       "Noted they don't want to be called",
+    ]);
+  });
+
+  it("notes a no to a nudge, also with a wish not to be called", () => {
+    expect(doneInWords({ ...done, saidNoToNudge: true })).toEqual([
+      "Noted they said no to the nudge",
+    ]);
+    expect(
+      doneInWords({ ...done, saidNoToNudge: true, optedOut: "now" })
+    ).toEqual([
+      "Noted they don't want to be called",
+      "Noted they said no to the nudge",
     ]);
   });
 });

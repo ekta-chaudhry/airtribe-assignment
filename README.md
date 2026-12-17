@@ -1,5 +1,9 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Known limits
+
+- A nudge is sent exactly as the team writes it, with no LLM check. Anyone on the Leads page could write something misleading, such as a wrong price or a false deadline. The program it is about comes from the record, not the text.
+
 ## Getting Started
 
 First, run the development server:

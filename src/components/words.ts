@@ -104,6 +104,7 @@ export function doneInWords(done: Partial<Done> | null): string[] {
   }
   if (done.callTime) lines.push(`Noted the call time: ${done.callTime}`);
   if (done.optedOut === "now") lines.push("Noted they don't want to be called");
+  if (done.saidNoToNudge) lines.push("Noted they said no to the nudge");
   for (const asked of done.asks ?? []) {
     if (ASKED[asked]) lines.push(ASKED[asked]);
   }
