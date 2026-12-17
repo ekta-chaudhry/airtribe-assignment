@@ -9,5 +9,6 @@ export async function POST(request: Request) {
   const { data } = input.safeParse(await request.json().catch(() => null));
   const chat = data && (await startConversation(data.phone));
   if (!chat) return problem("phone_invalid");
+  if (chat === "sample") return problem("sample_person");
   return Response.json({ conversationId: chat.conversationId });
 }

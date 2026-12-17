@@ -130,7 +130,7 @@ export async function seedProgram(
 
 export async function newChat(phone = "98765 43210") {
   const chat = await startConversation(phone);
-  if (!chat) throw new Error("Invalid phone number in a test");
+  if (!chat || chat === "sample") throw new Error("Not a phone for a test");
   return chat.conversationId;
 }
 

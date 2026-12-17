@@ -135,7 +135,7 @@ async function main() {
 
 async function newChat(phone: string) {
   const chat = await startConversation(phone);
-  if (!chat) throw new Error(`Not a valid phone number: ${phone}`);
+  if (!chat || chat === "sample") throw new Error(`Can't chat as ${phone}`);
   return chat.conversationId;
 }
 

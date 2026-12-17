@@ -22,7 +22,7 @@ it("adds enrolled learners, and visitors with an unfinished chat, only once", as
   expect(visitors.length).toBeGreaterThanOrEqual(2);
 
   const earlier = (await listConversations()).filter(
-    (chat) => chat.lastMessage
+    (chat) => chat.lastMessage && !chat.isSample
   );
   expect(earlier.map((chat) => chat.phone).sort()).toEqual(
     visitors.map((chat) => chat!.phone).sort()

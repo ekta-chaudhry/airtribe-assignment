@@ -42,6 +42,14 @@ const problems = {
     "This looks like an OpenRouter key, so we didn't save it: everyone can read the chats. Add it in the key box above.",
   ],
   chat_not_found: [404, "This chat doesn't exist."],
+  sample_chat: [
+    403,
+    "This sample chat has ended. Start your own chat to write.",
+  ],
+  sample_person: [
+    403,
+    "That's the number of the person in the sample chat. Use another number.",
+  ],
 } as const satisfies Record<string, [status: number, message: string]>;
 
 /** The answer to a request that can't be carried out, in words for the page. */

@@ -10,7 +10,10 @@ import {
   programs,
 } from "./schema";
 
-/** Opens a new conversation, or returns null if the phone number isn't valid. */
+/**
+ * Opens a new conversation. Returns null if the phone number isn't valid, and
+ * "sample" for the person in the sample chat, who stays the same for everyone.
+ */
 export async function startConversation(writtenPhone: string) {
   const phone = normalizePhone(writtenPhone);
   if (!phone) return null;
@@ -21,7 +24,8 @@ export async function startConversation(writtenPhone: string) {
       .insert(contacts)
       .values({ phone })
       .onConflictDoUpdate({ target: contacts.phone, set: { phone } })
-      .returning({ id: contacts.id });
+      .returning({ id: contacts.id, isSample: contacts.isSample });
+    if (contact.isSample) return "sample" as const;
     const [conversation] = await tx
       .insert(conversations)
       .values({ contactId: contact.id })
@@ -32,24 +36,32 @@ export async function startConversation(writtenPhone: string) {
 
 /**
  * Saves a message from the contact. Saving the same id again changes nothing.
- * Returns false if the conversation doesn't exist.
+ * The sample chat takes no messages.
  */
 export async function saveMessage(message: {
   id: string;
   conversationId: number;
   text: string;
-}) {
+}): Promise<"saved" | "not_found" | "sample"> {
   const db = getDb();
-  const conversation = await db.query.conversations.findFirst({
-    where: eq(conversations.id, message.conversationId),
-    columns: { id: true },
-  });
-  if (!conversation) return false;
+  const sample = await isSampleChat(message.conversationId);
+  if (sample === null) return "not_found";
+  if (sample) return "sample";
   await db
     .insert(messages)
     .values({ ...message, sender: "contact" })
     .onConflictDoNothing();
-  return true;
+  return "saved";
+}
+
+/** Whether a chat is the sample one, or null if it doesn't exist. */
+export async function isSampleChat(id: number) {
+  const [chat] = await getDb()
+    .select({ isSample: contacts.isSample })
+    .from(conversations)
+    .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+    .where(eq(conversations.id, id));
+  return chat ? chat.isSample : null;
 }
 
 /** A conversation with its messages and its decision log, or null. */
@@ -120,6 +132,7 @@ export async function listConversations() {
       createdAt: conversations.createdAt,
       phone: contacts.phone,
       name: contacts.name,
+      isSample: contacts.isSample,
       lastMessage: sql<string | null>`(${lastMessage})`,
     })
     .from(conversations)

@@ -58,6 +58,8 @@ export const contacts = pgTable(
     cohort: integer(),
     /** When they asked not to be called. Empty again once they ask to join or be called. */
     optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
+    /** The person in the sample chat, the same for everyone: nobody can chat as them. */
+    isSample: boolean("is_sample").notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [

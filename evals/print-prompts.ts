@@ -76,6 +76,7 @@ function situation(
       enrolledProgramId: null,
       cohort: null,
       optedOutAt: null,
+      isSample: false,
       createdAt: new Date(),
       ...person,
     },
