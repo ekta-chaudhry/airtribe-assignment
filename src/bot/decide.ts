@@ -51,7 +51,7 @@ export type Decision = {
   lastProgramId: number | null;
   /** What they asked about being called. Null if they said nothing about it. */
   contactWish: "dont_call" | "call_again" | null;
-  /** A no in a chat the team started with a nudge, so it is never nudged again. */
+  /** A no after the team nudged them, so they are never nudged again. */
   saysNoToNudge: boolean;
   tickets: TicketStep[];
   /** An issue the draft asks about, which we may do only once. */

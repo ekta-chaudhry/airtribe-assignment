@@ -94,7 +94,7 @@ function StepButton({
 
 /** A nudge is the team's own message, so the bot read and decided nothing. */
 const NUDGE_STEPS = {
-  wrote: "Nothing: the team started this chat",
+  wrote: "Nothing: the team wrote this nudge",
   understood: "Nothing to read",
   did: ["Sent the team's nudge, as written"],
 };

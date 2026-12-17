@@ -19,7 +19,7 @@ export type Done = {
   lead: LeadResult | null;
   /** Details they changed after there was a lead, with the new value. */
   corrected: Corrected[];
-  /** They said no in a chat the team started with a nudge. */
+  /** They said no after the team nudged them. */
   saidNoToNudge: boolean;
   /** Set if they asked not to be called, so the reply can't promise a call. */
   optedOut: "now" | "before" | null;
