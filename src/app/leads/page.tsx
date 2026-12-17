@@ -18,7 +18,7 @@ import {
   listLeads,
   listUnfinished,
 } from "@/db/leads";
-import { NUDGE_BLOCKED, nudgesFor } from "@/db/nudges";
+import { NUDGE_BLOCKED, nudgesFor, type NudgeTarget } from "@/db/nudges";
 import { formatPhone } from "@/phone";
 
 // Read the database on every visit, so the list is never out of date.
@@ -39,6 +39,14 @@ const chatAt = (conversationId: number, messageId: string | null) =>
     ? `/chat/${conversationId}?m=${messageId}`
     : `/chat/${conversationId}`;
 
+/** What each row's Nudge button shows, in the order of the rows. */
+const nudgeStates = async (targets: NudgeTarget[]): Promise<NudgeState[]> =>
+  (await nudgesFor(targets)).map((found) =>
+    found?.ok
+      ? found
+      : { ok: false, reason: NUDGE_BLOCKED[found?.reason ?? "no_program"] }
+  );
+
 export default async function Leads() {
   const [leads, unfinished, asked] = await Promise.all([
     listLeads(),
@@ -47,21 +55,12 @@ export default async function Leads() {
   ]);
   const groups = groupLeads(leads);
   // An Unfinished row is about its own program, the rest about the last one.
-  const nudges: NudgeState[] = (
-    await nudgesFor([
-      ...unfinished.map(({ contactId, programId }) => ({
-        contactId,
-        programId,
-      })),
-      ...asked.map(({ contactId }) => ({ contactId })),
-    ])
-  ).map((found) =>
-    found?.ok
-      ? found
-      : { ok: false, reason: NUDGE_BLOCKED[found?.reason ?? "no_program"] }
-  );
-  const unfinishedNudges = nudges.slice(0, unfinished.length);
-  const askedNudges = nudges.slice(unfinished.length);
+  const [unfinishedNudges, askedNudges] = await Promise.all([
+    nudgeStates(
+      unfinished.map(({ contactId, programId }) => ({ contactId, programId }))
+    ),
+    nudgeStates(asked.map(({ contactId }) => ({ contactId }))),
+  ]);
 
   return (
     <>
@@ -129,7 +128,7 @@ export default async function Leads() {
           ) : null}
           {unfinished.length ? (
             <Group icon="half" title="Unfinished" sub="Details missing">
-              {unfinished.map((person, at) => (
+              {unfinished.map((person, index) => (
                 <li
                   key={`${person.conversationId}-${person.program}`}
                   className={rowClass}
@@ -167,7 +166,7 @@ export default async function Leads() {
                     contactId={person.contactId}
                     programId={person.programId}
                     who={person.name ?? formatPhone(person.phone)}
-                    nudge={unfinishedNudges[at]}
+                    nudge={unfinishedNudges[index]}
                   />
                   <Chevron />
                 </li>
@@ -180,7 +179,7 @@ export default async function Leads() {
               title="Asked about a program"
               sub="Haven't asked to join"
             >
-              {asked.map((person, at) => (
+              {asked.map((person, index) => (
                 <li key={person.contactId} className={rowClass}>
                   <span className="flex items-center gap-3 split:w-72 split:shrink-0">
                     <Initials name={person.name} />
@@ -207,7 +206,7 @@ export default async function Leads() {
                     contactId={person.contactId}
                     programId={null}
                     who={person.name ?? formatPhone(person.phone)}
-                    nudge={askedNudges[at]}
+                    nudge={askedNudges[index]}
                   />
                   <Chevron />
                 </li>

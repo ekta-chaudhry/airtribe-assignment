@@ -56,12 +56,9 @@ export function NudgeButton({
     setError(null);
     box.current?.showModal();
   };
+  const empty = text.trim() === "";
   const send = async () => {
-    if (sending) return;
-    if (text.trim() === "") {
-      setError("Write a message first.");
-      return;
-    }
+    if (sending || empty) return;
     setSending(true);
     setError(null);
     const sent = await callApi<{ conversationId: number }>(
@@ -93,7 +90,10 @@ export function NudgeButton({
         ref={box}
         aria-labelledby={titleId}
         className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-white p-0 text-ink backdrop:bg-ink/40"
-        onClose={() => setSending(false)}
+        // Once it is sending, it can't be taken back, so the box stays open.
+        onCancel={(event) => {
+          if (sending) event.preventDefault();
+        }}
       >
         <form
           className="flex flex-col gap-3 p-5"
@@ -135,13 +135,20 @@ export function NudgeButton({
             <Button
               type="button"
               variant="outline"
-              onClick={() => box.current?.close()}
+              aria-disabled={sending || undefined}
+              onClick={() => {
+                if (!sending) box.current?.close();
+              }}
             >
               Cancel
             </Button>
-            <Button type="submit" aria-disabled={sending || undefined}>
+            <ReasonButton
+              type="submit"
+              reason={empty ? "Write a message first." : null}
+              aria-disabled={sending || undefined}
+            >
               {sending ? "Sending…" : "Send nudge"}
-            </Button>
+            </ReasonButton>
           </div>
         </form>
       </dialog>

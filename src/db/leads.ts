@@ -6,6 +6,15 @@ import { contacts, conversations, leads, messages, programs } from "./schema";
 /** The most leads the list shows. */
 export const LEADS_LIMIT = 100;
 
+/**
+ * The program a chat was last about: the one they last mentioned, or else the
+ * one they wanted to join.
+ */
+export const lastProgramId =
+  sql<number>`coalesce(${conversations.lastProgramId}, ${conversations.programId})`.mapWith(
+    Number
+  );
+
 /** The latest leads, newest first, each with the message that completed it. */
 export async function listLeads() {
   return getDb()
@@ -39,6 +48,11 @@ export async function listLeads() {
  * Nobody who asked not to be called is listed.
  */
 export async function listUnfinished() {
+  return (await findUnfinished()).slice(0, LEADS_LIMIT);
+}
+
+/** Everyone unfinished, newest first, before the page limit. */
+async function findUnfinished() {
   const db = getDb();
   const hasLead = db
     .select({ id: leads.id })
@@ -94,8 +108,7 @@ export async function listUnfinished() {
       missing: missingDetails(person, programId),
     }))
     .filter(({ missing }) => missing.length > 0)
-    .sort((a, b) => b.conversationId - a.conversationId)
-    .slice(0, LEADS_LIMIT);
+    .sort((a, b) => b.conversationId - a.conversationId);
 }
 
 /**
@@ -105,10 +118,7 @@ export async function listUnfinished() {
  */
 export async function listAskedAboutProgram() {
   const db = getDb();
-  const programId =
-    sql<number>`coalesce(${conversations.lastProgramId}, ${conversations.programId})`.mapWith(
-      Number
-    );
+  const programId = lastProgramId;
   const lastMessage = db
     .select({ id: messages.id })
     .from(messages)
@@ -147,12 +157,13 @@ export async function listAskedAboutProgram() {
         and(isNull(contacts.enrolledProgramId), eq(contacts.isSample, false))
       )
       .orderBy(conversations.contactId, desc(conversations.id)),
-    listUnfinished(),
+    // All of them, not only the first page, so nobody shows in both groups.
+    findUnfinished(),
   ]);
+  const inUnfinished = new Set(unfinished.map(({ contactId }) => contactId));
   return latest
     .filter(
-      ({ contactId, hasLead }) =>
-        !hasLead && !unfinished.some((row) => row.contactId === contactId)
+      ({ contactId, hasLead }) => !hasLead && !inUnfinished.has(contactId)
     )
     .map(
       ({

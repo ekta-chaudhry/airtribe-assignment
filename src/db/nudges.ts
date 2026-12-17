@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb } from ".";
+import { lastProgramId } from "./leads";
 import {
   contacts,
   conversations,
@@ -111,10 +112,7 @@ const blocked = (reason: NudgeBlocked) => ({ ok: false as const, reason });
 async function check(db: Db | Transaction, targets: NudgeTarget[]) {
   const ids = [...new Set(targets.map(({ contactId }) => contactId))];
   if (ids.length === 0) return [];
-  const programId =
-    sql<number>`coalesce(${conversations.lastProgramId}, ${conversations.programId})`.mapWith(
-      Number
-    );
+  const programId = lastProgramId;
   const [people, waiting, latest, mentioned, theirLeads, allPrograms] =
     await Promise.all([
       db.select().from(contacts).where(inArray(contacts.id, ids)),
