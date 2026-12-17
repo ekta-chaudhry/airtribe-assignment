@@ -191,6 +191,65 @@ const cases: {
     },
   },
   {
+    name: "Gives only a name while joining",
+    situation: situation(
+      [
+        ["contact", "I want to join data analytics"],
+        [
+          "bot",
+          "Our team needs a few details before it calls you about the Data Analytics program. What's your name and email?",
+        ],
+        ["contact", "Vikram Singh"],
+      ],
+      { programId: dataAnalytics.id, lastProgramId: dataAnalytics.id }
+    ),
+  },
+  {
+    name: "Asks not to be called after the lead, and to be emailed instead",
+    situation: situation(
+      [
+        ["contact", "any time is fine"],
+        ["bot", "I've noted Any time as your preferred time for the call."],
+        ["contact", "don't call me, just email me the details"],
+      ],
+      {
+        programId: productManagement.id,
+        lastProgramId: productManagement.id,
+        callTime: "Any time",
+        leads: [
+          {
+            id: 7,
+            programId: productManagement.id,
+            callTime: "Any time",
+            messageId: "x",
+          },
+        ],
+      },
+      {
+        name: "Farah Ali",
+        email: "farah.ali@example.com",
+        yearsOfExperience: 2,
+        currentRole: "Designer",
+      }
+    ),
+    then: { answers: null, done: { ...nothingDone, optedOut: "now" } },
+  },
+  {
+    name: "A blank draft, and nothing for our code to state",
+    situation: situation(
+      [
+        ["contact", "hi"],
+        [
+          "bot",
+          "Hi! I'm the program assistant. I can tell you about our programs, or help if something is wrong with yours. What brings you here?",
+        ],
+        ["contact", "I enrolled with sana.sheikh@example.com"],
+      ],
+      {}
+    ),
+    then: { answers: null, done: nothingDone },
+  },
+  {
     name: "Ignored the question about a call, and has no more questions",
     situation: situation(
       [

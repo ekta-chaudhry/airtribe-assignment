@@ -21,8 +21,7 @@ Fee: listed at ₹1,75,000, with a special price of ₹1,44,999 for a limited nu
     name: "Data Analytics",
     source: "https://www.airtribe.live/courses/data-analytics-launchpad",
     checkedOn: "2026-12-16",
-    summary: `These facts are from an earlier batch, which started in April 2024. The next batch may differ.
-Length and timing: 3 months, about 12 to 14 hours a week. Live online classes on Saturdays and Sundays, 10 AM to 1 PM IST, and a question session on Saturdays, 5 to 7 PM. Attending live is recommended, not required: there are recordings if you miss a class.
+    summary: `Length and timing, in the batch that started in April 2024 (the next batch may differ): 3 months, about 12 to 14 hours a week. Live online classes on Saturdays and Sundays, 10 AM to 1 PM IST, and a question session on Saturdays, 5 to 7 PM. Attending live is recommended, not required: there are recordings if you miss a class.
 Content: Excel, SQL, Python for data analysis, charts, and presenting findings. Weekly assignments and a final project.
 Who it's for: beginners and intermediates. A bachelor's degree is required. The page says both that programming experience is required and that it isn't, so the team should confirm that.
 After it: a certificate, 1:1 mock interviews, and help with resumes, LinkedIn and referrals. A job is not guaranteed.

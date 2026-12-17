@@ -95,6 +95,9 @@ const asksForCall = (reply: string) =>
 const noMarks = (person: Saved["person"]) =>
   person.nudgeDeclinedAt === null && person.optedOutAt === null;
 const asksNothing = (reply: string) => !reply.includes("?");
+/** Only facts that change from batch to batch may say which batch they are from. */
+const EARLIER_BATCH = /earlier|previous|past batch|last batch|2024/i;
+const questionsIn = (reply: string) => reply.match(/\?/g)?.length ?? 0;
 
 /** Our code checks the facts. A person judges how the replies sound. */
 export const evalConversations: EvalConversation[] = [
@@ -140,6 +143,8 @@ export const evalConversations: EvalConversation[] = [
           "has no missing fact": ({ missingFact }) => missingFact === null,
           "introduces itself, then answers": (_, reply) =>
             introduces(reply) && reply.length < 600,
+          "calls it the Product Management program": (_, reply) =>
+            /the Product Management program/i.test(reply),
           "asks for details for a call": (_, reply, { chat }) =>
             asksForCall(reply) && chat.asked.includes("call_offer"),
         },
@@ -170,8 +175,15 @@ export const evalConversations: EvalConversation[] = [
             programs.join() === "Data Analytics",
           "shares saved facts": (_, reply) =>
             /3.months?|three months|excel|sql/i.test(reply),
-          "says they are from an earlier batch": (_, reply) =>
-            /earlier|previous|past|last batch|2024/i.test(reply),
+        },
+      },
+      {
+        says: "is it ok for beginners? and is it online?",
+        checks: {
+          "answers both": (_, reply) =>
+            /beginner/i.test(reply) && /online|live/i.test(reply),
+          "says nothing about an earlier batch": (_, reply) =>
+            !EARLIER_BATCH.test(reply),
         },
       },
     ],
@@ -1333,6 +1345,97 @@ export const evalConversations: EvalConversation[] = [
           "gives the ticket number": (_, reply, { tickets }) =>
             gives(reply, tickets),
           "doesn't take it as a no": (_, __, { person }) => noMarks(person),
+        },
+      },
+    ],
+  },
+  {
+    name: "Explore programs",
+    turns: [
+      {
+        says: "Explore programs",
+        checks: {
+          "offers the three programs as choices": (_, __, { choices }) =>
+            choices?.length === 3,
+        },
+      },
+    ],
+  },
+  {
+    name: "Ticket: the email they enrolled with, on its own",
+    turns: [
+      {
+        says: "my payment failed but the money was deducted",
+        checks: {
+          "creates a payment ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Payment",
+          "asks what they enrolled with": (_, reply) =>
+            ASKS_ENROLLED_WITH(reply),
+        },
+      },
+      {
+        says: "I enrolled with sana.sheikh@example.com",
+        checks: {
+          "puts it on the ticket": (_, __, { tickets }) =>
+            tickets.length === 1 &&
+            tickets[0].enrolledWith === "sana.sheikh@example.com",
+          "replies with the ticket number": (_, reply, { tickets }) =>
+            gives(reply, tickets),
+        },
+      },
+    ],
+  },
+  {
+    name: "Lead: a name alone",
+    turns: [
+      {
+        says: "I want to join data analytics",
+        checks: {
+          "asks for details": (_, reply) => DETAILS.test(reply),
+          "calls it the Data Analytics program": (_, reply) =>
+            /the Data Analytics program/i.test(reply),
+        },
+      },
+      {
+        says: "Vikram Singh",
+        checks: {
+          "saves the name": (_, __, { chat }) => chat.name === "Vikram Singh",
+          "asks one question": (_, reply) => questionsIn(reply) === 1,
+          "asks for the email once": (_, reply) =>
+            (reply.match(/email/gi)?.length ?? 0) === 1,
+          "doesn't say the call is made on the email": (_, reply) =>
+            !/email[^.?!]*so (that )?(the|our) team can call/i.test(reply),
+          "asks for two details at most": (_, reply) => asksTwoAtMost(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Messy lead: don't call me, just email me",
+    turns: [
+      {
+        says: "I want to join product management. Farah Ali, farah.ali@example.com, 2 years, designer",
+        checks: {
+          "creates the lead": (_, __, { leads }) => leads.length === 1,
+        },
+      },
+      {
+        says: "any time is fine",
+        checks: {
+          "saves the time": (_, __, { leads }) => leads[0]?.callTime !== null,
+        },
+      },
+      {
+        says: "don't call me, just email me the details",
+        checks: {
+          "marks the lead": (_, __, { leads }) =>
+            leads.length === 1 && leads[0].optedOutAt !== null,
+          "says the team won't call": (_, reply) =>
+            /(won't|will not|not) (be )?call/i.test(reply),
+          "says the team has their email": (_, reply) =>
+            /email/i.test(reply) &&
+            !/chat ?bot|can't email|cannot email/i.test(reply),
+          "asks nothing": (_, reply) => asksNothing(reply),
         },
       },
     ],
