@@ -36,9 +36,7 @@ export default async function NewChat() {
                     The bot knows nothing about you yet
                   </span>
                 </StartRow>
-                <span className="ml-auto">
-                  <Chevron />
-                </span>
+                <Chevron />
               </li>
               <li className={rowClass}>
                 <PhoneForm />
@@ -62,9 +60,7 @@ export default async function NewChat() {
                       {one.about}
                     </span>
                   </StartRow>
-                  <span className="ml-auto">
-                    <Chevron />
-                  </span>
+                  <Chevron />
                 </li>
               ))}
             </Group>
@@ -91,9 +87,7 @@ export default async function NewChat() {
                       </span>
                     </StartRow>
                   </span>
-                  <span className="ml-auto">
-                    <Chevron />
-                  </span>
+                  <Chevron />
                 </li>
               ))}
             </Group>

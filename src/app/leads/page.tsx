@@ -80,7 +80,7 @@ export default async function Leads() {
             >
               {group.leads.map((lead) => (
                 <li key={lead.id} className={rowClass}>
-                  <span className="flex items-center gap-3 split:w-72 split:shrink-0">
+                  <span className="flex items-center gap-3 split:w-72 min-w-0">
                     <Initials name={lead.name} />
                     <span className="min-w-0">
                       <Link
@@ -98,7 +98,7 @@ export default async function Leads() {
                       </span>
                     </span>
                   </span>
-                  <span className="text-[15px] split:w-48 split:shrink-0">
+                  <span className="text-[15px] split:w-48 min-w-0">
                     {lead.program}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col text-[15px]">
@@ -133,7 +133,7 @@ export default async function Leads() {
                   key={`${person.conversationId}-${person.program}`}
                   className={rowClass}
                 >
-                  <span className="flex items-center gap-3 split:w-72 split:shrink-0">
+                  <span className="flex items-center gap-3 split:w-72 min-w-0">
                     <Ring
                       given={6 - person.missing.length}
                       name={person.name}
@@ -156,7 +156,7 @@ export default async function Leads() {
                       </a>
                     </span>
                   </span>
-                  <span className="text-[15px] split:w-48 split:shrink-0">
+                  <span className="text-[15px] split:w-48 min-w-0">
                     {person.program}
                   </span>
                   <span className="flex-1 text-[15px]">
@@ -181,7 +181,7 @@ export default async function Leads() {
             >
               {asked.map((person, index) => (
                 <li key={person.contactId} className={rowClass}>
-                  <span className="flex items-center gap-3 split:w-72 split:shrink-0">
+                  <span className="flex items-center gap-3 split:w-72 min-w-0">
                     <Initials name={person.name} />
                     <span className="min-w-0">
                       <Link

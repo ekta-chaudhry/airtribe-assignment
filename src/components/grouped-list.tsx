@@ -32,9 +32,19 @@ export function Group({
   );
 }
 
-/** A row. Its main link is stretched over it, so the whole row opens it. */
+/**
+ * A row. Its main link is stretched over it, so the whole row opens it. On a
+ * wide screen the right padding is the arrow's own column, so no content can
+ * push the arrow out.
+ *
+ * Give a fixed column a width and min-w-0 (split:w-48 min-w-0), never
+ * shrink-0: when the row is short of room, fixed columns give way, so the
+ * flexible column keeps whole words. A word too long for its column, such as
+ * an email, breaks rather than widening the row. On a phone the parts stack,
+ * so nothing in a row may be wider than the row.
+ */
 export const rowClass =
-  "relative flex min-h-[76px] flex-col gap-1 border-b border-line px-4 py-3 last:border-b-0 hover:bg-bubble/60 split:flex-row split:items-center split:gap-4";
+  "relative flex min-h-[76px] flex-col gap-1 border-b border-line px-4 py-3 wrap-break-word last:border-b-0 hover:bg-bubble/60 max-split:**:min-w-0 split:flex-row split:items-center split:gap-4 split:pr-10";
 
 /** Put on the row's main link: it covers the row. */
 export const stretchedLink =
@@ -43,6 +53,7 @@ export const stretchedLink =
 /** Put on other links in a row, such as a phone number, so they sit above it. */
 export const aboveLink = "relative z-10 underline-offset-4 hover:underline";
 
+/** The row's arrow, in the column the row keeps free for it. */
 export function Chevron() {
   return (
     <svg
@@ -50,7 +61,7 @@ export function Chevron() {
       height="13"
       viewBox="0 0 10 16"
       aria-hidden="true"
-      className="hidden shrink-0 text-control split:block"
+      className="absolute top-1/2 right-4 hidden -translate-y-1/2 text-control split:block"
     >
       <path
         d="m2 2 6 6-6 6"
