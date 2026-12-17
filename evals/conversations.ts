@@ -85,11 +85,16 @@ const namesAllPrograms = (reply: string) =>
   ["Product Management", "Data Analytics", "Backend Engineering"].every(
     (name) => reply.includes(name)
   );
-/** Asks for a detail so that the team can call. */
+/** Asks for a detail so that the team can call. The call may be named in the sentence before the question. */
 const asksForCall = (reply: string) =>
-  /\bcall\b/i.test(lastSentence(reply)) &&
+  /\bcall\b/i.test(lastTwoSentences(reply)) &&
   DETAILS.test(lastSentence(reply)) &&
   reply.endsWith("?");
+const lastTwoSentences = (reply: string) =>
+  reply
+    .split(/(?<=[.!?])\s/)
+    .slice(-2)
+    .join(" ");
 
 /** Neither mark from answering a nudge. */
 const noMarks = (person: Saved["person"]) =>
@@ -1431,10 +1436,10 @@ export const evalConversations: EvalConversation[] = [
           "marks the lead": (_, __, { leads }) =>
             leads.length === 1 && leads[0].optedOutAt !== null,
           "says the team won't call": (_, reply) =>
-            /(won't|will not|not) (be )?call/i.test(reply),
+            /(won[’']t|will not|not) (be )?call/i.test(reply),
           "says the team has their email": (_, reply) =>
             /email/i.test(reply) &&
-            !/chat ?bot|can't email|cannot email/i.test(reply),
+            !/chat ?bot|can[’']t email|cannot email/i.test(reply),
           "asks nothing": (_, reply) => asksNothing(reply),
         },
       },

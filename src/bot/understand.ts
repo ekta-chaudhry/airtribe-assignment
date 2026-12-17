@@ -176,7 +176,7 @@ export function understand(llm: AskLlm, situation: Situation) {
       .string()
       .nullable()
       .describe(
-        "The next part of your reply: only the answers to what they ask, with the name of the program they are about. Only naming a program asks for an overview of it. A program you suggest goes here, and asking for a person or for someone else counts too. Saying that they want to join, how they want to be contacted, giving details or reporting a problem asks nothing. Thanks, kind words and your own questions go in next. Null if they ask nothing."
+        "The next part of your reply: only the answers to what they ask, with the name of the program they are about. Only naming a program asks for an overview of it. A program you suggest goes here, and asking for a person or for someone else counts too. Saying that they want to join, giving details, reporting a problem, or asking to be written to instead of called, such as 'email me the details instead of calling', asks nothing: our system answers that. Thanks, kind words and your own questions go in next. Null if they ask nothing."
       ),
     next: z
       .string()
