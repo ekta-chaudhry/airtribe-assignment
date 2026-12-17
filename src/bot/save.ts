@@ -59,6 +59,15 @@ export async function save(
   const { profile, rejected, programId, callTime } = decision;
   const saved = Object.keys(profile);
   const changes: Partial<typeof contacts.$inferInsert> = { ...profile };
+  // A detail they say is wrong counts as missing, so no lead is made with it.
+  const { wrongDetail } = decision;
+  if (
+    wrongDetail &&
+    !(wrongDetail in profile) &&
+    person[wrongDetail] !== null
+  ) {
+    changes[wrongDetail] = null;
+  }
   const { contactWish } = decision;
   if (contactWish === "dont_call" && !person.optedOutAt) {
     changes.optedOutAt = new Date();
@@ -156,6 +165,7 @@ function nextQuestion(
     enrolledWith,
     isJoining,
     programId,
+    wrongDetail,
   }: Decision
 ): Pick<Done, "asks" | "addsDetailsQuestion" | "asksToJoin"> {
   const ask = (...asks: Asked[]) => ({
@@ -183,9 +193,14 @@ function nextQuestion(
     return ask("enrolled_with");
   }
   if (asksAgain || done.lead) return ask();
-  if (isJoining && done.missing.length > 0) {
+  // They asked not to be called, so we ask for nothing a call needs.
+  if (isJoining && done.missing.length > 0 && done.optedOut !== "now") {
     const program = programs.find(({ id }) => id === programId)?.name ?? null;
-    const details = program ? done.missing.slice(0, 2) : [];
+    // The one they say is wrong first.
+    const missing = [...done.missing].sort(
+      (a, b) => Number(b === wrongDetail) - Number(a === wrongDetail)
+    );
+    const details = program ? missing.slice(0, 2) : [];
     return { ...ask(), asksToJoin: { program, details } };
   }
   return askForDetails();
@@ -230,9 +245,11 @@ export const changesTheReply = ({
   lead,
   corrected,
   callTime,
+  optedOut,
 }: Done) =>
   tickets.length > 0 ||
   rejected.length > 0 ||
   corrected.length > 0 ||
   lead !== null ||
-  callTime !== null;
+  callTime !== null ||
+  optedOut === "now";

@@ -552,6 +552,55 @@ describe("choices for a screen to offer", () => {
     expect(next.choices).toBeNull();
   });
 
+  it("come when someone wants to join but no program is known yet, even if the question wasn't marked", async () => {
+    const chat = await newChat();
+    const { reply } = await turn(chat, "Explore programs", {
+      needs: ["interested_in_program"],
+      reply: "Which would you like to explore?",
+    });
+    expect(reply.choices).toEqual(["Data Analytics", "Product Management"]);
+  });
+
+  it("are shown to the LLM after the reply that offered them, so a click reads as an answer", async () => {
+    const chat = await newChat();
+    await turn(chat, "how can I join?", {
+      needs: ["interested_in_program"],
+      reply: "Our team calls the people who want to join.",
+    });
+    const { requests } = await turn(
+      chat,
+      "Data Analytics",
+      { wantsProgram: "Data Analytics", reply: "" },
+      { reply: "Could you share your name and email?" }
+    );
+    const read = (request: (typeof requests)[number]) =>
+      request.messages.slice(1).map(({ role, content }) => [role, content]);
+    for (const request of requests) {
+      expect(read(request).slice(0, 3)).toEqual([
+        ["user", "how can I join?"],
+        ["assistant", "Our team calls the people who want to join."],
+        [
+          "system",
+          'Under that reply, the screen offered these buttons, which ask them to pick one: "Data Analytics", "Product Management".',
+        ],
+      ]);
+    }
+  });
+
+  it("don't come when the program they want is already known", async () => {
+    const chat = await newChat();
+    await turn(chat, "I want to join data analytics", {
+      needs: ["interested_in_program"],
+      wantsProgram: "Data Analytics",
+      reply: "What's your name and email?",
+    });
+    const { reply } = await turn(chat, "how do I join?", {
+      needs: ["interested_in_program"],
+      reply: "What's your name and email?",
+    });
+    expect(reply.choices).toBeNull();
+  });
+
   it("don't come with a rewritten reply that asks something else", async () => {
     const chat = await newChat();
     const { reply } = await turn(
@@ -792,13 +841,15 @@ describe("someone who asks not to be called", () => {
     noLongerInterested: true,
     reply: "No problem!",
   };
+  /** Asking not to be called is something to state, so the second call does. */
+  const wontCall = { reply: "Got it, the team won't call you." };
 
   it("has their lead marked, and is offered no call after that", async () => {
     const chat = await newChat();
     await turn(chat, "everything", everything, readBack);
     expect(await listLeads()).toMatchObject([{ optedOutAt: null }]);
 
-    await turn(chat, "please don't call me", optsOut);
+    await turn(chat, "please don't call me", optsOut, wontCall);
     expect(await listLeads()).toMatchObject([
       { name: "Asha Verma", optedOutAt: expect.any(Date) },
     ]);
@@ -814,10 +865,115 @@ describe("someone who asks not to be called", () => {
     expect(await listLeads()).toMatchObject([{ optedOutAt: expect.any(Date) }]);
   });
 
+  it("hears that the team won't call, and that it has their email", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    await turn(
+      chat,
+      "tomorrow 5 pm",
+      { callTime: "Thu 17 Dec, 5 PM", reply: "" },
+      {
+        reply: "Noted Thu 17 Dec, 5 PM.",
+      }
+    );
+    const { requests, reply } = await turn(
+      chat,
+      "don't call me, just email me the details",
+      optsOut,
+      "timeout",
+      "timeout"
+    );
+    const told = requests[1].messages[0].content;
+    expect(told).toContain("won't call them");
+    expect(told).toContain("asha@example.com");
+    expect(reply.text).toBe(
+      "Got it, the team won't call you. They have your email and will reach you there."
+    );
+    expect(reply.choices).toBeNull();
+  });
+
+  it("gets no draft answer about being written to, which only our code can answer", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me, just email me the details",
+      {
+        ...optsOut,
+        needs: ["interested_in_program"],
+        answers: "I'm a chat bot, so I can't email you.",
+      },
+      wontCall
+    );
+    expect(requests[1].messages[0].content).not.toContain("can't email");
+  });
+
+  it("still gets the answer to a question asked along with it", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me. is it live?",
+      {
+        ...optsOut,
+        needs: ["small_talk", "program_question"],
+        answers: "Yes, the classes are live on weekends.",
+      },
+      wontCall
+    );
+    expect(requests[1].messages[0].content).toContain(
+      "Yes, the classes are live on weekends."
+    );
+  });
+
+  it("still gets the answer to a problem raised along with it", async () => {
+    const chat = await newChat();
+    await turn(chat, "everything", everything, readBack);
+    const { requests } = await turn(
+      chat,
+      "don't call me. and when is my next class?",
+      {
+        ...optsOut,
+        needs: ["small_talk", "problem"],
+        answers: "The support team can tell you when your next class is.",
+      },
+      wontCall
+    );
+    expect(requests[1].messages[0].content).toContain(
+      "The support team can tell you when your next class is."
+    );
+  });
+
+  it("is asked for no details when they want to join but not be called", async () => {
+    const { requests, reply } = await turn(
+      await newChat(),
+      "I want to join data analytics, but don't call me",
+      {
+        needs: ["interested_in_program"],
+        programs: ["Data Analytics"],
+        wantsProgram: "Data Analytics",
+        optsOut: true,
+        detailsQuestion: "Could you share your name and email?",
+        reply: "",
+      },
+      "timeout",
+      "timeout"
+    );
+    const told = requests[1].messages[0].content;
+    expect(told).not.toContain("needs a few details");
+    expect(told).toContain(
+      "Nobody can email them: the team only calls, and you can answer their questions here."
+    );
+    expect(reply.text).toBe(
+      "Got it, the team won't call you. Nobody can email you from here, but I can answer your questions in this chat."
+    );
+    expect(reply.text).not.toContain("Could you share");
+  });
+
   it("can be called again once they ask to join", async () => {
     const chat = await newChat();
     await turn(chat, "everything", everything, readBack);
-    await turn(chat, "please don't call me", optsOut);
+    await turn(chat, "please don't call me", optsOut, wontCall);
     await turn(await newChat(), "ok I do want to join data analytics", {
       wantsProgram: "Data Analytics",
       reply: "The team already has your details for it.",
@@ -834,6 +990,7 @@ describe("someone who asks not to be called", () => {
     );
     const told = requests[1].messages[0].content;
     expect(told).toContain("They asked not to be called");
+    expect(told).toContain("their details for the Data Analytics program");
     expect(told).not.toContain("will call them");
     expect(told).not.toContain("Which time for the call");
     expect(reply.choices).toBeNull();
@@ -858,7 +1015,7 @@ describe("someone who asks not to be called", () => {
   it("can be called again once they name a time for it", async () => {
     const chat = await newChat();
     await turn(chat, "everything", everything, readBack);
-    await turn(chat, "please don't call me", optsOut);
+    await turn(chat, "please don't call me", optsOut, wontCall);
     await turn(
       chat,
       "ok, any time is fine",

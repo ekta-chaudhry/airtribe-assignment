@@ -390,6 +390,37 @@ describe("someone who isn't enrolled", () => {
     expect(told(second.requests)).not.toMatch(QUESTION);
   });
 
+  it("gets a reply when the draft is empty because our code rewrites it", async () => {
+    const chat = await newChat();
+    await turn(
+      chat,
+      "my payment failed",
+      { issues: [failedPayment], reply: "Ok" },
+      { reply: "I've raised T-1001. Which phone number or email did you use?" }
+    );
+    const { requests, reply, result } = await turn(
+      chat,
+      "I enrolled with sana.sheikh@example.com",
+      {
+        needs: ["problem"],
+        enrolledWith: "sana.sheikh@example.com",
+        answers: null,
+        next: null,
+        reply: "",
+      },
+      { reply: "Thanks, I've added that to T-1001." }
+    );
+    expect(result).toEqual({ status: "replied", more: false });
+    expect(requests.map(({ purpose }) => purpose)).toEqual([
+      "understand",
+      "write_reply",
+    ]);
+    expect(reply.text).toBe("Thanks, I've added that to T-1001.");
+    expect(await listTickets()).toMatchObject([
+      { enrolledWith: "sana.sheikh@example.com" },
+    ]);
+  });
+
   it("has the answer added to every ticket of the chat, and nothing else", async () => {
     const chat = await newChat();
     await turn(
@@ -646,7 +677,11 @@ All correct?`;
       },
       { reply: "That's T-1001. What's your email?" }
     );
-    expect(told(requests)).toMatch(/so the team can call them about Product/);
+    // A call needs every detail, but an email isn't what the call is made on.
+    expect(told(requests)).toMatch(
+      /needs .* before it calls them about the Product Management program/
+    );
+    expect(told(requests)).not.toMatch(/so the team can call/);
   });
 
   it("writes the second reply in the language the first call chose", async () => {

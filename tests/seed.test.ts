@@ -46,7 +46,10 @@ it("gives every program its listed fee, also in a database seeded before", async
   expect(summaryOf("Backend Engineering")).toContain("₹1,75,000");
   expect(summaryOf("Backend Engineering")).toContain("₹1,49,999");
   expect(summaryOf("Data Analytics")).toContain("₹75,000");
-  expect(summaryOf("Data Analytics")).toContain("April 2024");
+  // Only its timing says which batch it is from.
+  expect(summaryOf("Data Analytics")).toMatch(
+    /^Length and timing, as in an earlier batch in 2024/
+  );
 });
 
 it("lets the team nudge the sample visitors about the program they asked about", async () => {

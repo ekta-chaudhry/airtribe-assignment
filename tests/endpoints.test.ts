@@ -188,7 +188,12 @@ describe("chatting", () => {
     expect((await response.json()).error.code).toBe("invalid_answer");
     const saved = await (await read(request("GET"), inChat(chat))).json();
     expect(saved.messages.at(-1).text).toContain("Sorry");
-    expect(saved.decisions[0].calls).toHaveLength(2);
+    // The blank draft goes to the second call, which is blank twice too.
+    expect(
+      saved.decisions[0].calls.map(
+        ({ purpose }: { purpose: string }) => purpose
+      )
+    ).toEqual(["understand", "write_reply", "write_reply"]);
   });
 
   it("tells the second of two tabs that a reply is on its way", async () => {

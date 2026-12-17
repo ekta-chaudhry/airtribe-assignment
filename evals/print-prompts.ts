@@ -32,20 +32,21 @@ const printer: AskLlm = {
   },
 };
 
-type Line = ["contact" | "bot", string];
+/** The buttons the screen offered under a bot reply come third. */
+type Line = ["contact" | "bot", string, string[]?];
 
 function situation(
   chat: Line[],
   known: Partial<Omit<Situation, "person">>,
   person: Partial<Situation["person"]> = {}
 ): Situation {
-  const history = chat.map(([sender, text], i) => ({
+  const history = chat.map(([sender, text, choices], i) => ({
     id: String(i),
     position: i,
     conversationId: 1,
     sender,
     text,
-    choices: null,
+    choices: choices ?? null,
     decisionId: null,
     createdAt: new Date(),
   }));
@@ -191,6 +192,80 @@ const cases: {
     },
   },
   {
+    name: "Clicks a program button after asking how to join",
+    situation: situation(
+      [
+        ["contact", "okay how can i join?"],
+        [
+          "bot",
+          "Hi, I'm the program assistant. Our team calls the people who want to join. There isn't a sign-up page, form or link.",
+          ["Product Management", "Data Analytics", "Backend Engineering"],
+        ],
+        ["contact", "Data Analytics"],
+      ],
+      {}
+    ),
+  },
+  {
+    name: "Gives only a name while joining",
+    situation: situation(
+      [
+        ["contact", "I want to join data analytics"],
+        [
+          "bot",
+          "Our team needs a few details before it calls you about the Data Analytics program. What's your name and email?",
+        ],
+        ["contact", "Vikram Singh"],
+      ],
+      { programId: dataAnalytics.id, lastProgramId: dataAnalytics.id }
+    ),
+  },
+  {
+    name: "Asks not to be called after the lead, and to be emailed instead",
+    situation: situation(
+      [
+        ["contact", "any time is fine"],
+        ["bot", "I've noted Any time as your preferred time for the call."],
+        ["contact", "don't call me, just email me the details"],
+      ],
+      {
+        programId: productManagement.id,
+        lastProgramId: productManagement.id,
+        callTime: "Any time",
+        leads: [
+          {
+            id: 7,
+            programId: productManagement.id,
+            callTime: "Any time",
+            messageId: "x",
+          },
+        ],
+      },
+      {
+        name: "Farah Ali",
+        email: "farah.ali@example.com",
+        yearsOfExperience: 2,
+        currentRole: "Designer",
+      }
+    ),
+    then: { answers: null, done: { ...nothingDone, optedOut: "now" } },
+  },
+  {
+    name: "A blank draft, and nothing for our code to state",
+    situation: situation(
+      [
+        ["contact", "hi"],
+        [
+          "bot",
+          "Hi! I'm the program assistant. I can tell you about our programs, or help if something is wrong with yours. What brings you here?",
+        ],
+        ["contact", "I enrolled with sana.sheikh@example.com"],
+      ],
+      {}
+    ),
+    then: { answers: null, done: nothingDone },
+  },
+  {
     name: "Ignored the question about a call, and has no more questions",
     situation: situation(
       [
@@ -283,6 +358,7 @@ const cases: {
         [
           "bot",
           "Hi Karthik, you asked us about Backend Engineering earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
+          ["Yes, I'm interested", "Maybe later", "No, thanks"],
         ],
         ["contact", "Yes, I'm interested"],
       ],

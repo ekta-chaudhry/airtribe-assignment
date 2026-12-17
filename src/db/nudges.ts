@@ -36,7 +36,7 @@ export type NudgeBlocked = keyof typeof NUDGE_BLOCKED;
 export function defaultNudgeText(name: string | null, program: string) {
   const firstName = name?.trim().split(/\s+/)[0];
   const hi = firstName ? `Hi ${firstName}` : "Hi";
-  return `${hi}, you asked us about ${program} earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.`;
+  return `${hi}, you asked us about the ${program} program earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.`;
 }
 
 /** Who to nudge, and about which program. Without one, the one they mentioned last. */

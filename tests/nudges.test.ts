@@ -71,7 +71,7 @@ describe("who can be nudged", () => {
     expect(await nudgeFor(contactId)).toEqual({
       ok: true,
       program: "Data Analytics",
-      text: "Hi, you asked us about Data Analytics earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
+      text: "Hi, you asked us about the Data Analytics program earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
     });
   });
 
@@ -81,7 +81,7 @@ describe("who can be nudged", () => {
 
     const nudge = await nudgeFor(contactId);
     expect(nudge?.ok && nudge.text).toMatch(
-      /^Hi Karthik, you asked us about Data Analytics earlier\./
+      /^Hi Karthik, you asked us about the Data Analytics program earlier\./
     );
   });
 
@@ -289,8 +289,13 @@ describe("answering a nudge", () => {
       {
         role: "assistant",
         content: expect.stringMatching(
-          /^Hi Karthik, you asked us about Data Analytics/
+          /^Hi Karthik, you asked us about the Data Analytics program/
         ),
+      },
+      {
+        role: "system",
+        content:
+          'Under that reply, the screen offered these buttons, which ask them to pick one: "Yes, I\'m interested", "Maybe later", "No, thanks".',
       },
       { role: "system", content: expect.any(String) },
       { role: "user", content: "Who is this?" },
@@ -327,7 +332,7 @@ describe("answering a nudge", () => {
       }
     );
 
-    expect(reply).toBe(`Great! ${question}`);
+    expect(reply).toBe(question);
     expect(requests[0].messages[0].content).toContain(
       "Details still missing for a call: years of experience, current role"
     );
@@ -352,11 +357,16 @@ describe("answering a nudge", () => {
 
   it("marks both when they ask not to be contacted", async () => {
     const { contactId, conversationId } = await nudgedKarthik();
-    await answer(conversationId, "Stop messaging me", {
-      needs: ["small_talk"],
-      optsOut: true,
-      reply: "Sorry for the trouble. We won't message you again.",
-    });
+    await answer(
+      conversationId,
+      "Stop messaging me",
+      {
+        needs: ["small_talk"],
+        optsOut: true,
+        reply: "Sorry for the trouble. We won't message you again.",
+      },
+      { reply: "Sorry for the trouble. We won't contact you." }
+    );
 
     expect(await markOf(contactId)).toEqual({
       optedOutAt: expect.any(Date),
@@ -392,11 +402,16 @@ describe("answering a nudge", () => {
 
   it("keeps the mark when they later ask to join, unlike asking not to be called", async () => {
     const { contactId, conversationId } = await nudgedKarthik();
-    await answer(conversationId, "Stop messaging me", {
-      needs: ["small_talk"],
-      optsOut: true,
-      reply: "Sorry for the trouble.",
-    });
+    await answer(
+      conversationId,
+      "Stop messaging me",
+      {
+        needs: ["small_talk"],
+        optsOut: true,
+        reply: "Sorry for the trouble.",
+      },
+      { reply: "Sorry for the trouble. We won't contact you." }
+    );
     const { conversationId: later } = await startConversation("98765 43210");
     await answer(later, "Actually, I'd like to join Data Analytics", {
       needs: ["interested_in_program"],

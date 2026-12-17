@@ -60,7 +60,7 @@ describe("the question that starts collecting details", () => {
     const ignored = await turn(chat, "is it live?", overview);
     expect(ignored.reply).toBe("It runs for 12 weeks.");
     const stopped = await turn(chat, "ok", thanks);
-    expect(stopped.reply).toBe(`You're welcome! ${QUESTION}`);
+    expect(stopped.reply).toBe(QUESTION);
     const over = await turn(chat, "thanks", thanks);
     expect(over.reply).toBe("You're welcome!");
   });
@@ -79,7 +79,7 @@ describe("the question that starts collecting details", () => {
     );
   });
 
-  it("can be the whole reply, but only when our code sends it", async () => {
+  it("can be the whole reply, and else a blank draft goes to the second call", async () => {
     const chat = await newChat();
     const alone = { detailsQuestion: QUESTION, next: null, reply: "" };
     const asked = await turn(chat, "i want to join", {
@@ -89,8 +89,78 @@ describe("the question that starts collecting details", () => {
     expect(asked.reply).toBe(QUESTION);
     expect(asked.requests).toHaveLength(1);
     const no = { ...alone, declinesCall: true };
-    const refused = await turn(chat, "no", no, no);
-    expect(refused.reply).toMatch(/couldn't reply/);
+    const refused = await turn(chat, "no", no, { reply: "No problem." });
+    expect(refused.reply).toBe("No problem.");
+    // With nothing to state, the second call may still answer what they meant.
+    const told = refused.requests[1].messages[0].content;
+    expect(told).toContain("Nothing needs stating.");
+    expect(told).not.toContain("Ask and offer nothing");
+    expect(refused.requests.map(({ purpose }) => purpose)).toEqual([
+      "understand",
+      "write_reply",
+    ]);
+  });
+
+  it("takes the place of what the draft says next, so the reply asks once", async () => {
+    const chat = await newChat();
+    await turn(chat, "i want to join data analytics", {
+      wantsProgram: "Data Analytics",
+      detailsQuestion: "What's your name and email?",
+      reply: "Great!",
+    });
+    const { reply } = await turn(chat, "Vikram", {
+      details: { name: "Vikram" },
+      answers: null,
+      next: "Thanks, Vikram. What's your email address?",
+      detailsQuestion: "Thanks, Vikram. What's your email and current role?",
+      reply: "",
+    });
+    expect(reply).toBe("Thanks, Vikram. What's your email and current role?");
+  });
+
+  it("asks for a detail they say is wrong, even when it wouldn't ask now", async () => {
+    const chat = await newChat();
+    await turn(chat, "i want to join data analytics. Asha Verma", {
+      wantsProgram: "Data Analytics",
+      details: { name: "Asha Verma" },
+      detailsQuestion: "Thanks, Asha. Could you share your email and role?",
+      reply: "",
+    });
+    const { reply } = await turn(chat, "oh wait, i spelled my name wrong", {
+      wrongDetail: "name",
+      detailsQuestion: "No problem. What's the right spelling of your name?",
+      reply: "",
+    });
+    expect(reply).toBe("No problem. What's the right spelling of your name?");
+  });
+
+  it("makes no lead with a detail they say is wrong", async () => {
+    const chat = await newChat();
+    await turn(chat, "i want to join data analytics", {
+      wantsProgram: "Data Analytics",
+      details: {
+        name: "Asha Verma",
+        email: "asha@example.com",
+        yearsOfExperience: 3,
+      },
+      detailsQuestion: "Thanks, Asha. What's your current role?",
+      reply: "",
+    });
+    await turn(chat, "accountant. and i spelled my name wrong", {
+      details: { currentRole: "Accountant" },
+      wrongDetail: "name",
+      detailsQuestion: "Thanks. What's the right spelling of your name?",
+      reply: "",
+    });
+    expect(await listLeads()).toEqual([]);
+    await turn(
+      chat,
+      "Asha Varma",
+      { details: { name: "Asha Varma" }, reply: "" },
+      "timeout",
+      "timeout"
+    );
+    expect(await listLeads()).toMatchObject([{ name: "Asha Varma" }]);
   });
 
   it("isn't asked when they talk about no program", async () => {
@@ -112,10 +182,7 @@ describe("the question that starts collecting details", () => {
     ];
     for (const [text, answer, asks] of steps) {
       const { reply } = await turn(chat, text, answer);
-      expect([text, reply]).toEqual([
-        text,
-        asks ? `Thanks! ${QUESTION}` : "Thanks!",
-      ]);
+      expect([text, reply]).toEqual([text, asks ? QUESTION : "Thanks!"]);
     }
   });
 
@@ -128,9 +195,7 @@ describe("the question that starts collecting details", () => {
       detailsQuestion: "What's your role, and your years of experience?",
       reply: "Thanks!",
     });
-    expect(given.reply).toBe(
-      "Thanks! What's your role, and your years of experience?"
-    );
+    expect(given.reply).toBe("What's your role, and your years of experience?");
     await turn(
       chat,
       "accountant, 3 years",
@@ -269,6 +334,21 @@ describe("the introduction", () => {
     });
     expect(second.prompt).not.toContain("This is your first reply");
     expect(second.reply).toBe("It runs for 12 weeks.");
+  });
+
+  it("isn't a first reply on its own: a draft with nothing else goes to the second call", async () => {
+    const chat = await newChat();
+    const { reply, requests } = await turn(
+      chat,
+      "what can you do?",
+      { introduction: INTRODUCTION, answers: null, next: null, reply: "" },
+      { reply: "I can tell you about our programs." }
+    );
+    expect(requests.map(({ purpose }) => purpose)).toEqual([
+      "understand",
+      "write_reply",
+    ]);
+    expect(reply).toBe(`${INTRODUCTION} I can tell you about our programs.`);
   });
 
   it("opens a first reply that the second call writes, and waits for a fixed one", async () => {
