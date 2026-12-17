@@ -149,7 +149,7 @@ async function newChat(phone: string) {
 /** An earlier chat about the program, then the default nudge in a new chat. */
 async function nudge(phone: string, program: string) {
   const chat = await startConversation(phone);
-  if (!chat) throw new Error(`Not a valid phone number: ${phone}`);
+  if (!chat || chat === "sample") throw new Error(`Can't chat as ${phone}`);
   const found = await getDb().query.programs.findFirst({
     where: eq(programs.name, program),
   });

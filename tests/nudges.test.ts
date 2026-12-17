@@ -3,10 +3,19 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { POST as nudge } from "@/app/api/nudges/route";
 import { getDb } from "@/db";
-import { readConversation, startConversation } from "@/db/conversations";
+import {
+  readConversation,
+  startConversation as start,
+} from "@/db/conversations";
 import { nudgeFor } from "@/db/nudges";
 import { contacts } from "@/db/schema";
 import { fakeLlm, replyTo, say, seedProgram } from "./helpers";
+
+async function startConversation(phone: string) {
+  const chat = await start(phone);
+  if (!chat || chat === "sample") throw new Error(`Can't chat as ${phone}`);
+  return chat;
+}
 
 const send = (body: unknown) =>
   nudge(
@@ -36,7 +45,7 @@ async function visitorWhoAsked(
   program = "Data Analytics",
   phone = "98765 43210"
 ) {
-  const chat = (await startConversation(phone))!;
+  const chat = await startConversation(phone);
   await say(chat.conversationId, `Tell me about ${program}`);
   await replyTo(
     chat.conversationId,
@@ -85,7 +94,7 @@ describe("who can be nudged", () => {
   });
 
   it("not someone who never asked about a program", async () => {
-    const { contactId } = (await startConversation("98765 43210"))!;
+    const { contactId } = await startConversation("98765 43210");
     expect(await nudgeFor(contactId)).toEqual({
       ok: false,
       reason: "no_program",
@@ -115,7 +124,7 @@ describe("who can be nudged", () => {
 
   it("not someone who is already a lead for that program", async () => {
     const contactId = await visitorWhoAsked("Data Analytics");
-    const { conversationId } = (await startConversation("98765 43210"))!;
+    const { conversationId } = await startConversation("98765 43210");
     await say(
       conversationId,
       "I want to join. Asha Verma, asha@example.com, 3 years, accountant"
@@ -370,7 +379,7 @@ describe("answering a nudge", () => {
 
   it("doesn't mark a no in a chat they started themselves", async () => {
     const contactId = await visitorWhoAsked("Data Analytics");
-    const { conversationId } = (await startConversation("98765 43210"))!;
+    const { conversationId } = await startConversation("98765 43210");
     await answer(conversationId, "I don't want to join after all", {
       needs: ["small_talk"],
       noLongerInterested: true,
@@ -387,7 +396,7 @@ describe("answering a nudge", () => {
       optsOut: true,
       reply: "Sorry for the trouble.",
     });
-    const { conversationId: later } = (await startConversation("98765 43210"))!;
+    const { conversationId: later } = await startConversation("98765 43210");
     await answer(later, "Actually, I'd like to join Data Analytics", {
       needs: ["interested_in_program"],
       programs: ["Data Analytics"],

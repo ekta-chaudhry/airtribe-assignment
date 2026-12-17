@@ -20,6 +20,7 @@ const done: Done = {
   missing: [],
   lead: null,
   corrected: [],
+  saidNoToNudge: false,
   optedOut: null,
   callTime: null,
   asks: [],

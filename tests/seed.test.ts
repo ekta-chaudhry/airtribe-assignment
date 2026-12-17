@@ -1,4 +1,4 @@
-import { isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { getDb } from "@/db";
 import { listConversations, readConversation } from "@/db/conversations";
@@ -53,7 +53,11 @@ it("lets the team nudge the sample visitors about the program they asked about",
   await seed();
 
   const visitors = await getDb().query.contacts.findMany({
-    where: isNull(contacts.enrolledProgramId),
+    // The person in the sample chat has a lead already, and nobody can chat as them.
+    where: and(
+      isNull(contacts.enrolledProgramId),
+      eq(contacts.isSample, false)
+    ),
   });
   const nudges = await Promise.all(visitors.map(({ id }) => nudgeFor(id)));
   expect(nudges.map((nudge) => nudge?.ok && nudge.program).sort()).toEqual([
