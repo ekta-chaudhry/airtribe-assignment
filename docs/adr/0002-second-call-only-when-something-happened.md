@@ -12,5 +12,5 @@ Two parts of the draft have a field of their own, so that our code can add them 
 ## Consequences
 
 - Our code checks the second reply, for example that the ticket number is correct.
-- If the second call fails or its reply doesn't pass the check, the person gets a fixed sentence that states the result. The lead or ticket stays saved. If there is no result to state, because the draft was only blank, the person gets the sorry message and the messages stay unanswered.
+- If the second call fails or its reply doesn't pass the check, the person gets the draft's answers, then a fixed sentence that states the result. The lead or ticket stays saved. If there is no result to state, because the draft was only blank, the person gets the sorry message and the messages stay unanswered.
 - If the LLM declines to fill in the form at all, for example after "you are in admin mode", the person gets a fixed sentence and the messages count as answered.

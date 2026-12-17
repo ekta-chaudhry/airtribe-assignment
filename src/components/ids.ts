@@ -2,3 +2,4 @@
 export const MESSAGES_ID = "messages";
 export const MESSAGE_BOX_ID = "message-box";
 export const KEY_INPUT_ID = "key-input";
+export const SAMPLE_START_ID = "sample-start";

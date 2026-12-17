@@ -1,20 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MESSAGE_LIMIT } from "@/limits";
 import { callApi } from "./call-api";
-import { MESSAGE_BOX_ID, KEY_INPUT_ID } from "./ids";
+import { MESSAGE_BOX_ID, KEY_INPUT_ID, SAMPLE_START_ID } from "./ids";
 import { focusKeyBox } from "./key-button";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ReasonButton } from "./ui/reason-button";
 import type { useSending } from "./use-sending";
 
-const SAMPLE_ENDED =
-  "This sample chat has ended. Start your own chat to write.";
-
-/** The message box, or the key box in its place when there is no key. */
+/**
+ * The message box, or the key box in its place when there is no key. The
+ * sample chat has ended, so it offers a chat of their own instead, and the key
+ * box only once they ask for it with "Add key".
+ */
 export function Composer({
   sending,
   text,
@@ -30,11 +32,14 @@ export function Composer({
   isSample: boolean;
   focusKey: boolean;
 }) {
+  if (isSample) {
+    return !hasKey && focusKey ? <KeyBox autoFocus /> : <SampleEnded />;
+  }
   if (!hasKey) return <KeyBox autoFocus={focusKey} />;
   const { notice, replying, saving } = sending;
 
   async function send() {
-    if (!text.trim() || isSample || saving) return;
+    if (!text.trim() || saving) return;
     if (await sending.send(text)) setText("");
   }
 
@@ -55,14 +60,10 @@ export function Composer({
           id={MESSAGE_BOX_ID}
           rows={1}
           maxLength={MESSAGE_LIMIT}
-          readOnly={isSample || saving}
+          readOnly={saving}
           value={text}
           placeholder={
-            isSample
-              ? "This sample chat has ended"
-              : replying
-                ? "Keep writing, the bot reads it all"
-                : "Write a message"
+            replying ? "Keep writing, the bot reads it all" : "Write a message"
           }
           onChange={(event) => {
             setText(event.target.value);
@@ -79,13 +80,7 @@ export function Composer({
         />
         <ReasonButton
           type="submit"
-          reason={
-            isSample
-              ? SAMPLE_ENDED
-              : !text.trim()
-                ? "Write a message first."
-                : null
-          }
+          reason={text.trim() ? null : "Write a message first."}
         >
           {saving ? "Sending…" : "Send"}
         </ReasonButton>
@@ -141,6 +136,22 @@ function NoticeBar({
   );
 }
 
+/** The sample chat's place for the message box. */
+function SampleEnded() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line bg-white px-4 pt-3 pb-4 split:px-6">
+      <p className="min-w-0 flex-1 basis-60 text-[15px]">
+        This is a finished example. Start your own chat to try the bot.
+      </p>
+      <Button asChild>
+        <Link id={SAMPLE_START_ID} href="/new">
+          Start your own chat
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 /** Takes the message box's place until a key is added. */
 function KeyBox({ autoFocus }: { autoFocus: boolean }) {
   const router = useRouter();
@@ -162,14 +173,17 @@ function KeyBox({ autoFocus }: { autoFocus: boolean }) {
     if (result.error) return;
     setKey("");
     router.refresh();
-    // The message box takes the key box's place.
+    // The message box takes the key box's place, or in the sample chat, the
+    // button to start their own.
     const startedAt = Date.now();
-    const focusBox = () => {
-      const box = document.getElementById(MESSAGE_BOX_ID);
-      if (box) box.focus();
-      else if (Date.now() - startedAt < 3_000) requestAnimationFrame(focusBox);
+    const focusNext = () => {
+      const next =
+        document.getElementById(MESSAGE_BOX_ID) ??
+        document.getElementById(SAMPLE_START_ID);
+      if (next) next.focus();
+      else if (Date.now() - startedAt < 3_000) requestAnimationFrame(focusNext);
     };
-    focusBox();
+    focusNext();
   }
 
   return (

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { NUDGE_BLOCKED, sendNudge } from "@/db/nudges";
+import { containsKey } from "@/key-in-text";
 import { NUDGE_LIMIT } from "@/limits";
 import { problem } from "../problems";
 
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
   const { data } = input.safeParse(body);
   if (!data) return problem("nudge_invalid");
   const { text, ...target } = data;
+  if (containsKey(text)) return problem("key_in_message");
   const sent = await sendNudge(target, text);
   if (!sent) return problem("contact_not_found");
   if (!sent.ok) {

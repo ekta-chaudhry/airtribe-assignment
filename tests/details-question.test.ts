@@ -177,7 +177,11 @@ describe("the question that starts collecting details", () => {
       ["Asha", { ...joining, details: { name: "Asha" } }, true],
       ["ok", smallTalk, true],
       ["ok", smallTalk, false],
-      ["asha@x.com", { ...joining, details: { email: "asha@x.com" } }, true],
+      [
+        "asha@example.com",
+        { ...joining, details: { email: "asha@example.com" } },
+        true,
+      ],
       ["my job is private", { ...joining, declinesCall: true }, false],
     ];
     for (const [text, answer, asks] of steps) {

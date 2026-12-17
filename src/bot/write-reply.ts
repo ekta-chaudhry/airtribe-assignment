@@ -11,9 +11,9 @@ import { readBack } from "./read-back";
 
 /**
  * The second LLM call (ADR 0002). It knows what our code did, so it can say so.
- * If it fails, or leaves out a fact, a fixed sentence states the result. It
- * also writes the reply when the draft is blank: then, if nothing happened, it
- * has no fixed sentence, and the failure stands.
+ * If it fails, or leaves out a fact, fixed sentences state the result after
+ * the draft's answers. It also writes the reply when the draft is blank: then,
+ * if nothing happened, it has no fixed sentence, and the failure stands.
  */
 export async function writeReply(
   llm: AskLlm,
@@ -46,7 +46,7 @@ export async function writeReply(
   ];
   const written = await llm.fillIn({ purpose: "write_reply", messages, form });
   if (written.ok) return { ok: true, reply: written.value.reply };
-  const fixed = fixedReply(situation, done);
+  const fixed = fixedReply(situation, done, answers);
   return fixed ? { ok: true, reply: fixed } : written;
 }
 
@@ -110,9 +110,12 @@ function instructions(
   return parts.filter(Boolean).join("\n\n");
 }
 
-function fixedReply(situation: Situation, done: Done) {
+/** The draft's answers, then fixed sentences. None if nothing happened. */
+function fixedReply(situation: Situation, done: Done, answers: string | null) {
   const { happened, asks } = results(situation, done);
-  return [...happened, ...asks].map(({ fixed }) => fixed).join(" ");
+  const fixed = [...happened, ...asks].map(({ fixed }) => fixed);
+  if (fixed.length === 0) return "";
+  return [answers?.trim(), ...fixed].filter(Boolean).join(" ");
 }
 
 /** Something in words: for the LLM, and as the sentence to send without it. */

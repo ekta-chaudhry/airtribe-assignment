@@ -15,13 +15,20 @@ export async function TopBar({ page }: { page: Page }) {
     sampleChatId(),
   ]);
   const tabs = [
-    { page: "chats", label: "Chats", href: "/", count: null },
-    { page: "leads", label: "Leads", href: "/leads", count: counts.leads },
+    { page: "chats", label: "Chats", href: "/", count: null, noun: null },
+    {
+      page: "leads",
+      label: "Leads",
+      href: "/leads",
+      count: counts.leads,
+      noun: ["lead", "leads"],
+    },
     {
       page: "tickets",
       label: "Tickets",
       href: "/tickets",
       count: counts.tickets,
+      noun: ["ticket", "tickets"],
     },
   ] as const;
 
@@ -41,6 +48,12 @@ export async function TopBar({ page }: { page: Page }) {
               key={tab.page}
               href={tab.href}
               aria-current={current ? "page" : undefined}
+              // Read as "Leads, 4 leads", not the label and a bare number.
+              aria-label={
+                tab.noun
+                  ? `${tab.label}, ${tab.count} ${tab.noun[tab.count === 1 ? 0 : 1]}`
+                  : undefined
+              }
               className={cn(
                 "flex h-full items-center gap-1 border-b-2 px-1.5 text-[14px] min-[360px]:gap-1.5 min-[360px]:px-2 min-[360px]:text-[15px] split:px-3",
                 current
@@ -56,7 +69,6 @@ export async function TopBar({ page }: { page: Page }) {
                     current ? "bg-ink text-white" : "bg-bubble text-grey"
                   )}
                 >
-                  <span className="sr-only">, </span>
                   {tab.count}
                 </span>
               )}
