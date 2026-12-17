@@ -72,6 +72,9 @@ export async function listTickets() {
   }));
 }
 
+/** What opening a closed ticket again sets, whoever opens it. */
+export const reopening = { closedAt: null, reopenedAt: sql`now()` };
+
 /**
  * Closes a ticket, or opens it again and notes when. A ticket already that way
  * stays as it is. False if there is no such ticket.
@@ -80,11 +83,7 @@ export async function setTicketClosed(id: number, closed: boolean) {
   const db = getDb();
   const changed = await db
     .update(tickets)
-    .set(
-      closed
-        ? { closedAt: sql`now()` }
-        : { closedAt: null, reopenedAt: sql`now()` }
-    )
+    .set(closed ? { closedAt: sql`now()` } : reopening)
     .where(
       and(
         eq(tickets.id, id),

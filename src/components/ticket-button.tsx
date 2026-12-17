@@ -6,10 +6,11 @@ import { callApi } from "./call-api";
 import { Button } from "./ui/button";
 
 /**
- * The ticket whose row just moved to another group. Its new button takes the
- * focus, so the keyboard stays on it and a screen reader hears the change.
+ * The ticket whose row is moving to another group, and whether it will then be
+ * closed. Its button there takes the focus, so the keyboard stays on it and a
+ * screen reader hears the change.
  */
-let justChanged: string | null = null;
+let moving: { number: string; closed: boolean } | null = null;
 
 /**
  * Close on an open ticket's row, Reopen on a closed one's. The person in the
@@ -31,10 +32,10 @@ export function TicketButton({
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (justChanged !== number) return;
-    justChanged = null;
+    if (moving?.number !== number || moving.closed !== closed) return;
+    moving = null;
     button.current?.focus();
-  }, [number]);
+  }, [number, closed]);
 
   const change = async () => {
     if (sending) return;
@@ -45,7 +46,7 @@ export function TicketButton({
     });
     setSending(false);
     if (changed.error !== null) return setError(changed.error);
-    justChanged = number;
+    moving = { number, closed: !closed };
     startTransition(() => router.refresh());
   };
 

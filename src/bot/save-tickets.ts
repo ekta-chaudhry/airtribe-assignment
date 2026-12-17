@@ -1,5 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { ticketMessages, tickets } from "@/db/schema";
+import { reopening } from "@/db/tickets";
 import { ticketNumber } from "@/ticket-number";
 import type { Decision } from "./decide";
 import type { Situation } from "./situation";
@@ -26,10 +27,9 @@ export async function saveTickets(
       known.find((ticket) => ticket.id === id)?.closedAt != null;
     const reopens = wasClosed && messageIds.length > 0;
     if (id) {
-      const reopened = { closedAt: null, reopenedAt: sql`now()` };
       await tx
         .update(tickets)
-        .set(reopens ? { ...told, ...reopened } : told)
+        .set(reopens ? { ...told, ...reopening } : told)
         .where(eq(tickets.id, id));
     } else {
       const [created] = await tx
