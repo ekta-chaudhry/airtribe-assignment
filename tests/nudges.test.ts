@@ -205,6 +205,17 @@ describe("sending a nudge", () => {
     expect((await send({ contactId, text: "a".repeat(500) })).status).toBe(200);
   });
 
+  it("doesn't send a nudge that contains an OpenRouter key", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+
+    const text = "Hi! Here's the key: sk-or-v1-a-very-secret-key";
+    const response = await send({ contactId, text });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("key_in_message");
+    // Nothing went out, so they can still be nudged.
+    expect(await nudgeFor(contactId)).toMatchObject({ ok: true });
+  });
+
   it("refuses someone who can't be nudged, and says why", async () => {
     const contactId = await visitorWhoAsked("Data Analytics");
     await update(contactId, { optedOutAt: new Date() });

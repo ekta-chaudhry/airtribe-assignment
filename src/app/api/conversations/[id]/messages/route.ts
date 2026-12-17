@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseId } from "@/conversation-id";
 import { saveMessage } from "@/db/conversations";
+import { containsKey } from "@/key-in-text";
 import { MESSAGE_LIMIT } from "@/limits";
 import { problem } from "../../../problems";
 
@@ -18,8 +19,7 @@ export async function POST(
   if (!conversationId) return problem("chat_not_found");
   const { data } = input.safeParse(await request.json().catch(() => null));
   if (!data) return problem("message_invalid");
-  // Everyone can read the chats, so a key pasted here by mistake is refused.
-  if (data.text.includes("sk-or-")) return problem("key_in_message");
+  if (containsKey(data.text)) return problem("key_in_message");
   const saved = await saveMessage({ ...data, conversationId });
   if (saved === "not_found") return problem("chat_not_found");
   if (saved === "sample") return problem("sample_chat");
