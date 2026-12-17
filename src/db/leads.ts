@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { missingDetails } from "@/bot/create-lead";
 import { getDb } from ".";
 import { contacts, conversations, leads, messages, programs } from "./schema";
@@ -36,6 +36,7 @@ export async function listLeads() {
  * People who said they want to join a program but haven't given every detail,
  * once per program, from their latest chat about it. Only asking about a
  * program doesn't count: that sets `last_program_id`, never `program_id`.
+ * Nobody who asked not to be called is listed.
  */
 export async function listUnfinished() {
   const db = getDb();
@@ -71,7 +72,12 @@ export async function listUnfinished() {
     .innerJoin(contacts, eq(contacts.id, conversations.contactId))
     .innerJoin(programs, eq(programs.id, conversations.programId))
     .where(
-      and(isNotNull(conversations.programId), sql`not exists (${hasLead})`)
+      and(
+        isNotNull(conversations.programId),
+        sql`not exists (${hasLead})`,
+        // Asking not to be called, in any chat, takes them off the list.
+        isNull(contacts.optedOutAt)
+      )
     )
     .orderBy(
       conversations.contactId,

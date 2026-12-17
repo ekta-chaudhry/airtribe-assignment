@@ -44,9 +44,12 @@ export async function startConversation(writtenPhone: string) {
  * Opens a chat as someone new, under a made-up number nobody has used yet, so
  * the bot knows nothing about them.
  */
+/** Numbers can run out, so trying for a free one stops after this many. */
+const NEW_VISITOR_ATTEMPTS = 20;
+
 export async function startAsNewVisitor() {
   return getDb().transaction(async (tx) => {
-    for (;;) {
+    for (let attempt = 0; attempt < NEW_VISITOR_ATTEMPTS; attempt++) {
       // 98000 followed by five digits: a valid Indian mobile number.
       const digits = String(randomInt(100_000)).padStart(5, "0");
       const [contact] = await tx
@@ -61,6 +64,7 @@ export async function startAsNewVisitor() {
         .returning({ id: conversations.id });
       return { contactId: contact.id, conversationId: conversation.id };
     }
+    throw new Error("No free number for a new visitor");
   });
 }
 

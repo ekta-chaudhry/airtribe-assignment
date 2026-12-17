@@ -44,37 +44,52 @@ export function useSending({
   // Kept until the message is saved, so trying again can't save it twice.
   const messageId = useRef<string | null>(null);
   const path = `/api/conversations/${conversationId}`;
+  const isShown = useRef(true);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
 
   async function askForReply() {
     if (isReplying.current) return;
     isReplying.current = true;
     setReplying(true);
     setNotice(null);
-    let askAgain: boolean;
-    do {
-      sentMeanwhile.current = false;
-      const result = await callApi<ReplyResult>("POST", `${path}/reply`);
-      if (result.data?.status === "busy") {
-        await new Promise((done) => setTimeout(done, BUSY_WAIT_MS));
-        askAgain = true;
-        continue;
-      }
-      if (result.error !== null) {
-        if (result.code && KEY_PROBLEMS.includes(result.code)) {
-          setNotice({ kind: "key", code: result.code, message: result.error });
-        } else if (result.code === null) {
-          setNotice({ kind: "no_reply", message: result.error });
+    let askAgain = false;
+    try {
+      do {
+        sentMeanwhile.current = false;
+        const result = await callApi<ReplyResult>("POST", `${path}/reply`);
+        if (result.data?.status === "busy") {
+          await new Promise((done) => setTimeout(done, BUSY_WAIT_MS));
+          // Stop waiting once this chat is no longer on the screen.
+          askAgain = isShown.current;
+          continue;
         }
-        // Any other failure is in the chat: the bot's sorry message says it.
-      }
-      router.refresh();
-      askAgain =
-        result.error === null &&
-        (sentMeanwhile.current ||
-          (result.data.status === "replied" && result.data.more));
-    } while (askAgain);
-    isReplying.current = false;
-    setReplying(false);
+        if (result.error !== null) {
+          if (result.code && KEY_PROBLEMS.includes(result.code)) {
+            setNotice({
+              kind: "key",
+              code: result.code,
+              message: result.error,
+            });
+          } else if (result.code === null) {
+            setNotice({ kind: "no_reply", message: result.error });
+          }
+          // Any other failure is in the chat: the bot's sorry message says it.
+        }
+        router.refresh();
+        askAgain =
+          result.error === null &&
+          (sentMeanwhile.current ||
+            (result.data.status === "replied" && result.data.more));
+      } while (askAgain);
+    } finally {
+      isReplying.current = false;
+      setReplying(false);
+    }
   }
 
   // A message can be left unanswered, for example because the page was closed.

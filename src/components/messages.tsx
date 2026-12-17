@@ -83,145 +83,154 @@ export function Messages({
   );
 
   return (
-    <div
-      ref={log}
-      id={MESSAGES_ID}
-      role="log"
-      aria-label="Messages"
-      tabIndex={-1}
-      className="min-h-0 flex-1 overflow-y-auto px-4 py-5 split:px-6"
-    >
-      {messages.length === 0 ? (
-        <EmptyChat name={chat.name} canWrite={canWrite} onSend={onSend} />
-      ) : null}
-      <ol className="flex flex-col">
-        {messages.map((message, at) => {
-          const next = messages[at + 1];
-          const endsRun = !next || next.sender !== message.sender;
-          const isLast = at === messages.length - 1;
-          if (message.sender === "contact") {
+    <>
+      <div role="status" className="sr-only">
+        {replying ? "The bot is typing" : ""}
+      </div>
+      <div
+        ref={log}
+        id={MESSAGES_ID}
+        role="log"
+        aria-label="Messages"
+        tabIndex={-1}
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-5 split:px-6"
+      >
+        {messages.length === 0 ? (
+          <EmptyChat name={chat.name} canWrite={canWrite} onSend={onSend} />
+        ) : null}
+        <ol className="flex flex-col">
+          {messages.map((message, at) => {
+            const next = messages[at + 1];
+            const endsRun = !next || next.sender !== message.sender;
+            const isLast = at === messages.length - 1;
+            if (message.sender === "contact") {
+              return (
+                <li
+                  key={message.id}
+                  id={`message-${message.id}`}
+                  className={cn("flex justify-end", endsRun ? "mb-4" : "mb-1")}
+                >
+                  <p
+                    className={cn(
+                      "relative max-w-[min(32rem,85%)] rounded-bubble bg-ink px-3.5 py-2 text-base whitespace-pre-wrap text-white",
+                      endsRun && "tail-right rounded-br-none"
+                    )}
+                  >
+                    <span className="sr-only">They wrote: </span>
+                    {message.text}
+                  </p>
+                </li>
+              );
+            }
+            const decision = message.decisionId
+              ? decisionOf.get(message.decisionId)
+              : undefined;
+            const failed =
+              [SORRY, OLD_SORRY].includes(message.text) ||
+              decision?.outcome === "failed";
+            // A failure after a sorry message adds no second one, so the newest
+            // failed reply's reason goes under the last sorry message.
+            const reason = failed
+              ? isLast && lastDecision?.outcome === "failed"
+                ? lastDecision.error
+                : (decision?.error ?? null)
+              : null;
+            const number = botNumber.get(message.id)!;
             return (
               <li
                 key={message.id}
                 id={`message-${message.id}`}
-                className={cn("flex justify-end", endsRun ? "mb-4" : "mb-1")}
-              >
-                <p
-                  className={cn(
-                    "relative max-w-[min(32rem,85%)] rounded-bubble bg-ink px-3.5 py-2 text-base whitespace-pre-wrap text-white",
-                    endsRun && "tail-right rounded-br-none"
-                  )}
-                >
-                  <span className="sr-only">They wrote: </span>
-                  {message.text}
-                </p>
-              </li>
-            );
-          }
-          const decision = message.decisionId
-            ? decisionOf.get(message.decisionId)
-            : undefined;
-          const failed =
-            [SORRY, OLD_SORRY].includes(message.text) ||
-            decision?.outcome === "failed";
-          // A failure after a sorry message adds no second one, so the newest
-          // failed reply's reason goes under the last sorry message.
-          const reason = failed
-            ? isLast && lastDecision?.outcome === "failed"
-              ? lastDecision.error
-              : (decision?.error ?? null)
-            : null;
-          const number = botNumber.get(message.id)!;
-          return (
-            <li
-              key={message.id}
-              id={`message-${message.id}`}
-              className={cn(
-                "flex flex-col items-start",
-                endsRun ? "mb-4" : "mb-1"
-              )}
-            >
-              <div
                 className={cn(
-                  "relative max-w-[min(34rem,90%)] rounded-bubble px-3.5 py-2 text-base",
-                  failed ? "border-2 border-red bg-white" : "bg-bubble",
-                  endsRun && !failed && "tail-left rounded-bl-none",
-                  selected === message.decisionId &&
-                    !failed &&
-                    "ring-2 ring-ink ring-offset-0"
+                  "flex flex-col items-start",
+                  endsRun ? "mb-4" : "mb-1"
                 )}
               >
-                <span className="sr-only">The bot wrote: </span>
-                <BotText
-                  text={message.text}
-                  decision={decision}
-                  categories={categories}
-                  animate={!firstIds.has(message.id)}
-                />
-                {decision ? (
-                  <button
-                    type="button"
-                    aria-pressed={selected === decision.id}
-                    onClick={() => onSelect(decision.id)}
-                    className="absolute inset-0 cursor-pointer rounded-bubble focus-visible:outline-offset-2"
-                  >
-                    <span className="sr-only">How reply {number} was made</span>
-                  </button>
-                ) : null}
-              </div>
-              {failed && reason ? (
-                <div className="mt-2 max-w-[34rem]">
-                  <p className="text-[15px] text-grey">
-                    {problemMessage(reason)}
-                  </p>
-                  {isLast && canWrite && !replying ? (
-                    <Button
-                      variant="outline"
-                      size="small"
-                      className="mt-2"
-                      onClick={onAskAgain}
+                <div
+                  className={cn(
+                    "relative max-w-[min(34rem,90%)] rounded-bubble px-3.5 py-2 text-base",
+                    failed ? "border-2 border-red bg-white" : "bg-bubble",
+                    endsRun && !failed && "tail-left rounded-bl-none",
+                    selected === message.decisionId &&
+                      !failed &&
+                      "ring-2 ring-ink ring-offset-0"
+                  )}
+                >
+                  <span className="sr-only">The bot wrote: </span>
+                  <BotText
+                    text={message.text}
+                    decision={decision}
+                    categories={categories}
+                    animate={!firstIds.has(message.id)}
+                  />
+                  {decision ? (
+                    <button
+                      type="button"
+                      aria-pressed={selected === decision.id}
+                      onClick={() => onSelect(decision.id)}
+                      className="absolute inset-0 cursor-pointer rounded-bubble focus-visible:outline-offset-2"
                     >
-                      Ask again
-                    </Button>
+                      <span className="sr-only">
+                        How reply {number} was made
+                      </span>
+                    </button>
                   ) : null}
                 </div>
-              ) : null}
-              {isLast && canWrite && !replying && message.choices?.length ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {message.choices.map((choice) => (
-                    <Button
-                      key={choice}
-                      variant="outline"
-                      size="small"
-                      onClick={() => onSend(choice)}
-                    >
-                      {choice}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
-      {replying ? (
-        <div role="status" className="mb-2 flex">
-          <span className="tail-left relative flex gap-1 rounded-bubble rounded-bl-none bg-bubble px-4 py-3.5">
-            {[0, 1, 2].map((dot) => (
-              <span
-                key={dot}
-                aria-hidden="true"
-                className="dot size-2 rounded-full bg-grey"
-                style={{ animationDelay: `${dot * 0.2}s` }}
-              />
-            ))}
-            <span className="sr-only">The bot is typing</span>
-          </span>
-        </div>
-      ) : (
-        <div role="status" className="sr-only" />
-      )}
-    </div>
+                {failed && (reason || isLast) ? (
+                  <div
+                    role={firstIds.has(message.id) ? undefined : "alert"}
+                    className="mt-2 max-w-[34rem]"
+                  >
+                    {reason ? (
+                      <p className="text-[15px] text-grey">
+                        {problemMessage(reason)}
+                      </p>
+                    ) : null}
+                    {isLast && canWrite && !replying ? (
+                      <Button
+                        variant="outline"
+                        size="small"
+                        className="mt-2"
+                        onClick={onAskAgain}
+                      >
+                        Ask again
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+                {isLast && canWrite && !replying && message.choices?.length ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {message.choices.map((choice) => (
+                      <Button
+                        key={choice}
+                        variant="outline"
+                        size="small"
+                        onClick={() => onSend(choice)}
+                      >
+                        {choice}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+        {replying ? (
+          <div aria-hidden="true" className="mb-2 flex">
+            <span className="tail-left relative flex gap-1 rounded-bubble rounded-bl-none bg-bubble px-4 py-3.5">
+              {[0, 1, 2].map((dot) => (
+                <span
+                  key={dot}
+                  aria-hidden="true"
+                  className="dot size-2 rounded-full bg-grey"
+                  style={{ animationDelay: `${dot * 0.2}s` }}
+                />
+              ))}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
 

@@ -159,6 +159,17 @@ it("lists someone once for a program, from their latest chat", async () => {
   ]);
 });
 
+it("leaves out someone who later asked not to be called, even in another chat", async () => {
+  await joinsWithName(await newChat("98765 43212"));
+  await turn(await newChat("98765 43212"), "please don't call me", {
+    optsOut: true,
+    noLongerInterested: true,
+    reply: "No problem!",
+  });
+
+  expect(await listUnfinished()).toEqual([]);
+});
+
 it("gives a chat what the team gets from it: the lead, or the tickets with the person's words", async () => {
   const withLead = await readConversation(await leadChat());
   expect(withLead).toMatchObject({

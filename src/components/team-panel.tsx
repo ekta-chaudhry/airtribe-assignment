@@ -81,10 +81,14 @@ export function TeamPanel({ chat }: { chat: ScreenChat }) {
           <p
             className={cn(
               "mt-1 text-[15px] font-semibold",
-              chat.optedOutAt ? "text-red" : lead ? "text-plum" : "text-grey"
+              chat.optedOutAt && lead
+                ? "text-red"
+                : lead
+                  ? "text-plum"
+                  : "text-grey"
             )}
           >
-            {chat.optedOutAt
+            {chat.optedOutAt && lead
               ? "Asked not to be called"
               : lead
                 ? lead.callTime
