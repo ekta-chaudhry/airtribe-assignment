@@ -232,6 +232,18 @@ export async function listConversations() {
   }));
 }
 
+/** The sample chat everyone sees first, or null before the seed has run. */
+export async function sampleChatId() {
+  const [chat] = await getDb()
+    .select({ id: conversations.id })
+    .from(conversations)
+    .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+    .where(eq(contacts.isSample, true))
+    .orderBy(asc(conversations.id))
+    .limit(1);
+  return chat?.id ?? null;
+}
+
 /** How many leads and tickets there are, for the top bar. */
 export async function countLeadsAndTickets() {
   const [row] = await getDb()
@@ -241,4 +253,13 @@ export async function countLeadsAndTickets() {
     })
     .from(sql`(select 1) as one`);
   return row;
+}
+
+/** The exact request and answer of one LLM call, or null. */
+export async function readCall(id: number) {
+  const [call] = await getDb()
+    .select({ prompt: llmCalls.prompt, answer: llmCalls.answer })
+    .from(llmCalls)
+    .where(eq(llmCalls.id, id));
+  return call ?? null;
 }

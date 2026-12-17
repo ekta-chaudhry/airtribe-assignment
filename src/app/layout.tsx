@@ -1,20 +1,26 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Instrument_Sans } from "next/font/google";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import "./globals.css";
+
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-instrument",
+});
 
 export const metadata: Metadata = {
-  title: "Program chat bot",
-  description: "Chat bot for program enquiries and learner support",
+  title: "Cohort chat",
+  description:
+    "A chat bot that turns visitors into sales leads and learners' problems into support tickets",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
-      <body>
-        <p>
-          <strong>This demo is open to everyone.</strong> Anyone with the link
-          can read every chat, lead and ticket, so please don&apos;t enter real
-          personal details.
-        </p>
-        {children}
+    <html lang="en" className={instrumentSans.variable}>
+      <body className="flex h-dvh flex-col font-sans">
+        <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
       </body>
     </html>
   );

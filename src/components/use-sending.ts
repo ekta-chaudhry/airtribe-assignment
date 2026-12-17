@@ -3,29 +3,41 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReplyResult } from "@/bot";
-import { MESSAGE_LIMIT } from "@/limits";
 import { callApi } from "./call-api";
 
 /** How long to wait while another tab's reply is being made. */
 const BUSY_WAIT_MS = 2_000;
 
-export function MessageBox({
+/** Problems with the key show as a notice above the message box. */
+const KEY_PROBLEMS = ["key_missing", "key_invalid", "out_of_credit"];
+
+export type Notice =
+  /** The message wasn't saved. Its text stays in the box. */
+  | { kind: "not_sent"; message: string }
+  /** The key can't be used. The bot's own failures show in the chat instead. */
+  | { kind: "key"; code: string; message: string }
+  /** We couldn't even ask for the reply, such as when offline. */
+  | { kind: "no_reply"; message: string };
+
+/**
+ * Sends messages and asks for replies, one at a time, until everything sent
+ * is answered. People can keep writing while the bot is typing.
+ */
+export function useSending({
   conversationId,
-  hasKey,
+  canReply,
   hasUnanswered,
-  choices,
 }: {
   conversationId: number;
-  hasKey: boolean;
+  canReply: boolean;
   hasUnanswered: boolean;
-  /** Answers to the bot's last question. Typing one works too. */
-  choices: string[];
 }) {
   const router = useRouter();
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [replying, setReplying] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** Sent and saved, but not yet in the chat the server last sent us. */
+  const [sent, setSent] = useState<{ id: string; text: string }[]>([]);
   // Refs, because a reply that is already running has to see the latest value.
   const isReplying = useRef(false);
   const sentMeanwhile = useRef(false);
@@ -33,12 +45,11 @@ export function MessageBox({
   const messageId = useRef<string | null>(null);
   const path = `/api/conversations/${conversationId}`;
 
-  /** Asks for replies, one at a time, until everything sent is answered. */
   async function askForReply() {
     if (isReplying.current) return;
     isReplying.current = true;
     setReplying(true);
-    setError(null);
+    setNotice(null);
     let askAgain: boolean;
     do {
       sentMeanwhile.current = false;
@@ -48,7 +59,14 @@ export function MessageBox({
         askAgain = true;
         continue;
       }
-      setError(result.error);
+      if (result.error !== null) {
+        if (result.code && KEY_PROBLEMS.includes(result.code)) {
+          setNotice({ kind: "key", code: result.code, message: result.error });
+        } else if (result.code === null) {
+          setNotice({ kind: "no_reply", message: result.error });
+        }
+        // Any other failure is in the chat: the bot's sorry message says it.
+      }
       router.refresh();
       askAgain =
         result.error === null &&
@@ -60,14 +78,14 @@ export function MessageBox({
   }
 
   // A message can be left unanswered, for example because the page was closed.
-  const canAnswer = hasKey && hasUnanswered;
   const answerWhatIsLeft = useEffectEvent(() => void askForReply());
+  const shouldAnswer = canReply && hasUnanswered;
   useEffect(() => {
-    if (!canAnswer) return;
+    if (!shouldAnswer) return;
     // React runs effects twice in development. The timer makes it ask once.
     const timer = setTimeout(answerWhatIsLeft);
     return () => clearTimeout(timer);
-  }, [canAnswer]);
+  }, [shouldAnswer]);
 
   // Another tab may have changed this chat, so coming back shows the latest.
   useEffect(() => {
@@ -79,70 +97,39 @@ export function MessageBox({
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [router]);
 
-  function write(text: string) {
-    setText(text);
+  /** A new text in the box is a new message, with an id of its own. */
+  function edited() {
     messageId.current = null;
   }
 
+  /** Saves the message and asks for the reply. True if it was saved. */
   async function send(text: string) {
     setSaving(true);
     messageId.current ??= crypto.randomUUID();
-    const result = await callApi("POST", `${path}/messages`, {
-      id: messageId.current,
-      text,
-    });
+    const id = messageId.current;
+    const result = await callApi("POST", `${path}/messages`, { id, text });
     setSaving(false);
-    setError(result.error);
-    if (result.error) return;
+    if (result.error !== null) {
+      setNotice({ kind: "not_sent", message: result.error });
+      return false;
+    }
+    setNotice(null);
     messageId.current = null;
+    setSent((earlier) => [...earlier, { id, text }]);
     sentMeanwhile.current = true;
-    setText("");
     router.refresh();
-    await askForReply();
+    void askForReply();
+    return true;
   }
 
-  return (
-    <section>
-      {choices.map((choice) => (
-        <button
-          key={choice}
-          disabled={saving}
-          onClick={() => {
-            // In the box until it is saved, so a failed one can be sent again.
-            if (choice !== text) write(choice);
-            void send(choice);
-          }}
-        >
-          {choice}
-        </button>
-      ))}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send(text);
-        }}
-      >
-        <label>
-          Message
-          <br />
-          <textarea
-            required
-            rows={3}
-            cols={60}
-            maxLength={MESSAGE_LIMIT}
-            readOnly={saving}
-            value={text}
-            onChange={(event) => write(event.target.value)}
-          />
-        </label>
-        <br />
-        <button disabled={saving}>Send</button>
-      </form>
-      <p role="status">{replying ? "The bot is replying…" : null}</p>
-      {error ? <p role="alert">{error}</p> : null}
-      {hasUnanswered && !replying ? (
-        <button onClick={askForReply}>Ask for the reply</button>
-      ) : null}
-    </section>
-  );
+  return {
+    saving,
+    replying,
+    notice,
+    sent,
+    send,
+    edited,
+    askForReply,
+    clearNotice: () => setNotice(null),
+  };
 }

@@ -132,9 +132,19 @@ async function exportChat(conversationId: number): Promise<SampleChat> {
         createdAt: createdAt.toISOString(),
         calls: calls
           .filter((call) => call.decisionId === id)
-          .map(({ id: _id, decisionId: _decision, createdAt, ...call }) => ({
-            ...call,
-            createdAt: createdAt.toISOString(),
+          .map((call) => ({
+            purpose: call.purpose,
+            attempt: call.attempt,
+            model: call.model,
+            inputTokens: call.inputTokens,
+            outputTokens: call.outputTokens,
+            costUsd: call.costUsd,
+            durationMs: call.durationMs,
+            outcome: call.outcome,
+            error: call.error,
+            prompt: call.prompt,
+            answer: call.answer,
+            createdAt: call.createdAt.toISOString(),
           })),
       })
     ),

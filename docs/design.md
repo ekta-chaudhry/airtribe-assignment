@@ -36,7 +36,7 @@ The sample chat is read-only, so everyone sees the same example. Its Send button
 
 - A row opens the chat at the message behind the lead or ticket. Phone numbers and emails are links.
 - Unfinished lists people who said they want to join a program but haven't given all six details. Only asking about a program doesn't put someone there.
-- Someone who asked not to be called shows "Asked not to be called" in place of the phone number, last in Unfinished.
+- A lead whose person later asked not to be called shows "Asked not to be called" in place of the phone number. Someone unfinished who asks not to be called leaves Unfinished, because the bot drops the program they wanted.
 - A ticket from a number we don't know says "Enrollment not found", and below it what they say they used.
 
 **On a phone** (under 800 px) one part shows at a time: the chat, with a back arrow to the list, and a bar under the name ("Lead ready: Meera Iyer", "2 of 6 details") that opens the right-hand part. In lists, the group sits above its rows and the details stack.
