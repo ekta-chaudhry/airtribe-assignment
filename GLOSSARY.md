@@ -48,6 +48,14 @@ _Avoid_: Enquiry, signup
 One issue raised in a conversation, for the support team to follow up.
 _Avoid_: Complaint, case
 
+**Closed ticket**:
+A ticket the support team has finished with. Closing it sends the person nothing; it says the team is done, not that the problem is solved.
+_Avoid_: Resolved, solved, done
+
+**Reopened ticket**:
+A closed ticket that is open again, because the person brought a new fact about it or the team opened it again.
+_Avoid_: Revived, escalated
+
 **Nudge**:
 A message the team writes to a visitor who asked about a program, about that program, posted in their conversation. Someone on the team sends each one; nothing is sent on a timer.
 _Avoid_: Follow-up, reminder, campaign

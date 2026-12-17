@@ -8,13 +8,13 @@ The chat is the product. Beside it, the app shows what the team gets and how eac
 
 ## Screens
 
-**Top bar, on every page.** Name, Chats, Leads, Tickets, "This demo is open to everyone. Don't enter real details.", and Add key or Remove key. Leads and Tickets show a count in a small badge; the Leads count leaves out unfinished people. Below 1120 px the warning moves to New chat and to an empty chat.
+**Top bar, on every page.** Name, Chats, Leads, Tickets, "This demo is open to everyone. Don't enter real details.", and Add key or Remove key. Leads and Tickets show a count in a small badge; the Leads count leaves out unfinished people, and the Tickets count counts open tickets only. Below 1120 px the warning moves to New chat and to an empty chat.
 
 **Chats** opens on a finished sample chat, in three parts:
 
 - **Left:** New chat, then every chat, the one with the latest message first, with its name or phone number, "Lead" or ticket numbers, and the last message. Each person has one chat (ADR 0006).
-- **Middle:** who it is, the messages, the message box. The visitor is on the right in near-black, the bot on the left in grey, each with a small pointer on the last bubble of a run. Answer buttons sit under the bot's message. The sample has "Start your own chat".
-- **Right:** "What the team gets" (the lead or ticket, with "Not given yet" for what is missing), then "How this reply was made" for the chosen reply: What they wrote, What the bot understood, What the bot did, time and cost, and the LLM calls with their Prompt and Answer. The whole chat's cost and calls stay at the bottom.
+- **Middle:** who it is, the messages, the message box. The visitor is on the right in near-black, the bot on the left in grey, each with a small pointer on the last bubble of a run. Each bubble has its time in India at the bottom right ("2:45 pm"), and a centred chip ("Today", "Yesterday", "Mon, 15 Dec") starts each day. Answer buttons sit under the bot's message. The sample has "Start your own chat".
+- **Right:** "What the team gets" (the lead or ticket, with "Not given yet" for what is missing, and "Closed 17 Dec" or "Reopened" beside a ticket's category), then "How this reply was made" for the chosen reply: What they wrote, What the bot understood, What the bot did, time and cost, and the LLM calls with their Prompt and Answer. The whole chat's cost and calls stay at the bottom.
 
 Choosing a bot message shows how that reply was made.
 
@@ -32,7 +32,7 @@ The sample chat is read-only, so everyone sees the same example. In place of the
 | Leads             | Each picked call time, Ready to call ("No time picked"), Unfinished ("Details missing") | Initials, name, role and experience, program, phone and email                            |
 | Leads, unfinished |                                                                                         | A ring for how many of the six details we have, name, phone, program, "No email or role" |
 | Leads, asked      | Asked about a program ("Haven't asked to join")                                         | Initials, name, phone, the program they mentioned last, Nudge                            |
-| Tickets           | Login, Recording, Payment, Other; the group with the newest ticket first                | Number, problem, who, program and cohort                                                 |
+| Tickets           | Login, Recording, Payment, Other; the group with the newest ticket first; then Closed   | Number, problem, who, program and cohort, Close or Reopen                                |
 | New chat          | Your own, Try a case, Chat as someone                                                   | Name and one line about it                                                               |
 
 - A row opens the chat at the message behind the lead or ticket. Phone numbers and emails are links.
@@ -40,6 +40,7 @@ The sample chat is read-only, so everyone sees the same example. In place of the
 - Unfinished lists people who said they want to join a program but haven't given all six details. Only asking about a program doesn't put someone there.
 - A lead whose person later asked not to be called shows "Asked not to be called" in place of the phone number. Someone unfinished who asks not to be called leaves Unfinished, because the bot drops the program they wanted.
 - A ticket from a number we don't know says "Enrollment not found", and below it what they say they used.
+- Close and Reopen change the ticket at once, with no LLM call, and send the person nothing. Closed tickets sit in their own group, newest closed first, with "Closed 17 Dec" on the second line. An open ticket that was closed before shows "Reopened" under its number. When every ticket is closed, the page says "No open tickets. The closed ones are below."
 - Unfinished and Asked about a program rows have a Nudge button. It opens a box with the default message, which can be changed, and sending opens their chat with the nudge in it. Someone who can't be nudged keeps the button, which says why: "Enrolled learner", "Asked not to be called", "Said no to a nudge", "Nudge not answered yet", "Already a lead for this program". Asked about a program leaves out learners, the sample person, anyone unfinished and anyone with a lead for that program.
 - In the chat, each nudge has "Nudge from the team" above it, and How this reply was made says the team wrote it, with no LLM call.
 
