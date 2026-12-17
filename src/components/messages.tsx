@@ -151,12 +151,15 @@ export function Messages({
                   className={cn(
                     "relative max-w-[min(34rem,90%)] rounded-bubble px-3.5 py-2 text-base",
                     failed ? "border-2 border-red bg-white" : "bg-bubble",
-                    // An outline can't follow the tail, so an outlined bubble has none.
-                    isSelected
-                      ? "ring-2 ring-ink ring-offset-0"
-                      : endsRun && !failed && "tail-left rounded-bl-none"
+                    isSelected && "ring-2 ring-ink ring-offset-0",
+                    endsRun && "rounded-bl-none"
                   )}
                 >
+                  {endsRun ? (
+                    <BotTail
+                      outline={failed ? "red" : isSelected ? "ink" : null}
+                    />
+                  ) : null}
                   <span className="sr-only">The bot wrote: </span>
                   <BotText
                     text={message.text}
@@ -219,7 +222,8 @@ export function Messages({
         </ol>
         {replying ? (
           <div aria-hidden="true" className="mb-2 flex">
-            <span className="tail-left relative flex gap-1 rounded-bubble rounded-bl-none bg-bubble px-4 py-3.5">
+            <span className="relative flex gap-1 rounded-bubble rounded-bl-none bg-bubble px-4 py-3.5">
+              <BotTail outline={null} />
               {[0, 1, 2].map((dot) => (
                 <span
                   key={dot}
@@ -392,5 +396,38 @@ function EmptyChat({
       </div>
       <p className="mt-4 text-sm text-grey wide:hidden">{DEMO_WARNING}</p>
     </div>
+  );
+}
+
+/**
+ * The pointer on the last bot bubble of a run. It is drawn here, not in CSS,
+ * so an outlined bubble's outline can run round it without a break. It sits
+ * 8 px left of the bubble and 2 px below it, where a 2 px ring or border is.
+ */
+function BotTail({ outline }: { outline: "ink" | "red" | null }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 12 14"
+      className={cn(
+        "absolute -bottom-0.5 -left-2 h-3.5 w-3 overflow-visible",
+        outline === "red" ? "fill-white" : "fill-bubble"
+      )}
+    >
+      {outline ? (
+        <>
+          <path d="M12 1 1 13h11z" />
+          <path
+            d="M7.5 5.9 1 13h11"
+            fill="none"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            className={outline === "red" ? "stroke-red" : "stroke-ink"}
+          />
+        </>
+      ) : (
+        <path d="M12 0 2 12h10z" />
+      )}
+    </svg>
   );
 }

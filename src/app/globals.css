@@ -72,9 +72,9 @@ body {
   }
 }
 
-/* The small pointer on the last bubble of a run. */
-.tail-right::after,
-.tail-left::after {
+/* The small pointer on the visitor's last bubble of a run. The bot's is drawn
+   in messages.tsx, so its outline can follow it. */
+.tail-right::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -85,8 +85,4 @@ body {
 .tail-right::after {
   right: -6px;
   clip-path: polygon(0 0, 100% 100%, 0 100%);
-}
-.tail-left::after {
-  left: -6px;
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
