@@ -77,7 +77,13 @@ export async function seed({ withSampleChat = true } = {}) {
           decisionId: decision.id,
         };
         await tx.insert(messages).values([
-          { ...message, id: randomUUID(), sender: "contact", text },
+          {
+            ...message,
+            id: randomUUID(),
+            sender: "contact",
+            text,
+            readBy: decision.id,
+          },
           { ...message, id: randomUUID(), sender: "bot", text: reply },
         ]);
       }
@@ -135,6 +141,10 @@ async function addSampleChat(
       id: messageIds[at],
       conversationId: conversation.id,
       decisionId: decision === null ? null : decisionIds[decision],
+      readBy:
+        decision === null || message.sender !== "contact"
+          ? null
+          : decisionIds[decision],
       createdAt: new Date(createdAt),
     }))
   );

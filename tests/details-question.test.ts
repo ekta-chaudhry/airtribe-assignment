@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { readConversation } from "@/db/conversations";
 import { listLeads } from "@/db/leads";
 import { conversations } from "@/db/schema";
-import { fakeLlm, newChat, replyTo, say, seedProgram } from "./helpers";
+import { fakeLlm, form, newChat, replyTo, say, seedProgram } from "./helpers";
 
 const QUESTION =
   "If you'd like our team to call you about it, what's your name and email?";
@@ -338,6 +338,20 @@ describe("the introduction", () => {
     });
     expect(second.prompt).not.toContain("This is your first reply");
     expect(second.reply).toBe("It runs for 12 weeks.");
+  });
+
+  it("can't be left out of the first reply", async () => {
+    const chat = await newChat();
+    const first = await turn(chat, "how long is it?", {
+      ...overview,
+      introduction: INTRODUCTION,
+    });
+    const second = await turn(chat, "is it live?", overview);
+    const accepts = ({ requests }: typeof first) =>
+      requests[0].form.safeParse({ ...form(overview), introduction: null })
+        .success;
+    expect(accepts(first)).toBe(false);
+    expect(accepts(second)).toBe(true);
   });
 
   it("isn't a first reply on its own: a draft with nothing else goes to the second call", async () => {

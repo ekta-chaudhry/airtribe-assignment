@@ -10,6 +10,7 @@ import {
 import { GET as latest } from "@/app/api/conversations/[id]/latest/route";
 import { POST as sendAsTeam } from "@/app/api/conversations/[id]/team-messages/route";
 import { POST as send } from "@/app/api/conversations/[id]/messages/route";
+import { POST as readAlong } from "@/app/api/conversations/[id]/record/route";
 import { POST as reply } from "@/app/api/conversations/[id]/reply/route";
 import { DELETE as removeKey, POST as addKey } from "@/app/api/key/route";
 import { getDb } from "@/db";
@@ -42,7 +43,7 @@ const answerWith = (reply: string) => ({
         content: JSON.stringify({
           ...nothing,
           needs: ["greeting"],
-          introduction: null,
+          introduction: "",
           answers: null,
           next: reply,
           language: "English",
@@ -423,5 +424,82 @@ describe("taking a chat over", () => {
     const saved = await (await read(request("GET"), inChat(chat))).json();
     expect(saved.version).toBe(seen.at(-1));
     expect((await look(chat)).version).toBe(seen.at(-1));
+  });
+});
+
+describe("reading along", () => {
+  const setTakenOver = (chat: number, takenOver: boolean) =>
+    change(request("PATCH", { takenOver }), inChat(chat));
+  const ask = (chat: number | string, cookie?: string) =>
+    readAlong(request("POST", undefined, cookie), inChat(chat));
+  const saved = async (chat: number) =>
+    (await read(request("GET"), inChat(chat))).json();
+  const chatWithTeam = async () => {
+    const chat = await startChat();
+    await setTakenOver(chat, true);
+    await sendMessage(chat, "it's asha@example.com");
+    return chat;
+  };
+
+  it("uses the key of the page that asks, and tells every page", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await chatWithTeam();
+    const before = await saved(chat);
+    expect(before.toReadId).toBe(before.messages[0].id);
+    openRouterAnswers({
+      ...filledInForm,
+      choices: [
+        {
+          finish_reason: "stop",
+          message: {
+            content: JSON.stringify({
+              ...nothing,
+              details: { ...nothing.details, email: "asha@example.com" },
+            }),
+          },
+        },
+      ],
+    });
+    const response = await ask(chat, cookie);
+    expect(await response.json()).toEqual({ status: "recorded", more: false });
+
+    const after = await saved(chat);
+    expect(after).toMatchObject({ email: "asha@example.com", toReadId: null });
+    expect(after.messages).toHaveLength(1);
+    // Another open page asks only for this, to know that it is out of date.
+    const { version } = await (
+      await latest(request("GET"), inChat(chat))
+    ).json();
+    expect(version).toBe(after.version);
+    expect(version).not.toBe(before.version);
+  });
+
+  it("reads nothing without a key", async () => {
+    const chat = await chatWithTeam();
+    const response = await ask(chat);
+    expect(response.status).toBe(401);
+    expect((await response.json()).error.code).toBe("key_missing");
+    expect((await saved(chat)).decisions).toEqual([]);
+  });
+
+  it("says why it failed, without a word about a reply", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await chatWithTeam();
+    openRouterAnswers({ error: { code: 500, message: "No" } }, 500);
+    const response = await ask(chat, cookie);
+    expect(response.status).toBe(502);
+    const { error } = await response.json();
+    expect(error.code).toBe("unavailable");
+    expect(error.message).not.toMatch(/your message|the bot/i);
+    expect((await saved(chat)).toReadId).not.toBeNull();
+  });
+
+  it("refuses the sample chat and an unknown one", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await chatWithTeam();
+    expect((await ask(999, cookie)).status).toBe(404);
+    expect((await ask("abc", cookie)).status).toBe(404);
+    await getDb().update(contacts).set({ isSample: true });
+    expect((await ask(chat, cookie)).status).toBe(403);
   });
 });

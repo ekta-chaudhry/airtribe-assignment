@@ -12,27 +12,38 @@ export type Transaction = Parameters<
 >[0];
 type Db = ReturnType<typeof getDb> | Transaction;
 
-/** One reply's turn in a conversation (ADR 0004). */
+/** The turn of one reply, or of reading along, in a conversation (ADR 0004). */
 export type Turn = { conversationId: number; owner: string };
 
+/** Takes the turn for a reply, unless the team has the chat. */
+export const takeTurn = (conversationId: number) =>
+  take(conversationId, { toReply: true });
+
+/** Takes the turn to read along, whoever has the chat. */
+export async function takeTurnToRead(conversationId: number) {
+  const turn = await take(conversationId, { toReply: false });
+  return turn === "with_team" ? "busy" : turn;
+}
+
 /**
- * Sets the busy mark, unless another reply has it or the team has the chat. The
- * chat is locked meanwhile, so two requests at once can't both succeed.
+ * Sets the busy mark, unless someone else's turn has it. The chat is locked
+ * meanwhile, so two requests at once can't both succeed.
  */
-export async function takeTurn(
-  conversationId: number
+async function take(
+  conversationId: number,
+  { toReply }: { toReply: boolean }
 ): Promise<Turn | "busy" | "with_team"> {
   const owner = randomUUID();
   return getDb().transaction(async (tx) => {
     const chat = await lockChat(tx, conversationId);
-    if (chat?.withTeam) return "with_team";
+    if (toReply && chat?.withTeam) return "with_team";
     const taken = await tx
       .update(conversations)
       .set({
         busyUntil: sql`now() + make_interval(secs => ${BUSY_SECONDS})`,
         busyOwner: owner,
         // The team's time to answer ran out, if it ever had the chat.
-        takenOverAt: null,
+        ...(toReply && { takenOverAt: null }),
       })
       .where(
         and(

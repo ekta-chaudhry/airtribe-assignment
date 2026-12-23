@@ -26,6 +26,7 @@ export function Composer({
   hasKey,
   isSample,
   focusKey,
+  addsKey,
   who,
   withTeam,
   botHasIt,
@@ -39,6 +40,8 @@ export function Composer({
   hasKey: boolean;
   isSample: boolean;
   focusKey: boolean;
+  /** They asked to add a key, so the LLM can read along with the team. */
+  addsKey: boolean;
   /** The person's name, if we know it. */
   who: string | null;
   withTeam: boolean;
@@ -64,70 +67,73 @@ export function Composer({
   }
 
   return (
-    <div className="border-t border-line bg-white px-4 pt-3 pb-4 split:px-6">
-      {notice && notice.kind !== "with_bot" ? (
-        <NoticeBar sending={sending} send={send} />
-      ) : null}
-      {lostTheChat ? (
-        <Notice message={PROBLEMS.with_bot[1]}>
-          <Button size="small" variant="outline" onClick={onTakeOver}>
-            Take over
-          </Button>
-        </Notice>
-      ) : null}
-      {withTeam || asTeam ? (
-        <WriteAs who={who} sender={sender} setSender={setSender} />
-      ) : null}
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send();
-        }}
-      >
-        <label htmlFor={MESSAGE_BOX_ID} className="sr-only">
-          {asTeam ? "Message from the team" : "Message"}
-        </label>
-        <textarea
-          id={MESSAGE_BOX_ID}
-          rows={1}
-          maxLength={MESSAGE_LIMIT}
-          readOnly={saving}
-          value={text}
-          placeholder={
-            asTeam
-              ? "Write as the team"
-              : replying && !withTeam
-                ? "Keep writing, the bot reads it all"
-                : "Write a message"
-          }
-          onChange={(event) => {
-            setText(event.target.value);
-            sending.edited();
+    <>
+      {!hasKey && addsKey ? <KeyBox autoFocus={false} toReadAlong /> : null}
+      <div className="border-t border-line bg-white px-4 pt-3 pb-4 split:px-6">
+        {notice && notice.kind !== "with_bot" ? (
+          <NoticeBar sending={sending} send={send} />
+        ) : null}
+        {lostTheChat ? (
+          <Notice message={PROBLEMS.with_bot[1]}>
+            <Button size="small" variant="outline" onClick={onTakeOver}>
+              Take over
+            </Button>
+          </Notice>
+        ) : null}
+        {withTeam || asTeam ? (
+          <WriteAs who={who} sender={sender} setSender={setSender} />
+        ) : null}
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
           }}
-          onKeyDown={(event) => {
-            // Enter sends, Shift+Enter starts a new line.
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              void send();
-            }
-          }}
-          className="field-sizing-content max-h-40 min-h-10 flex-1 resize-none rounded-control border border-control px-3 py-2 text-base read-only:bg-bubble/50"
-        />
-        <ReasonButton
-          type="submit"
-          reason={
-            lostTheChat
-              ? "Take over the chat first."
-              : text.trim()
-                ? null
-                : "Write a message first."
-          }
         >
-          {saving ? "Sending…" : "Send"}
-        </ReasonButton>
-      </form>
-    </div>
+          <label htmlFor={MESSAGE_BOX_ID} className="sr-only">
+            {asTeam ? "Message from the team" : "Message"}
+          </label>
+          <textarea
+            id={MESSAGE_BOX_ID}
+            rows={1}
+            maxLength={MESSAGE_LIMIT}
+            readOnly={saving}
+            value={text}
+            placeholder={
+              asTeam
+                ? "Write as the team"
+                : replying && !withTeam
+                  ? "Keep writing, the bot reads it all"
+                  : "Write a message"
+            }
+            onChange={(event) => {
+              setText(event.target.value);
+              sending.edited();
+            }}
+            onKeyDown={(event) => {
+              // Enter sends, Shift+Enter starts a new line.
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+            className="field-sizing-content max-h-40 min-h-10 flex-1 resize-none rounded-control border border-control px-3 py-2 text-base read-only:bg-bubble/50"
+          />
+          <ReasonButton
+            type="submit"
+            reason={
+              lostTheChat
+                ? "Take over the chat first."
+                : text.trim()
+                  ? null
+                  : "Write a message first."
+            }
+          >
+            {saving ? "Sending…" : "Send"}
+          </ReasonButton>
+        </form>
+      </div>
+    </>
   );
 }
 
@@ -254,7 +260,14 @@ function SampleEnded() {
 }
 
 /** Takes the message box's place until a key is added. */
-function KeyBox({ autoFocus }: { autoFocus: boolean }) {
+function KeyBox({
+  autoFocus,
+  toReadAlong = false,
+}: {
+  autoFocus: boolean;
+  /** Above the message box, while the team has the chat. */
+  toReadAlong?: boolean;
+}) {
   const router = useRouter();
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -297,7 +310,9 @@ function KeyBox({ autoFocus }: { autoFocus: boolean }) {
     >
       <p className="mb-2 text-[15px]">
         <label htmlFor={KEY_INPUT_ID} className="font-semibold">
-          Add your OpenRouter key to chat.
+          {toReadAlong
+            ? "Add your OpenRouter key, so the LLM can read along."
+            : "Add your OpenRouter key to chat."}
         </label>{" "}
         <span className="text-grey">
           Looking around works without one. We keep it encrypted in a cookie for

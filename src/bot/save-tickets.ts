@@ -16,7 +16,7 @@ export type TicketResult = {
 /** Creates tickets and adds to them. It runs only while the turn is ours. */
 export async function saveTickets(
   tx: Transaction,
-  { conversationId, person, unanswered, tickets: known }: Situation,
+  { conversationId, person, newMessages, tickets: known }: Situation,
   decision: Decision
 ): Promise<TicketResult[]> {
   const results: TicketResult[] = [];
@@ -37,7 +37,7 @@ export async function saveTickets(
         .values({
           ...told,
           conversationId,
-          messageId: unanswered.at(-1)!.id,
+          messageId: newMessages.at(-1)!.id,
           wasEnrolled: person.enrolledProgramId !== null,
         })
         .returning({ id: tickets.id });
@@ -50,7 +50,7 @@ export async function saveTickets(
     // Created by a message without a reply: they haven't heard of it yet.
     const createdBy = known.find((ticket) => ticket.id === id)?.messageId;
     const isNews =
-      !createdBy || unanswered.some((message) => message.id === createdBy);
+      !createdBy || newMessages.some((message) => message.id === createdBy);
     results.push({
       number: ticketNumber(id),
       status: isNews ? "created" : reopens ? "reopened" : "updated",

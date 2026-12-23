@@ -7,13 +7,16 @@ import type { ScreenChat } from "./chat-data";
 import { Composer } from "./composer";
 import { MESSAGE_BOX_ID } from "./ids";
 import { Icon } from "./icons";
+import { focusKeyBox } from "./key-button";
 import { Messages } from "./messages";
 import { ReplyPanel, WholeChat } from "./reply-panel";
 import { TakeoverBar, TakeoverButton, useTakeover } from "./takeover";
 import { TeamPanel, teamHeadline } from "./team-panel";
 import { cn } from "./ui/cn";
 import { useLatest } from "./use-latest";
+import { useReading } from "./use-reading";
 import { useSending, type Sender } from "./use-sending";
+import { readAlongStatus } from "./words";
 
 /** Under 800 px, one part shows at a time. */
 type View = "list" | "chat" | "panel";
@@ -43,10 +46,11 @@ export function ChatScreen({
 }) {
   const [view, setView] = useState<View>("chat");
   const [text, setText] = useState(draft ?? "");
-  const openedDecision =
-    chat.messages.find(({ id }) => id === openAt)?.decisionId ?? null;
+  const opened = chat.messages.find(({ id }) => id === openAt);
+  // The one that read it made the lead or ticket, also when the team answered.
+  const openedDecision = opened?.readBy ?? opened?.decisionId ?? null;
   const [chosen, setChosen] = useState<number | null>(openedDecision);
-  // The newest reply, unless they chose another one.
+  // The newest reply or reading, unless they chose another one.
   const selected = chosen ?? chat.decisions.at(-1)?.id ?? null;
   const waitingId =
     chat.messages.findLast(
@@ -59,6 +63,15 @@ export function ChatScreen({
     waitingId,
   });
   const takeover = useTakeover(chat.id);
+  const reading = useReading(chat, hasKey);
+  const readAlong = readAlongStatus({
+    withTeam: chat.withTeam,
+    isToRead: chat.toReadId !== null,
+    hasKey: hasKey || chat.isSample,
+    isReading: reading.isReading,
+    problem: reading.problem,
+  });
+  const [addsKey, setAddsKey] = useState(false);
   useLatest({
     conversationId: chat.id,
     version: chat.version,
@@ -96,10 +109,24 @@ export function ChatScreen({
     if (isNarrow()) setView("panel");
   }
 
-  /** Brings the message of a reply into view, up or down the chat. */
+  // The key box is in the middle part, which a phone doesn't show with the panel.
+  function addKey() {
+    setView("chat");
+    setAddsKey(true);
+    focusKeyBox();
+  }
+
+  /** Brings a reply, or the last message a reading read, into view. */
   function showInChat(decisionId: number | null) {
+    const isReading = chat.decisions.some(
+      ({ id, isRecording }) => isRecording && id === decisionId
+    );
     const message = chat.messages
-      .filter((m) => m.sender !== "contact" && m.decisionId === decisionId)
+      .filter((m) =>
+        isReading
+          ? m.readBy === decisionId
+          : m.sender !== "contact" && m.decisionId === decisionId
+      )
       .at(-1);
     const target = message && document.getElementById(`message-${message.id}`);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -196,7 +223,12 @@ export function ChatScreen({
           onClick={() => setView("panel")}
           className="flex min-h-11 items-center justify-between border-b border-line bg-plum-tint/60 px-4 text-[15px] font-semibold text-plum split:hidden"
         >
-          {teamHeadline(chat)}
+          <span>
+            {teamHeadline(chat)}
+            {readAlong?.isProblem ? (
+              <span className="text-red"> · Not reading along</span>
+            ) : null}
+          </span>
           <Icon name="next" size={16} />
         </button>
         <Messages
@@ -220,6 +252,7 @@ export function ChatScreen({
           hasKey={hasKey}
           isSample={chat.isSample}
           focusKey={focusKey}
+          addsKey={addsKey}
           who={chat.name}
           withTeam={chat.withTeam}
           botHasIt={botHasIt}
@@ -255,7 +288,12 @@ export function ChatScreen({
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <TeamPanel chat={chat} />
+          <TeamPanel
+            chat={chat}
+            readAlong={readAlong}
+            onAddKey={addKey}
+            onReadAgain={reading.readAgain}
+          />
           <ReplyPanel
             chat={chat}
             selected={selected}

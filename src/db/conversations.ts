@@ -17,6 +17,7 @@ import {
   tickets,
 } from "./schema";
 import { controlColumns, endLateTakeover, teamHasIt } from "./takeover";
+import { latestToRead } from "./unread";
 
 type Db = ReturnType<typeof getDb>;
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -181,6 +182,8 @@ export async function readConversation(id: number) {
           enrolledProgram: programs.name,
           cohort: contacts.cohort,
           ...controlColumns,
+          /** The latest message to read along with. Empty if there is none. */
+          toReadId: latestToRead,
         })
         .from(conversations)
         .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -232,7 +235,13 @@ export async function readConversation(id: number) {
   ]);
   return {
     ...chat,
-    version: versionOf(messageRows.length, chat.withTeam, botTakesOverAt),
+    version: versionOf({
+      messageCount: messageRows.length,
+      endedCount: decisionRows.filter(({ outcome }) => outcome !== "working")
+        .length,
+      withTeam: chat.withTeam,
+      botTakesOverAt,
+    }),
     leads: leadRows,
     tickets: ticketRows.map((ticket) => ({
       ...ticket,
@@ -249,12 +258,22 @@ export async function readConversation(id: number) {
   };
 }
 
-/** Changes with every message and every change of who has the chat. */
-const versionOf = (
-  messageCount: number,
-  withTeam: boolean,
-  botTakesOverAt: string | null
-) => [messageCount, withTeam ? "team" : "bot", botTakesOverAt ?? ""].join("|");
+/**
+ * Changes with every message, every decision that ends, such as a reading that
+ * sends nothing, and every change of who has the chat.
+ */
+const versionOf = (chat: {
+  messageCount: number;
+  endedCount: number;
+  withTeam: boolean;
+  botTakesOverAt: string | null;
+}) =>
+  [
+    chat.messageCount,
+    chat.endedCount,
+    chat.withTeam ? "team" : "bot",
+    chat.botTakesOverAt ?? "",
+  ].join("|");
 
 /** What an open page asks every few seconds: whether the chat it shows is out of date. */
 export async function latestInConversation(id: number) {
@@ -265,15 +284,16 @@ export async function latestInConversation(id: number) {
         sql<number>`(select count(*) from ${messages} as every where every.conversation_id = ${id})`.mapWith(
           Number
         ),
+      endedCount:
+        sql<number>`(select count(*) from ${decisions} as ended where ended.conversation_id = ${id} and ended.outcome <> 'working')`.mapWith(
+          Number
+        ),
     })
     .from(conversations)
     .where(eq(conversations.id, id));
   if (!found) return null;
-  const { messageCount, botTakesOverAt, withTeam, secondsLeft } = found;
-  return {
-    version: versionOf(messageCount, withTeam, botTakesOverAt),
-    secondsLeft,
-  };
+  const { secondsLeft, ...changes } = found;
+  return { version: versionOf(changes), secondsLeft };
 }
 
 /** The most conversations the list shows. Older ones still open by their link. */

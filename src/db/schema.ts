@@ -121,7 +121,7 @@ export const conversations = pgTable(
   ]
 );
 
-/** One row for each time the bot tried to reply, or the team wrote. */
+/** One row for each time the bot tried to reply, the LLM read along, or the team wrote. */
 export const decisions = pgTable(
   "decisions",
   {
@@ -135,7 +135,12 @@ export const decisions = pgTable(
     done: jsonb().$type<Done>(),
     /** A nudge the team wrote: the bot read and decided nothing. */
     isNudge: boolean("is_nudge").notNull().default(false),
-    /** "working" until the reply is saved. It stays so if that never happens. */
+    /** The LLM read along while the team had the chat. It sent nothing. */
+    isRecording: boolean("is_recording").notNull().default(false),
+    /**
+     * "working" until the reply is saved, or what a read-along found: that ends
+     * as "replied" too. It stays so if that never happens.
+     */
     outcome: text().$type<"working" | "replied" | "failed">().notNull(),
     error: text(),
     createdAt: createdAt(),
@@ -159,13 +164,20 @@ export const messages = pgTable(
     conversationId: bigint("conversation_id", { mode: "number" })
       .notNull()
       .references(() => conversations.id),
-    /** "team" is a person on the team who took the chat over. */
+    /** "team" is a person on the team, in a takeover or with a nudge. */
     sender: text().$type<"contact" | "bot" | "team">().notNull(),
     text: text().notNull(),
     /** Answers to the bot's question that a screen can offer. Typing works too. */
     choices: jsonb().$type<string[]>(),
     /** The decision that answered this message, or that wrote it. A contact's message without one is unanswered. */
     decisionId: bigint("decision_id", { mode: "number" }).references(
+      () => decisions.id
+    ),
+    /**
+     * The decision whose LLM read this message of the contact's, and whose facts
+     * are saved. The team can answer one that no LLM has read (unread.ts).
+     */
+    readBy: bigint("read_by", { mode: "number" }).references(
       () => decisions.id
     ),
     createdAt: createdAt(),
@@ -176,6 +188,7 @@ export const messages = pgTable(
       table.position
     ),
     index("messages_decision_id_idx").on(table.decisionId),
+    index("messages_read_by_idx").on(table.readBy),
     check(
       "messages_sender",
       sql`${table.sender} in ('contact', 'bot', 'team')`

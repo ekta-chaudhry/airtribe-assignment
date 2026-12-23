@@ -4,7 +4,7 @@ Agreed on a clickable mockup with recorded chats (#7), built in #8. None of the 
 
 ## One idea
 
-The chat is the product. Beside it, the app shows what the team gets and how each reply was made, so a reviewer can check the bot without asking. Colour is used for one thing only: what the bot did.
+The chat is the product. Beside it, the app shows what the team gets and how each reply was made, so a reviewer can check the bot without asking. Colour is used for one thing only: what the bot did, or what reading along saved.
 
 ## Screens
 
@@ -20,12 +20,26 @@ Choosing a bot message shows how that reply was made.
 
 The sample chat is read-only, so everyone sees the same example. In place of the message box it says "This is a finished example. Start your own chat to try the bot.", with a "Start your own chat" button. It looks the same with or without a key.
 
-**Taking over a chat** (ADR 0007). Take over turns into Hand back, and a grey bar under the name says "The team has this chat. The bot stays quiet.", then "They are waiting. The bot takes the chat back in 9:41." or "Nobody is waiting for an answer." The bar is grey because plum is only for what the bot did.
+**Taking over a chat** (ADR 0007). Take over turns into Hand back, and a grey bar under the name says "The team has this chat. The bot stays quiet.", then "They are waiting. The bot takes the chat back in 9:41." or "Nobody is waiting for an answer." The bar is grey because taking over is something the team did.
 
 - One page can write for both sides, so "Write as" above the message box switches between The team and the person. It starts on The team, for whoever takes the chat over or opens one the team has. The switch is there only while the team has the chat, and neither side needs a key then.
 - Team messages look like the bot's, as both are our side of the chat, with "The team" above the first of a run. How this reply was made says the team answered, with no LLM call.
 - If the bot gets the chat back while someone is still writing as the team, their text and the switch stay, and a notice says "The bot has this chat again, so this wasn't sent. Take over to send it." A text for the team can never go out as the person's.
 - An open chat looks for news every 3 seconds while the team has it and every 10 otherwise, only while its tab is visible.
+
+**Reading along** (ADR 0008). While the team has the chat, a small box at the top of "What the team gets" says what the LLM is doing with the person's messages:
+
+| When                         | What it says                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| All is read                  | "The LLM reads along and saves what they tell you. It can misread, so check it here."                                     |
+| New messages                 | "New messages. They are read once it's quiet for 5 seconds.", then "Reading their latest messages…"                       |
+| No key                       | "Nothing they write is read or saved: that needs your OpenRouter key." Add key                                            |
+| The reading failed           | "Couldn't read their latest messages." and the reason. Try again                                                          |
+| Handed back with some unread | The same lines. Without a key: "Some of what they told the team isn't read or saved yet: that needs your OpenRouter key." |
+
+- A missing key and a failure have a red outline. On a phone, the bar under the name then adds "Not reading along", because the box is out of sight there.
+- Add key opens the key box above the message box, so the team can keep writing.
+- A reading has its own steps in the lower half, "How the LLM read along": What they wrote, What the LLM understood, What was saved. It says "Nothing to save" when there is nothing, "Made no ticket: what's wrong isn't clear yet" for a vague problem, and "Didn't save the email “asha@gmial”: it isn't valid" for a wrong detail. Nothing appears in the chat itself.
 
 **Cards in the chat** are for the visitor, so they never use the team's words:
 
@@ -49,6 +63,7 @@ The sample chat is read-only, so everyone sees the same example. In place of the
 - A ticket from a number we don't know says "Enrollment not found", and below it what they say they used.
 - Close and Reopen change the ticket at once, with no LLM call, and send the person nothing. Closed tickets sit in their own group, newest closed first, with "Closed 17 Dec" on the second line. An open ticket that was closed before shows "Reopened" under its number. When every ticket is closed, the page says "No open tickets. The closed ones are below."
 - Unfinished and Asked about a program rows have a Nudge button. It opens a box with the default message, which can be changed, and sending opens their chat with the nudge in it. Someone who can't be nudged keeps the button, which says why: "Enrolled learner", "Asked not to be called", "Said no to a nudge", "Nudge not answered yet", "The team has this chat", "Already a lead for this program". Asked about a program leaves out learners, the sample person, anyone unfinished and anyone with a lead for that program.
+- The box has two ways to send. After **Send nudge** the bot answers what they write back. After **Send and take over** the team does, and the 10 minutes start only with their answer.
 - In the chat, each nudge has "Nudge from the team" above it, and How this reply was made says the team wrote it, with no LLM call.
 
 **On a phone** (under 800 px) one part shows at a time: the chat, with a back arrow to the list, and a bar under the name ("Lead ready: Meera Iyer", "2 of 6 details") that opens the right-hand part. In lists, the group sits above its rows and the details stack.
@@ -79,7 +94,7 @@ A button that can't be used yet stays focusable and says why: "Write a message f
 | ---------------- | ---------------------- | -------------------------------------------------- | ----------------------------- |
 | Ink              | `#1b1c1f`              | Text, main buttons, visitor's bubbles, group icons | 17.0                          |
 | Grey text        | `#5f6268`              | Labels, second lines                               | 6.1 on white, 5.4 on a bubble |
-| Plum on its tint | `#6a2c58` on `#f4ebf1` | Only what the bot did                              | 8.5                           |
+| Plum on its tint | `#6a2c58` on `#f4ebf1` | What the bot did or saved                          | 8.5                           |
 | Red              | `#9c2f1c`              | Errors, "Asked not to be called"                   | 7.4                           |
 | Bubble           | `#f1f1ed`              | Bot's messages                                     |                               |
 | Line             | `#e6e6e3`              | Dividers and boxes                                 |                               |
@@ -98,6 +113,7 @@ Checked against WCAG 2.1 AA on every screen at 1280, 390 and 320 px with axe, pl
 - "Skip to the messages" comes first on Chats, because the chat list is long.
 - The messages are a log that announces new ones; "The bot is typing" is a status; a failed reply is an alert. Only add a message to the log, never redraw it.
 - The takeover bar's first line is a status, so taking over and handing back are read out. The time left is a timer, which isn't read out every second.
+- The box about reading along announces problems only, not every reading. After Try again, focus moves to its text, because the button goes.
 - "Write as" is a group of two radio buttons: Tab reaches it, the arrow keys switch it.
 - After sending, focus stays in the message box. After adding a key, it goes to the message box, or in the sample chat to "Start your own chat". After removing the key, it goes to the key box, or in the sample chat stays on "Add key".
 - The reason for a button that can't be used is linked to it only while it can't.

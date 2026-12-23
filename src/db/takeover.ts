@@ -87,32 +87,37 @@ export async function takeOver(
     if (chat.isSample) return "sample";
     // A second click may not give the team more time.
     if (chat.withTeam) return "ok";
-    await tx
-      .update(conversations)
-      .set({
-        takenOverAt: sql`now()`,
-        // The reply being written loses its turn, so it can't save any more.
-        busyUntil: null,
-        busyOwner: null,
-        // The question about it is the team's to settle now, not a ticket.
-        vagueIssue: null,
-      })
-      .where(eq(conversations.id, conversationId));
-    // That reply can't close its own log any more. It may not be the latest
-    // decision: a nudge has one too.
-    await tx
-      .update(decisions)
-      .set({ outcome: "failed", error: "taken_over" })
-      .where(
-        and(
-          eq(
-            decisions.id,
-            sql`(select max(id) from decisions where conversation_id = ${conversationId} and outcome = 'working')`
-          )
-        )
-      );
+    await giveToTeam(tx, conversationId);
     return "ok";
   });
+}
+
+/** Gives a chat to the team that the bot has. Lock it first. */
+export async function giveToTeam(tx: Transaction, conversationId: number) {
+  await tx
+    .update(conversations)
+    .set({
+      takenOverAt: sql`now()`,
+      // The reply being written loses its turn, so it can't save any more.
+      busyUntil: null,
+      busyOwner: null,
+      // The question about it is the team's to settle now, not a ticket.
+      vagueIssue: null,
+    })
+    .where(eq(conversations.id, conversationId));
+  // That reply can't close its own log any more. It may not be the latest
+  // decision: a nudge has one too.
+  await tx
+    .update(decisions)
+    .set({ outcome: "failed", error: "taken_over" })
+    .where(
+      and(
+        eq(
+          decisions.id,
+          sql`(select max(id) from decisions where conversation_id = ${conversationId} and outcome = 'working')`
+        )
+      )
+    );
 }
 
 /** Gives the chat back to the bot, which answers what is still unanswered. */
@@ -177,32 +182,59 @@ export async function postTeamMessage({
     if (sent) return "ok";
     if (!chat.withTeam) return "with_bot";
 
-    // Like every message but the person's, it has a decision that wrote it.
-    const [decision] = await tx
-      .insert(decisions)
-      .values({ conversationId, outcome: "replied" })
-      .returning({ id: decisions.id });
-    const [{ position }] = await tx
-      .insert(messages)
-      .values({
-        id,
-        conversationId,
-        sender: "team",
-        text,
-        decisionId: decision.id,
-      })
-      .returning({ position: messages.position });
-    await tx
-      .update(messages)
-      .set({ decisionId: decision.id })
-      .where(
-        and(
-          inChat,
-          isNull(messages.decisionId),
-          // One that arrived in between is still unanswered.
-          lt(messages.position, position)
-        )
-      );
+    await writeAsTeam(tx, { id, conversationId, text });
     return "ok";
   });
+}
+
+/**
+ * Saves a message from the team, or a nudge. While the team has the chat, it
+ * answers everything the person wrote before it. Lock the chat first.
+ */
+export async function writeAsTeam(
+  tx: Transaction,
+  {
+    id,
+    conversationId,
+    text,
+    nudge,
+  }: {
+    id: string;
+    conversationId: number;
+    text: string;
+    nudge?: {
+      choices: string[];
+      /** Whether the team has the chat. If not, the bot answers what waits. */
+      withTeam: boolean;
+    };
+  }
+) {
+  // Like every message but the person's, it has a decision that wrote it.
+  const [decision] = await tx
+    .insert(decisions)
+    .values({ conversationId, outcome: "replied", isNudge: Boolean(nudge) })
+    .returning({ id: decisions.id });
+  const [{ position }] = await tx
+    .insert(messages)
+    .values({
+      id,
+      conversationId,
+      sender: "team",
+      text,
+      choices: nudge?.choices,
+      decisionId: decision.id,
+    })
+    .returning({ position: messages.position });
+  if (nudge && !nudge.withTeam) return;
+  await tx
+    .update(messages)
+    .set({ decisionId: decision.id })
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        isNull(messages.decisionId),
+        // One that arrived in between is still unanswered.
+        lt(messages.position, position)
+      )
+    );
 }

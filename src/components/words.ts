@@ -128,6 +128,68 @@ export function doneInWords(done: Partial<Done> | null): string[] {
   return lines.length ? lines : [NOTHING_TO_SAVE];
 }
 
+/** What reading along saved, one line each. It sends nothing, so it never answered. */
+export function recordedInWords(
+  understood: Understanding | null,
+  done: Partial<Done> | null
+): string[] {
+  const lines = doneInWords(done).filter((line) => line !== NOTHING_TO_SAVE);
+  const isVague = (understood?.issues ?? []).some(
+    ({ ticket, saysWhatIsBroken }) => ticket === "new" && !saysWhatIsBroken
+  );
+  if (isVague) lines.push("Made no ticket: what's wrong isn't clear yet");
+  return lines.length ? lines : ["Nothing to save"];
+}
+
+export type ReadAlongStatus = {
+  text: string;
+  action: "add_key" | "try_again" | null;
+  isProblem: boolean;
+};
+
+/** Whether the LLM reads along with the team, in words. Null when there is no need to. */
+export function readAlongStatus({
+  withTeam,
+  isToRead,
+  hasKey,
+  isReading,
+  problem,
+}: {
+  withTeam: boolean;
+  /** They wrote something to the team that isn't read yet. */
+  isToRead: boolean;
+  hasKey: boolean;
+  isReading: boolean;
+  /** Why the last reading failed, if nothing was read since. */
+  problem: string | null;
+}): ReadAlongStatus | null {
+  if (!withTeam && !isToRead) return null;
+  if (!hasKey) {
+    const unread = withTeam
+      ? "Nothing they write is read or saved"
+      : "Some of what they told the team isn't read or saved yet";
+    return {
+      text: `${unread}: that needs your OpenRouter key.`,
+      action: "add_key",
+      isProblem: true,
+    };
+  }
+  if (isReading) return quiet("Reading their latest messages…");
+  if (problem) {
+    return {
+      text: `Couldn't read their latest messages. ${problem}`,
+      action: "try_again",
+      isProblem: true,
+    };
+  }
+  return quiet(
+    isToRead
+      ? "New messages. They are read once it's quiet for 5 seconds."
+      : "The LLM reads along and saves what they tell you. It can misread, so check it here."
+  );
+}
+const quiet = (text: string) => ({ text, action: null, isProblem: false });
+
 /**
  * Takes the read-back of a new lead out of the reply, so a card can show it.
  * Null when the reply doesn't hold every line, such as a fixed sentence.

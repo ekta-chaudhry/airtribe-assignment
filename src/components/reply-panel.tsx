@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { problemMessage } from "@/problem-messages";
+import { problemMessage, readingProblemMessage } from "@/problem-messages";
 import { type ScreenChat, type ScreenDecision } from "./chat-data";
 import { Icon } from "./icons";
 import { cn } from "./ui/cn";
@@ -10,11 +10,15 @@ import {
   costInWords,
   doneInWords,
   droppedInWords,
+  recordedInWords,
   secondsInWords,
   understoodInWords,
 } from "./words";
 
-/** How the chosen reply was made: what came in, what the bot made of it, what it did. */
+/**
+ * How the chosen reply was made: what came in, what the bot made of it, what it
+ * did. Or the same for a reading, which sends nothing.
+ */
 export function ReplyPanel({
   chat,
   selected,
@@ -35,12 +39,14 @@ export function ReplyPanel({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="reply-heading" className="text-sm text-grey">
-          How this reply was made
+          {decision?.isRecording
+            ? "How the LLM read along"
+            : "How this reply was made"}
         </h2>
         {decisions.length > 1 && decision ? (
           <div className="flex items-center gap-1 text-sm text-grey">
             <StepButton
-              label="Earlier reply"
+              label="Earlier reply or reading"
               icon="back"
               to={decisions[at - 1]?.id}
               onSelect={onSelect}
@@ -49,7 +55,7 @@ export function ReplyPanel({
               {at + 1} of {decisions.length}
             </span>
             <StepButton
-              label="Later reply"
+              label="Later reply or reading"
               icon="next"
               to={decisions[at + 1]?.id}
               onSelect={onSelect}
@@ -58,7 +64,11 @@ export function ReplyPanel({
         ) : null}
       </div>
       {decision ? (
-        <Steps key={decision.id} chat={chat} decision={decision} />
+        decision.isRecording ? (
+          <ReadingSteps key={decision.id} chat={chat} decision={decision} />
+        ) : (
+          <ReplySteps key={decision.id} chat={chat} decision={decision} />
+        )
       ) : (
         <p className="mt-3 text-[15px] text-grey">
           Send a message. This will show how the bot read it, and what it did
@@ -107,14 +117,9 @@ const TEAM_STEPS = {
   did: ["Sent the team's message, as written"],
 };
 
-function Steps({
-  chat,
-  decision,
-}: {
-  chat: ScreenChat;
-  decision: ScreenDecision;
-}) {
-  const [showCalls, setShowCalls] = useState(false);
+type StepsProps = { chat: ScreenChat; decision: ScreenDecision };
+
+function ReplySteps({ chat, decision }: StepsProps) {
   const wrote = chat.messages.filter(
     ({ sender, decisionId }) =>
       sender === "contact" && decisionId === decision.id
@@ -140,7 +145,6 @@ function Steps({
   const takenOver = decision.error === "taken_over";
   const working = decision.outcome === "working";
   const failed = decision.outcome === "failed";
-  const totals = chatTotals([decision]);
 
   return (
     <>
@@ -171,23 +175,92 @@ function Steps({
                 Nothing. The reply failed: {problemMessage(decision.error)}
               </p>
             ) : (
-              <ul className="flex flex-col items-start gap-1.5">
-                {(
+              <Lines
+                lines={
                   byTeam?.did ??
                   (takenOver ? droppedInWords : doneInWords)(decision.done)
-                ).map((line) => (
-                  <li
-                    key={line}
-                    className="rounded-control bg-plum-tint px-2 py-0.5 font-semibold text-plum"
-                  >
-                    {line}
-                  </li>
-                ))}
-              </ul>
+                }
+              />
             )}
           </Step>
         )}
       </ol>
+      <Calls decision={decision} />
+    </>
+  );
+}
+
+/** What the LLM read while the team had the chat, and what our code saved. */
+function ReadingSteps({ chat, decision }: StepsProps) {
+  const working = decision.outcome === "working";
+  const failed = decision.outcome === "failed";
+  // One that failed has read nothing. It tried what was unread by then.
+  const read = chat.messages.filter(({ sender, readBy, createdAt }) =>
+    working || failed
+      ? sender === "contact" &&
+        (readBy === null || readBy > decision.id) &&
+        new Date(createdAt) <= new Date(decision.createdAt)
+      : readBy === decision.id
+  );
+  return (
+    <>
+      <ol className="mt-3">
+        <Step title="What they wrote">
+          <p className="whitespace-pre-wrap">
+            {read.map(({ text }) => text).join("\n")}
+          </p>
+        </Step>
+        <Step title="What the LLM understood">
+          <p className={cn(working && "text-grey")}>
+            {working
+              ? "Reading it now…"
+              : failed
+                ? "It didn't finish reading."
+                : decision.error === "declined"
+                  ? "It wouldn't read this."
+                  : understoodInWords(decision.understood)}
+          </p>
+        </Step>
+        {working ? null : (
+          <Step title="What was saved" plum>
+            {failed ? (
+              <p className="text-red">
+                Nothing. {readingProblemMessage(decision.error)}
+              </p>
+            ) : (
+              <Lines
+                lines={recordedInWords(decision.understood, decision.done)}
+              />
+            )}
+          </Step>
+        )}
+      </ol>
+      <Calls decision={decision} />
+    </>
+  );
+}
+
+function Lines({ lines }: { lines: string[] }) {
+  return (
+    <ul className="flex flex-col items-start gap-1.5">
+      {lines.map((line) => (
+        <li
+          key={line}
+          className="rounded-control bg-plum-tint px-2 py-0.5 font-semibold text-plum"
+        >
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The time and cost, and the LLM calls behind them. */
+function Calls({ decision }: { decision: ScreenDecision }) {
+  const [showCalls, setShowCalls] = useState(false);
+  const totals = chatTotals([decision]);
+  return (
+    <>
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pl-5 text-sm text-grey">
         <span>
           {totals.calls === 0
@@ -243,6 +316,7 @@ function Step({
 
 const PURPOSES: Record<string, string> = {
   understand: "Understand the messages",
+  record: "Read along with the team",
   write_reply: "Write the reply",
 };
 

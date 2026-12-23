@@ -8,6 +8,8 @@ import {
   groupLeads,
   groupTickets,
   missingInWords,
+  readAlongStatus,
+  recordedInWords,
   splitReadBack,
   ticketTitle,
   understoodInWords,
@@ -249,4 +251,115 @@ it("says what stays of a reply the team's takeover dropped", () => {
     "Sent no reply: the team took over",
   ]);
   expect(droppedInWords({})).toEqual(["Sent no reply: the team took over"]);
+});
+
+describe("what reading along saved", () => {
+  const vague = {
+    ticket: "new",
+    category: "Other" as const,
+    summary: "Something isn't working",
+    saysWhatIsBroken: false,
+  };
+
+  it("lists what was saved, and never says it answered", () => {
+    expect(recordedInWords(nothing, { ...done, saved: ["email"] })).toEqual([
+      "Saved email",
+    ]);
+    expect(recordedInWords(nothing, done)).toEqual(["Nothing to save"]);
+  });
+
+  it("says a detail that isn't valid wasn't saved", () => {
+    expect(
+      recordedInWords(nothing, {
+        ...done,
+        rejected: [{ detail: "email", written: "meera@gmial" }],
+      })
+    ).toEqual(["Didn't save the email “meera@gmial”: it isn't valid"]);
+  });
+
+  it("says why a vague problem made no ticket", () => {
+    expect(recordedInWords({ ...nothing, issues: [vague] }, done)).toEqual([
+      "Made no ticket: what's wrong isn't clear yet",
+    ]);
+  });
+
+  it("says nothing of the kind when it went on a ticket", () => {
+    const tickets = [
+      { number: "T-1001", status: "updated" as const, summary: "Can't log in" },
+    ];
+    expect(
+      recordedInWords(
+        { ...nothing, issues: [{ ...vague, ticket: "T-1001" }] },
+        { ...done, tickets }
+      )
+    ).toEqual(["Added to ticket T-1001"]);
+  });
+
+  it("has nothing for messages the LLM wouldn't read", () => {
+    expect(recordedInWords(null, null)).toEqual(["Nothing was saved"]);
+  });
+});
+
+describe("whether the LLM reads along", () => {
+  const chat = {
+    withTeam: true,
+    isToRead: true,
+    hasKey: true,
+    isReading: false,
+    problem: null,
+  };
+
+  it("asks for a key while the team has the chat, and for what is unread later", () => {
+    const noKey = {
+      text: "Nothing they write is read or saved: that needs your OpenRouter key.",
+      action: "add_key",
+      isProblem: true,
+    };
+    expect(readAlongStatus({ ...chat, hasKey: false })).toEqual(noKey);
+    expect(
+      readAlongStatus({ ...chat, hasKey: false, isToRead: false })
+    ).toEqual(noKey);
+    expect(
+      readAlongStatus({ ...chat, hasKey: false, withTeam: false })
+    ).toEqual({
+      ...noKey,
+      text: "Some of what they told the team isn't read or saved yet: that needs your OpenRouter key.",
+    });
+  });
+
+  it("says why a reading failed, and offers another", () => {
+    expect(
+      readAlongStatus({ ...chat, problem: "The AI service took too long." })
+    ).toEqual({
+      text: "Couldn't read their latest messages. The AI service took too long.",
+      action: "try_again",
+      isProblem: true,
+    });
+  });
+
+  it("says when it is reading, will read, or has read it all", () => {
+    const text = (change: Partial<typeof chat>) =>
+      readAlongStatus({ ...chat, ...change })?.text;
+    expect(text({ isReading: true })).toBe("Reading their latest messages…");
+    expect(text({})).toBe(
+      "New messages. They are read once it's quiet for 5 seconds."
+    );
+    expect(text({ isToRead: false })).toBe(
+      "The LLM reads along and saves what they tell you. It can misread, so check it here."
+    );
+  });
+
+  it("says nothing once the bot has the chat and all is read", () => {
+    expect(
+      readAlongStatus({ ...chat, withTeam: false, isToRead: false })
+    ).toBeNull();
+    expect(
+      readAlongStatus({
+        ...chat,
+        withTeam: false,
+        isToRead: false,
+        hasKey: false,
+      })
+    ).toBeNull();
+  });
 });

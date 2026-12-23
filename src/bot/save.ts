@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { contacts, conversations, leads } from "@/db/schema";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { contacts, conversations, leads, messages } from "@/db/schema";
 import { formatPhone, phoneToCall } from "@/phone";
 import { createLead, type Missing } from "./create-lead";
 import type { Asked, Decision, Rejected } from "./decide";
@@ -8,7 +8,10 @@ import { saveTickets, type TicketResult } from "./save-tickets";
 import type { Transaction } from "./turn";
 
 /** What our code did, for the decision log and for the reply. */
-export type Done = {
+export type Done = Saved & Question;
+
+/** What our code saved, refused or created. */
+type Saved = {
   /** The tickets this reply created or added to. */
   tickets: TicketResult[];
   saved: string[];
@@ -25,12 +28,23 @@ export type Done = {
   optedOut: "now" | "before" | null;
   /** A call time added to a lead that was already there. */
   callTime: string | null;
+};
+
+/** What our code makes the reply ask. */
+type Question = {
   /** What this reply asks that may be asked only once in a chat. */
   asks: Asked[];
   /** Our code adds the question for details that the first call wrote. */
   addsDetailsQuestion: boolean;
   /** What a rewritten reply asks for, so they can join this program. */
   asksToJoin: { program: string | null; details: Missing[] } | null;
+};
+
+/** Reading along sends nothing, so it asks nothing. */
+export const ASKS_NOTHING: Question = {
+  asks: [],
+  addsDetailsQuestion: false,
+  asksToJoin: null,
 };
 
 export type Corrected = { detail: Exclude<Missing, "program">; value: string };
@@ -53,9 +67,10 @@ export type CreatedLead = Extract<LeadResult, { status: "created" }>;
 export async function save(
   tx: Transaction,
   situation: Situation,
-  decision: Decision
-): Promise<Done> {
-  const { conversationId, person, programs, unanswered } = situation;
+  decision: Decision,
+  decisionId: number
+): Promise<Saved> {
+  const { conversationId, person, programs, newMessages } = situation;
   const { profile, rejected, programId, callTime } = decision;
   const saved = Object.keys(profile);
   const changes: Partial<typeof contacts.$inferInsert> = { ...profile };
@@ -87,12 +102,12 @@ export async function save(
     .set({
       programId,
       callTime: decision.knownCallTime,
-      // One that waited for their answer is on a ticket now.
-      vagueIssue: null,
+      // One that waited for their answer to the bot is on a ticket now.
+      ...(situation.mode === "reply" && { vagueIssue: null }),
     })
     .where(eq(conversations.id, conversationId));
 
-  const done: Done = {
+  const done: Saved = {
     tickets: await saveTickets(tx, situation, decision),
     saved,
     rejected,
@@ -107,12 +122,9 @@ export async function save(
           ? "before"
           : null,
     callTime: null,
-    asks: [],
-    addsDetailsQuestion: false,
-    asksToJoin: null,
   };
-  const isUnanswered = (messageId: string) =>
-    unanswered.some(({ id }) => id === messageId);
+  const isNew = (messageId: string) =>
+    newMessages.some(({ id }) => id === messageId);
   // A time without a program they want to join is about their latest lead.
   let lead = situation.leads.findLast(
     (lead) => programId === null || lead.programId === programId
@@ -120,7 +132,7 @@ export async function save(
 
   // A lead made by a message that is still unanswered was never read back:
   // the reply was lost after the lead was saved.
-  if (!lead || programId === null || isUnanswered(lead.messageId)) {
+  if (!lead || programId === null || isNew(lead.messageId)) {
     const result = await createLead(tx, {
       contactId: person.id,
       programId,
@@ -133,7 +145,7 @@ export async function save(
       lead = result.lead;
       const program = programs.find(({ id }) => id === lead!.programId)!.name;
       done.lead =
-        result.status === "created" || isUnanswered(lead.messageId)
+        result.status === "created" || isNew(lead.messageId)
           ? createdLead(program, result.person, lead.callTime)
           : { status: "already_there", program };
     }
@@ -148,15 +160,43 @@ export async function save(
     await tx.update(leads).set({ callTime }).where(eq(leads.id, lead.id));
     done.callTime = callTime;
   }
-  return { ...done, ...nextQuestion(done, situation, decision) };
+  // Read now. The messages may still have no answer, or get one from the team.
+  await markRead(tx, newMessages, decisionId);
+  return done;
 }
+
+/** Unless a nudge sent during the LLM call was about another program. */
+export const lastProgramAfter = (
+  { lastProgramId: before }: Situation,
+  { lastProgramId: after }: Decision
+) =>
+  sql`case when ${conversations.lastProgramId} is not distinct from ${before}::bigint then ${after}::bigint else ${conversations.lastProgramId} end`;
+
+/** Notes which decision's LLM read these messages. The first one stays. */
+export const markRead = (
+  tx: Transaction,
+  read: { id: string }[],
+  decisionId: number
+) =>
+  tx
+    .update(messages)
+    .set({ readBy: decisionId })
+    .where(
+      and(
+        inArray(
+          messages.id,
+          read.map(({ id }) => id)
+        ),
+        isNull(messages.readBy)
+      )
+    );
 
 /**
  * The draft asks its own questions. A rewritten reply asks one thing, so that
  * we know what they answer: an email could be for a ticket or for a lead.
  */
-function nextQuestion(
-  done: Done,
+export function nextQuestion(
+  done: Saved,
   { person, asked, programs, tickets }: Situation,
   {
     vagueIssue,
@@ -167,7 +207,7 @@ function nextQuestion(
     programId,
     wrongDetail,
   }: Decision
-): Pick<Done, "asks" | "addsDetailsQuestion" | "asksToJoin"> {
+): Question {
   const ask = (...asks: Asked[]) => ({
     asks,
     addsDetailsQuestion: false,
@@ -246,7 +286,7 @@ export const changesTheReply = ({
   corrected,
   callTime,
   optedOut,
-}: Done) =>
+}: Saved) =>
   tickets.length > 0 ||
   rejected.length > 0 ||
   corrected.length > 0 ||

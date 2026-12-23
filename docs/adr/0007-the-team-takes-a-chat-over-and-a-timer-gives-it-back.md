@@ -16,6 +16,6 @@ A person who writes while the team has the chat must not wait for good, so each 
 - Taking over while the bot writes drops that reply: it has lost its turn, as in ADR 0004. A lead or a ticket it had already saved stays. Calls already made are still paid for and logged, and no later one is made.
 - A team message sent after the bot got the chat back is refused, not sent late, because the bot may already have answered.
 - A team message counts as the answer to everything the person wrote before it, so after a handback the bot answers only what is left. It is told which messages a teammate wrote and to take them as true, because they can hold facts and promises the bot doesn't have.
-- What a person tells the team is not saved as details, a lead or a ticket. The bot reads those messages as earlier chat only, so it may ask for a detail again.
+- What a person tells the team is read and saved by the LLM, without a reply (ADR 0008).
 - An open chat asks the server for news every few seconds while its tab is visible, which keeps the database awake.
 - There is no login, so anyone with the link can take a chat over.
