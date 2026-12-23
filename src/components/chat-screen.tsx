@@ -71,10 +71,10 @@ export function ChatScreen({
   );
   // Once the bot has the chat, the box is the person's again. A text written
   // for the team stays the team's until it is sent or cleared, so it can't go
-  // out as the person's.
-  if (!chat.withTeam && sender === "team" && !text.trim()) {
-    setSender("contact");
-  }
+  // out as the person's. Right after a click on Take over, `chat` is still the
+  // one from before it.
+  const botHasIt = !chat.withTeam && !takeover.changing;
+  if (botHasIt && sender === "team" && !text.trim()) setSender("contact");
   const canWrite =
     (hasKey || chat.withTeam) &&
     sender === "contact" &&
@@ -220,6 +220,7 @@ export function ChatScreen({
           focusKey={focusKey}
           who={chat.name}
           withTeam={chat.withTeam}
+          botHasIt={botHasIt}
           sender={sender}
           setSender={setSender}
           onTakeOver={() => void changeTakeover(true)}

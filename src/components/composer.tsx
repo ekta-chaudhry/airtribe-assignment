@@ -28,6 +28,7 @@ export function Composer({
   focusKey,
   who,
   withTeam,
+  botHasIt,
   sender,
   setSender,
   onTakeOver,
@@ -41,6 +42,8 @@ export function Composer({
   /** The person's name, if we know it. */
   who: string | null;
   withTeam: boolean;
+  /** False too while a takeover is on its way. */
+  botHasIt: boolean;
   /** Who the next message is from. */
   sender: Sender;
   setSender: (sender: Sender) => void;
@@ -53,7 +56,7 @@ export function Composer({
   // Only the bot needs a key. A text for the team stays in sight without one.
   if (!hasKey && !withTeam && !asTeam) return <KeyBox autoFocus={focusKey} />;
   const { notice, replying, saving } = sending;
-  const lostTheChat = asTeam && !withTeam;
+  const lostTheChat = asTeam && botHasIt;
 
   async function send() {
     if (!text.trim() || saving || lostTheChat) return;
