@@ -222,5 +222,5 @@ export function answersNudge({
 }: Situation) {
   const program = programs.find(({ id }) => id === lastProgramId);
   if (!answeringNudge || !program) return null;
-  return `Our team wrote to them about ${program.name}. If their new messages answer that, a yes means they want to join it.`;
+  return `Our team wrote to them about ${program.name}. If their new messages answer that, a yes means they want to join it, and a plain no, such as "no, thanks", means noLongerInterested, not optsOut.`;
 }

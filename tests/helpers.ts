@@ -49,7 +49,7 @@ export function form({ details, ...understood }: Understood) {
   return {
     ...nothing,
     language: "English",
-    introduction: null,
+    introduction: "",
     answers: null,
     next: understood.reply ?? null,
     ...understood,

@@ -43,10 +43,11 @@ export function understand(llm: AskLlm, situation: Situation) {
       .describe(
         "The language of your reply, such as 'English', 'Hindi' or 'Hindi in English letters': the one they write in now. If their new messages are only a number, name, email, job, time, or a word like ok, yes or thanks, the one they wrote in before, or else English."
       ),
-    introduction: z
-      .string()
-      .nullable()
-      .describe("The start of your reply: who you are."),
+    // Required where our code sends it, or the LLM sometimes leaves it out.
+    introduction: (situation.isFirstReply
+      ? z.string()
+      : z.string().nullable()
+    ).describe("The start of your reply: who you are."),
     answers: z
       .string()
       .nullable()

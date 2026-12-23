@@ -511,6 +511,20 @@ describe("after a handback", () => {
   });
 });
 
+describe("news that a problem is solved", () => {
+  const solved =
+    "in issues with that ticket's number. If no ticket is about it, leave it out";
+
+  it("goes to its open ticket", async () => {
+    const conversationId = await newChat();
+    await takeOver(conversationId);
+    await say(conversationId, "it works now, thanks");
+    const { llm, requests } = fakeLlm(nothing);
+    await record(conversationId, llm);
+    expect(requests[0].messages[0].content).toContain(solved);
+  });
+});
+
 describe("messages that are read late", () => {
   /** The team answers it, hands back, and the reading before the reply fails. */
   async function readLater(
