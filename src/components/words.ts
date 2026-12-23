@@ -70,6 +70,20 @@ const ASKED: Record<string, string> = {
   vague_issue: "Asked what exactly is wrong",
 };
 
+const NOTHING_TO_SAVE = "Answered, nothing to save";
+
+/** What stays of a reply that was dropped because the team took the chat over. */
+export function droppedInWords(done: Partial<Done> | null): string[] {
+  // Nobody saw what it asked.
+  const kept = done
+    ? doneInWords({ ...done, asks: [], addsDetailsQuestion: false })
+    : [];
+  return [
+    ...kept.filter((line) => line !== NOTHING_TO_SAVE),
+    "Sent no reply: the team took over",
+  ];
+}
+
 /**
  * What our code saved, created or asked, one line each. A decision saved
  * before a field existed simply lacks it, so every field may be missing.
@@ -111,7 +125,7 @@ export function doneInWords(done: Partial<Done> | null): string[] {
     if (ASKED[asked]) lines.push(ASKED[asked]);
   }
   if (done.addsDetailsQuestion) lines.push("Asked for details for a call");
-  return lines.length ? lines : ["Answered, nothing to save"];
+  return lines.length ? lines : [NOTHING_TO_SAVE];
 }
 
 /**

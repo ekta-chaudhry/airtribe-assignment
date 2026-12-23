@@ -37,7 +37,7 @@ export type SampleChat = {
     }[];
   }[];
   messages: {
-    sender: "contact" | "bot";
+    sender: "contact" | "bot" | "team";
     text: string;
     choices: string[] | null;
     /** Which decision answered or wrote it. */

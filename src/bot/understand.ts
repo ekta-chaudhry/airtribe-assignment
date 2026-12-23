@@ -262,6 +262,7 @@ function instructions(situation: Situation) {
       .join("") || " none";
 
   const nudge = answersNudge(situation);
+  const teamWrote = situation.history.some(({ sender }) => sender === "team");
   const hindi = situation.history.some(
     ({ sender, text }) => sender === "contact" && isHindi(text)
   );
@@ -333,10 +334,14 @@ Tickets in this chat:${list(tickets)}
 
 # Right now
 - It is ${timeInIndia(now)} in India.${situation.isFirstReply ? "\n- This is your first reply, so write introduction." : ""}
-- ${detailsQuestion(situation)}${nudge ? `\n- ${nudge}` : ""}
+- ${detailsQuestion(situation)}${nudge ? `\n- ${nudge}` : ""}${teamWrote ? `\n- ${TEAM_WROTE}` : ""}
 - ${vagueProblem(situation)}${hindi ? `\n- ${NO_GENDER}` : ""}`;
   return { shared, own };
 }
+
+/** After a takeover, the chat holds facts and promises that aren't the bot's. */
+const TEAM_WROTE =
+  "A person on our team wrote to them in this chat too: a line above each of those messages says so. What that person said is true, also if the program details don't say it. Repeat it only if they ask about it again, as something our team told them, and never write as if you were that person.";
 
 /** The team wrote, and they haven't answered yet. Null otherwise. */
 function answersNudge({ answeringNudge, lastProgramId, programs }: Situation) {

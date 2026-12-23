@@ -13,12 +13,13 @@ import {
 import { migrateDatabase } from "../src/db/migrate";
 import { listLeads } from "../src/db/leads";
 import { nudgeFor, sendNudge } from "../src/db/nudges";
+import { handBack, postTeamMessage, takeOver } from "../src/db/takeover";
 import { listTickets, setTicketClosed } from "../src/db/tickets";
 import { contacts, conversations, llmCalls, programs } from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { openRouter } from "../src/llm";
 import { nothing } from "../tests/helpers";
-import { evalConversations } from "./conversations";
+import { evalConversations, type EvalConversation } from "./conversations";
 
 /**
  * Runs scripted conversations with the real LLM, through the same entry
@@ -67,12 +68,13 @@ async function main() {
     const { conversationId } = chat;
     if (nudgedAbout) await nudge(chat, nudgedAbout);
 
-    for (const { says, checks, teamClosesTickets } of turns) {
+    for (const { says, checks, teamClosesTickets, takeover } of turns) {
       if ((await spent()).costUsd >= limit) {
         await getDb().$client.end();
         return stop(`Stopped: the $${limit} limit is used up`);
       }
       if (teamClosesTickets) await closeTickets(conversationId);
+      if (takeover) await holdTakeover(conversationId, takeover);
       for (const text of [says].flat()) {
         await saveMessage({ id: randomUUID(), conversationId, text });
       }
@@ -87,7 +89,9 @@ async function main() {
         (ticket) => ticket.conversationId === conversationId
       );
 
-      console.log(`Person: ${[says].flat().join("\n        ")}`);
+      if (says.length) {
+        console.log(`Person: ${[says].flat().join("\n        ")}`);
+      }
       if (result.status !== "replied" || !saved || !decision) {
         failed += Object.keys(checks).length;
         console.log(`FAIL  no reply: ${decision?.calls.at(-1)?.error}`);
@@ -164,6 +168,27 @@ async function closeTickets(conversationId: number) {
     await setTicketClosed(ticket.id, true);
     console.log(`Team:   closed ${ticket.number}`);
   }
+}
+
+/** The team takes the chat over, both sides write, and the team hands it back. */
+async function holdTakeover(
+  conversationId: number,
+  lines: NonNullable<EvalConversation["turns"][number]["takeover"]>
+) {
+  const done = async (what: Promise<string>) => {
+    const result = await what;
+    if (result !== "ok") throw new Error(`Takeover failed: ${result}`);
+  };
+  await done(takeOver(conversationId));
+  console.log("Team:   takes the chat over");
+  for (const [sender, text] of lines) {
+    const message = { id: randomUUID(), conversationId, text };
+    if (sender === "team") await done(postTeamMessage(message));
+    else await saveMessage(message);
+    console.log(`${sender === "team" ? "Team:  " : "Person:"} ${text}`);
+  }
+  await done(handBack(conversationId));
+  console.log("Team:   hands the chat back");
 }
 
 /** A timeout may still be billed, so it counts as $0.001: more than a call costs. */

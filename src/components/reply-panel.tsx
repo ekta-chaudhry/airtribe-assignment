@@ -9,6 +9,7 @@ import {
   chatTotals,
   costInWords,
   doneInWords,
+  droppedInWords,
   secondsInWords,
   understoodInWords,
 } from "./words";
@@ -99,6 +100,13 @@ const NUDGE_STEPS = {
   did: ["Sent the team's nudge, as written"],
 };
 
+/** Someone on the team answered, so the bot did nothing either. */
+const TEAM_STEPS = {
+  wrote: null,
+  understood: "Nothing: the team answered this",
+  did: ["Sent the team's message, as written"],
+};
+
 function Steps({
   chat,
   decision,
@@ -111,14 +119,25 @@ function Steps({
     ({ sender, decisionId }) =>
       sender === "contact" && decisionId === decision.id
   );
-  // A failed reply answers nothing, so its messages are still unanswered.
+  // A failed reply answers nothing. What it read was answered later, or not yet.
   const read =
     wrote.length || decision.outcome !== "failed"
       ? wrote
       : chat.messages.filter(
-          ({ sender, decisionId }) => sender === "contact" && !decisionId
+          ({ sender, decisionId, createdAt }) =>
+            sender === "contact" &&
+            (decisionId === null || decisionId > decision.id) &&
+            new Date(createdAt) <= new Date(decision.createdAt)
         );
-  const nudge = decision.isNudge ? NUDGE_STEPS : null;
+  const byTeam = decision.isNudge
+    ? NUDGE_STEPS
+    : chat.messages.some(
+          ({ sender, decisionId }) =>
+            sender === "team" && decisionId === decision.id
+        )
+      ? TEAM_STEPS
+      : null;
+  const takenOver = decision.error === "taken_over";
   const working = decision.outcome === "working";
   const failed = decision.outcome === "failed";
   const totals = chatTotals([decision]);
@@ -128,7 +147,7 @@ function Steps({
       <ol className="mt-3">
         <Step title="What they wrote">
           <p className="whitespace-pre-wrap">
-            {nudge?.wrote ??
+            {byTeam?.wrote ??
               (read.map(({ text }) => text).join("\n") || "Nothing new")}
           </p>
         </Step>
@@ -136,22 +155,27 @@ function Steps({
           <p className={cn(working && "text-grey")}>
             {working
               ? "Reading it now…"
-              : nudge
-                ? nudge.understood
-                : decision.error === "declined"
-                  ? "It wouldn't answer this."
-                  : understoodInWords(decision.understood)}
+              : byTeam
+                ? byTeam.understood
+                : takenOver && !decision.understood
+                  ? "It hadn't finished reading."
+                  : decision.error === "declined"
+                    ? "It wouldn't answer this."
+                    : understoodInWords(decision.understood)}
           </p>
         </Step>
         {working ? null : (
           <Step title="What the bot did" plum>
-            {failed ? (
+            {failed && !takenOver ? (
               <p className="text-red">
                 Nothing. The reply failed: {problemMessage(decision.error)}
               </p>
             ) : (
               <ul className="flex flex-col items-start gap-1.5">
-                {(nudge?.did ?? doneInWords(decision.done)).map((line) => (
+                {(
+                  byTeam?.did ??
+                  (takenOver ? droppedInWords : doneInWords)(decision.done)
+                ).map((line) => (
                   <li
                     key={line}
                     className="rounded-control bg-plum-tint px-2 py-0.5 font-semibold text-plum"

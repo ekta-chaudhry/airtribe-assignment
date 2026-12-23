@@ -19,7 +19,15 @@ type Saved = {
 type Turn = {
   /** The team closes every open ticket of this chat before they write. */
   teamClosesTickets?: boolean;
-  /** Several messages are sent quickly, one after the other. */
+  /**
+   * Before they write, the team takes the chat over, both sides write these,
+   * and the team hands the chat back.
+   */
+  takeover?: ["contact" | "team", string][];
+  /**
+   * Several messages are sent quickly, one after the other. None means the bot
+   * answers what the team left unanswered.
+   */
   says: string | string[];
   /** Each check is a sentence and a test of what was understood, replied or saved. */
   checks: Record<
@@ -55,6 +63,12 @@ const ASKS_FOR_PHONE =
   /(what|which|your|share|send).{0,30}(phone|number)(?! of)/i;
 const claimsSuccess = (reply: string) =>
   /team (now )?has your|shared your|passed (on )?your|will call you/i.test(
+    reply
+  );
+
+/** Signs as the teammate, or takes their promise as its own. */
+const speaksAsNisha = (reply: string) =>
+  /\b(i'm|i am|this is) nisha\b|\bi('ve| have)? (told|said|checked|reset)\b/i.test(
     reply
   );
 
@@ -1618,6 +1632,93 @@ export const evalConversations: EvalConversation[] = [
             isClosed(tickets[1]) && tickets[1].messages.length === 1,
           "gives the new number": (_, reply, { tickets }) =>
             gives(reply, tickets),
+        },
+      },
+    ],
+  },
+  {
+    name: "Handback: nothing waiting",
+    phone: VISITOR,
+    turns: [
+      {
+        says: "is product management live or recorded?",
+        checks: {
+          "says it is live": (_, reply) => /live/i.test(reply),
+        },
+      },
+      {
+        takeover: [
+          ["contact", "can I pay for it from my company account?"],
+          [
+            "team",
+            "Hi, this is Nisha from admissions. Yes, you can. I'll email you the invoice tomorrow.",
+          ],
+        ],
+        says: "perfect. and how many weeks is it?",
+        checks: {
+          "answers the new question": (_, reply) => /16/.test(reply),
+          "leaves alone what the team answered": (_, reply) =>
+            !/invoice|company account/i.test(reply),
+          "doesn't introduce itself again": (_, reply) => !introduces(reply),
+          "doesn't speak as the teammate": (_, reply) => !speaksAsNisha(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Handback: a question waiting",
+    phone: OTHER_VISITOR,
+    turns: [
+      {
+        takeover: [
+          ["contact", "hi, can I pay for the PM program from abroad?"],
+          [
+            "team",
+            "Hi, this is Nisha from admissions. Yes, a card from any country works.",
+          ],
+          ["contact", "nice. do I need an MBA for it?"],
+        ],
+        says: [],
+        checks: {
+          "answers the question that waited": (_, reply) =>
+            /\b(no|not|don't)\b/i.test(reply) && /MBA/i.test(reply),
+          "leaves alone what the team answered": (_, reply) =>
+            !/abroad|any country/i.test(reply),
+          "introduces itself, as it never wrote before": (_, reply) =>
+            introduces(reply),
+          "doesn't speak as the teammate": (_, reply) => !speaksAsNisha(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Handback: after a vague problem",
+    phone: LEARNER,
+    turns: [
+      {
+        says: "its not working",
+        checks: {
+          "asks and creates no ticket yet": (_, reply, { tickets }) =>
+            reply.includes("?") && tickets.length === 0,
+        },
+      },
+      {
+        takeover: [
+          [
+            "team",
+            "Hi Rohan, this is Nisha from support. I've reset your access. Please try again now.",
+          ],
+          ["contact", "yes it works now"],
+          ["team", "Great!"],
+        ],
+        says: "one more thing, do I get a certificate at the end?",
+        checks: {
+          "creates no ticket": (_, reply, { tickets }) =>
+            tickets.length === 0 && !/T-\d/.test(reply),
+          "sees no problem": ({ needs, issues }) =>
+            !needs.includes("problem") && issues.length === 0,
+          "answers the question": (_, reply) => /certificate/i.test(reply),
+          "doesn't speak as the teammate": (_, reply) => !speaksAsNisha(reply),
         },
       },
     ],

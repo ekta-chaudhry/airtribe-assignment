@@ -53,6 +53,16 @@ export const PROBLEMS = {
     403,
     "That's the number of the person in the sample chat. Use another number.",
   ],
+  takeover_invalid: [400, "Say whether the team has the chat."],
+  with_bot: [
+    409,
+    "The bot has this chat again, so this wasn't sent. Take over to send it.",
+  ],
+  // Saved on the reply that was dropped, never the answer to a request.
+  taken_over: [
+    409,
+    "The team took over this chat, so the bot's reply wasn't sent.",
+  ],
   nudge_invalid: [400, `Write a message of up to ${NUDGE_LIMIT} characters.`],
   contact_not_found: [404, "This person doesn't exist."],
   nudge_blocked: [409, "This person can't be nudged."],

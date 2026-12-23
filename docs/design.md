@@ -12,13 +12,20 @@ The chat is the product. Beside it, the app shows what the team gets and how eac
 
 **Chats** opens on a finished sample chat, in three parts:
 
-- **Left:** New chat, then every chat, the one with the latest message first, with its name or phone number, "Lead" or ticket numbers, and the last message. Each person has one chat (ADR 0006).
-- **Middle:** who it is, the messages, the message box. The visitor is on the right in near-black, the bot on the left in grey, each with a small pointer on the last bubble of a run. Each bubble has its time in India at the bottom right ("2:45 pm"), and a centred chip ("Today", "Yesterday", "Mon, 15 Dec") starts each day. Answer buttons sit under the bot's message. The sample has "Start your own chat".
+- **Left:** New chat, then every chat, the one with the latest message first, with its name or phone number, "Lead" or ticket numbers, and the last message. A chat the team has shows "Team" in white on near-black, because someone may be waiting there. Each person has one chat (ADR 0006).
+- **Middle:** who it is, the messages, the message box. The visitor is on the right in near-black, the bot on the left in grey, each with a small pointer on the last bubble of a run. Each bubble has its time in India at the bottom right ("2:45 pm"), and a centred chip ("Today", "Yesterday", "Mon, 15 Dec") starts each day. Answer buttons sit under the bot's message. The sample has "Start your own chat"; every other chat has Take over in the same place.
 - **Right:** "What the team gets" (the lead or ticket, with "Not given yet" for what is missing, and "Closed 17 Dec" or "Reopened" beside a ticket's category), then "How this reply was made" for the chosen reply: What they wrote, What the bot understood, What the bot did, time and cost, and the LLM calls with their Prompt and Answer. The whole chat's cost and calls stay at the bottom.
 
 Choosing a bot message shows how that reply was made.
 
 The sample chat is read-only, so everyone sees the same example. In place of the message box it says "This is a finished example. Start your own chat to try the bot.", with a "Start your own chat" button. It looks the same with or without a key.
+
+**Taking over a chat** (ADR 0007). Take over turns into Hand back, and a grey bar under the name says "The team has this chat. The bot stays quiet.", then "They are waiting. The bot takes the chat back in 9:41." or "Nobody is waiting for an answer." The bar is grey because plum is only for what the bot did.
+
+- One page can write for both sides, so "Write as" above the message box switches between The team and the person. It starts on The team, for whoever takes the chat over or opens one the team has. The switch is there only while the team has the chat, and neither side needs a key then.
+- Team messages look like the bot's, as both are our side of the chat, with "The team" above the first of a run. How this reply was made says the team answered, with no LLM call.
+- If the bot gets the chat back while someone is still writing as the team, their text and the switch stay, and a notice says "The bot has this chat again, so this wasn't sent. Take over to send it." A text for the team can never go out as the person's.
+- An open chat looks for news every 3 seconds while the team has it and every 10 otherwise, only while its tab is visible.
 
 **Cards in the chat** are for the visitor, so they never use the team's words:
 
@@ -41,7 +48,7 @@ The sample chat is read-only, so everyone sees the same example. In place of the
 - A lead whose person later asked not to be called shows "Asked not to be called" in place of the phone number. Someone unfinished who asks not to be called leaves Unfinished, because the bot drops the program they wanted.
 - A ticket from a number we don't know says "Enrollment not found", and below it what they say they used.
 - Close and Reopen change the ticket at once, with no LLM call, and send the person nothing. Closed tickets sit in their own group, newest closed first, with "Closed 17 Dec" on the second line. An open ticket that was closed before shows "Reopened" under its number. When every ticket is closed, the page says "No open tickets. The closed ones are below."
-- Unfinished and Asked about a program rows have a Nudge button. It opens a box with the default message, which can be changed, and sending opens their chat with the nudge in it. Someone who can't be nudged keeps the button, which says why: "Enrolled learner", "Asked not to be called", "Said no to a nudge", "Nudge not answered yet", "Already a lead for this program". Asked about a program leaves out learners, the sample person, anyone unfinished and anyone with a lead for that program.
+- Unfinished and Asked about a program rows have a Nudge button. It opens a box with the default message, which can be changed, and sending opens their chat with the nudge in it. Someone who can't be nudged keeps the button, which says why: "Enrolled learner", "Asked not to be called", "Said no to a nudge", "Nudge not answered yet", "The team has this chat", "Already a lead for this program". Asked about a program leaves out learners, the sample person, anyone unfinished and anyone with a lead for that program.
 - In the chat, each nudge has "Nudge from the team" above it, and How this reply was made says the team wrote it, with no LLM call.
 
 **On a phone** (under 800 px) one part shows at a time: the chat, with a back arrow to the list, and a bar under the name ("Lead ready: Meera Iyer", "2 of 6 details") that opens the right-hand part. In lists, the group sits above its rows and the details stack.
@@ -56,6 +63,7 @@ The sample chat is read-only, so everyone sees the same example. In place of the
 | Reply failed           | The bot says "Sorry, I couldn't reply just now." in a red outline. Under it, the reason and Ask again. No second notice                                                                                                                                    |
 | Key out of credit      | Notice above the message box, Use another key, Ask again                                                                                                                                                                                                   |
 | Message not sent       | The text stays in the box, with a notice and Try again                                                                                                                                                                                                     |
+| Taken over mid-reply   | The dots stop. How this reply was made says "Sent no reply: the team took over"                                                                                                                                                                            |
 | Lead or ticket created | The card slides in, and new details are tinted for two seconds on the right                                                                                                                                                                                |
 | No leads, no tickets   | "No leads yet. When someone gives all six details, they show up here, ready to call." / "No tickets yet. When a learner reports a problem, the bot creates a ticket and it shows up here." New chat                                                        |
 
@@ -89,6 +97,8 @@ Checked against WCAG 2.1 AA on every screen at 1280, 390 and 320 px with axe, pl
 - **List rows:** the link is the name or the problem, stretched over the row. Phone and email links sit above it.
 - "Skip to the messages" comes first on Chats, because the chat list is long.
 - The messages are a log that announces new ones; "The bot is typing" is a status; a failed reply is an alert. Only add a message to the log, never redraw it.
+- The takeover bar's first line is a status, so taking over and handing back are read out. The time left is a timer, which isn't read out every second.
+- "Write as" is a group of two radio buttons: Tab reaches it, the arrow keys switch it.
 - After sending, focus stays in the message box. After adding a key, it goes to the message box, or in the sample chat to "Start your own chat". After removing the key, it goes to the key box, or in the sample chat stays on "Add key".
 - The reason for a button that can't be used is linked to it only while it can't.
 - Links and small buttons are at least 24 px high. The back arrow is 40 by 44.

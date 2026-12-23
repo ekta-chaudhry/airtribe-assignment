@@ -20,6 +20,7 @@ import { cn } from "./ui/cn";
 import { ReasonButton } from "./ui/reason-button";
 import { splitReadBack, ticketTitle } from "./words";
 import { useIndiaDay } from "./use-india-day";
+import type { Sender } from "./use-sending";
 
 const STARTERS = ["Explore programs", "Report a problem"];
 
@@ -35,17 +36,23 @@ export function Messages({
   onSelect,
   onSend,
   canWrite,
+  asTeam,
   onAskAgain,
   openAt,
 }: {
   chat: ScreenChat;
-  pending: { id: string; text: string }[];
+  pending: { id: string; text: string; sender: Sender }[];
   replying: boolean;
   selected: number | null;
   onSelect: (decisionId: number) => void;
+  /** Sends one of the answers offered, as the person. */
   onSend: (text: string) => void;
+  /** They can write as the person now. */
   canWrite: boolean;
-  onAskAgain: () => void;
+  /** They write as the team now, so the person's answers aren't offered. */
+  asTeam: boolean;
+  /** Null while the bot can't be asked. */
+  onAskAgain: (() => void) | null;
   openAt: string | null;
 }) {
   const log = useRef<HTMLDivElement>(null);
@@ -56,10 +63,10 @@ export function Messages({
     ...chat.messages,
     ...pending
       .filter(({ id }) => !chat.messages.some((message) => message.id === id))
-      .map(({ id, text }) => ({
+      .map(({ id, text, sender }) => ({
         id,
         text,
-        sender: "contact" as const,
+        sender,
         choices: null,
         decisionId: null,
         conversationId: chat.id,
@@ -85,9 +92,9 @@ export function Messages({
   const categories = new Map(
     chat.tickets.map(({ number, category }) => [number, category])
   );
-  const botNumber = new Map(
+  const replyNumber = new Map(
     messages
-      .filter(({ sender }) => sender === "bot")
+      .filter(({ sender }) => sender !== "contact")
       .map(({ id }, at) => [id, at + 1])
   );
 
@@ -105,7 +112,12 @@ export function Messages({
         className="min-h-0 flex-1 overflow-y-auto px-4 py-5 split:px-6"
       >
         {messages.length === 0 ? (
-          <EmptyChat name={chat.name} canWrite={canWrite} onSend={onSend} />
+          <EmptyChat
+            name={chat.name}
+            canWrite={canWrite}
+            asTeam={asTeam}
+            onSend={onSend}
+          />
         ) : null}
         <ol className="flex flex-col">
           {messages.map((message, at) => {
@@ -168,11 +180,19 @@ export function Messages({
                 ? lastDecision.error
                 : (decision?.error ?? null)
               : null;
-            const number = botNumber.get(message.id)!;
+            const number = replyNumber.get(message.id)!;
             const isSelected =
               !failed && decision !== undefined && selected === decision.id;
             const isNudge =
               message.decisionId !== null && nudgeIds.has(message.decisionId);
+            const byTeam = message.sender === "team";
+            const before = messages[at - 1];
+            // Once above a run of them, as the run is one person writing.
+            const label = isNudge
+              ? "Nudge from the team"
+              : byTeam && (day || before?.sender !== "team")
+                ? "The team"
+                : null;
             return (
               <Fragment key={message.id}>
                 {day}
@@ -183,9 +203,9 @@ export function Messages({
                     endsRun ? "mb-4" : "mb-1"
                   )}
                 >
-                  {isNudge ? (
+                  {label ? (
                     <p aria-hidden="true" className="mb-1 text-sm text-grey">
-                      Nudge from the team
+                      {label}
                     </p>
                   ) : null}
                   <div
@@ -204,7 +224,9 @@ export function Messages({
                     <span className="sr-only">
                       {isNudge
                         ? "The team wrote, as a nudge: "
-                        : "The bot wrote: "}
+                        : byTeam
+                          ? "The team wrote: "
+                          : "The bot wrote: "}
                     </span>
                     <BotText
                       text={message.text}
@@ -236,7 +258,7 @@ export function Messages({
                           {problemMessage(reason)}
                         </p>
                       ) : null}
-                      {isLast && canWrite && !replying ? (
+                      {isLast && onAskAgain && !replying ? (
                         <Button
                           variant="outline"
                           size="small"
@@ -467,12 +489,22 @@ function TicketCard({
 function EmptyChat({
   name,
   canWrite,
+  asTeam,
   onSend,
 }: {
   name: string | null;
   canWrite: boolean;
+  asTeam: boolean;
   onSend: (text: string) => void;
 }) {
+  if (asTeam) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+        <h2 className="text-[22px] font-bold">No messages yet</h2>
+        <p className="text-grey">Write to them first, as the team.</p>
+      </div>
+    );
+  }
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
       <h2 className="text-[22px] font-bold">

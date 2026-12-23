@@ -4,6 +4,7 @@ import {
   chatTotals,
   costInWords,
   doneInWords,
+  droppedInWords,
   groupLeads,
   groupTickets,
   missingInWords,
@@ -228,4 +229,24 @@ describe("groups on the Leads and Tickets pages", () => {
       ["Login", 1],
     ]);
   });
+});
+
+it("says what stays of a reply the team's takeover dropped", () => {
+  expect(droppedInWords(null)).toEqual(["Sent no reply: the team took over"]);
+  // It asked for more details too, but nobody saw that.
+  expect(
+    droppedInWords({
+      saved: ["name"],
+      tickets: [
+        { number: "T-1001", status: "created", summary: "Can't log in" },
+      ],
+      asks: ["enrolled_with"],
+      addsDetailsQuestion: true,
+    })
+  ).toEqual([
+    "Saved name",
+    "Created ticket T-1001",
+    "Sent no reply: the team took over",
+  ]);
+  expect(droppedInWords({})).toEqual(["Sent no reply: the team took over"]);
 });

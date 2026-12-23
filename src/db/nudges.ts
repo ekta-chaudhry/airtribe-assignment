@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from ".";
-import { chatOf } from "./conversations";
 import { lastProgramId } from "./leads";
 import {
   contacts,
@@ -11,6 +10,7 @@ import {
   messages,
   programs,
 } from "./schema";
+import { lockChat, teamHasIt } from "./takeover";
 
 type Db = ReturnType<typeof getDb>;
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -27,6 +27,7 @@ export const NUDGE_BLOCKED = {
   enrolled: "Enrolled learner",
   opted_out: "Asked not to be called",
   said_no: "Said no to a nudge",
+  with_team: "The team has this chat",
   unanswered: "Nudge not answered yet",
   no_program: "Hasn't asked about a program",
   lead_exists: "Already a lead for this program",
@@ -72,15 +73,16 @@ export async function nudgesFor(targets: NudgeTarget[]) {
  */
 export async function sendNudge(target: NudgeTarget, text: string) {
   return getDb().transaction(async (tx) => {
-    // Two nudges sent at once wait here for each other, so only one is sent.
-    await tx
-      .select({ id: contacts.id })
-      .from(contacts)
-      .where(eq(contacts.id, target.contactId))
-      .for("update");
+    const [chat] = await tx
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(eq(conversations.contactId, target.contactId));
+    // Two nudges sent at once wait here for each other, so only one is sent,
+    // and nobody can take the chat over in between.
+    if (chat) await lockChat(tx, chat.id);
     const [found] = await check(tx, [target]);
     if (!found?.ok) return found;
-    const conversationId = await chatOf(tx, target.contactId);
+    const conversationId = chat.id;
     // The chat is now about the program the team wrote about.
     await tx
       .update(conversations)
@@ -131,6 +133,7 @@ async function check(db: Db | Transaction, targets: NudgeTarget[]) {
         latestProgramId: lastProgramId,
         lastProgramId: conversations.lastProgramId,
         programId: conversations.programId,
+        withTeam: teamHasIt,
       })
       .from(conversations)
       .where(inArray(conversations.contactId, ids)),
@@ -147,10 +150,11 @@ async function check(db: Db | Transaction, targets: NudgeTarget[]) {
     if (person.enrolledProgramId !== null) return blocked("enrolled");
     if (person.optedOutAt) return blocked("opted_out");
     if (person.nudgeDeclinedAt) return blocked("said_no");
+    const chat = chats.find((row) => row.contactId === contactId);
+    if (chat?.withTeam) return blocked("with_team");
     if (waiting.some((row) => row.contactId === contactId)) {
       return blocked("unanswered");
     }
-    const chat = chats.find((row) => row.contactId === contactId);
     const wanted = chosen ?? chat?.latestProgramId;
     const wasMentioned =
       chat !== undefined &&

@@ -10,6 +10,7 @@ import {
 import { listAskedAboutProgram, listUnfinished } from "@/db/leads";
 import { nudgeFor, nudgesFor } from "@/db/nudges";
 import { contacts, programs } from "@/db/schema";
+import { handBack, takeOver } from "@/db/takeover";
 import { fakeLlm, replyTo, say, seedProgram } from "./helpers";
 
 async function startConversation(phone: string) {
@@ -121,6 +122,22 @@ describe("who can be nudged", () => {
       ok: false,
       reason: "opted_out",
     });
+  });
+
+  it("not while the team has their chat, but again once the bot does", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const { conversationId } = await startConversation("98765 43210");
+    await takeOver(conversationId);
+    expect(await nudgeFor(contactId)).toEqual({
+      ok: false,
+      reason: "with_team",
+    });
+    const refused = await send({ contactId, text: "Hello again!" });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error.message).toBe("The team has this chat");
+
+    await handBack(conversationId);
+    expect(await nudgeFor(contactId)).toMatchObject({ ok: true });
   });
 
   it("not someone who is already a lead for that program", async () => {

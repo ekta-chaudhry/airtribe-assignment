@@ -9,9 +9,11 @@ import { MESSAGE_BOX_ID } from "./ids";
 import { Icon } from "./icons";
 import { Messages } from "./messages";
 import { ReplyPanel, WholeChat } from "./reply-panel";
+import { TakeoverBar, TakeoverButton, useTakeover } from "./takeover";
 import { TeamPanel, teamHeadline } from "./team-panel";
 import { cn } from "./ui/cn";
-import { useSending } from "./use-sending";
+import { useLatest } from "./use-latest";
+import { useSending, type Sender } from "./use-sending";
 
 /** Under 800 px, one part shows at a time. */
 type View = "list" | "chat" | "panel";
@@ -46,25 +48,58 @@ export function ChatScreen({
   const [chosen, setChosen] = useState<number | null>(openedDecision);
   // The newest reply, unless they chose another one.
   const selected = chosen ?? chat.decisions.at(-1)?.id ?? null;
-  const hasUnanswered = chat.messages.some(
-    ({ sender, decisionId }) => sender === "contact" && !decisionId
-  );
+  const waitingId =
+    chat.messages.findLast(
+      ({ sender, decisionId }) => sender === "contact" && !decisionId
+    )?.id ?? null;
+  const canAsk = hasKey && !chat.isSample && !chat.withTeam;
   const sending = useSending({
     conversationId: chat.id,
-    canReply: hasKey && !chat.isSample,
-    hasUnanswered,
+    canReply: canAsk,
+    waitingId,
   });
-  const canWrite = hasKey && !chat.isSample && !sending.saving;
+  const takeover = useTakeover(chat.id);
+  useLatest({
+    conversationId: chat.id,
+    version: chat.version,
+    withTeam: chat.withTeam,
+    secondsLeft: chat.secondsLeft,
+    isSample: chat.isSample,
+  });
+
+  // Whoever opens a chat the team has most likely came to answer in it.
+  const [sender, setSender] = useState<Sender>(
+    chat.withTeam ? "team" : "contact"
+  );
+  // Once the bot has the chat, the box is the person's again. A text written
+  // for the team stays the team's until it is sent or cleared, so it can't go
+  // out as the person's. Right after a click on Take over, `chat` is still the
+  // one from before it.
+  const botHasIt = !chat.withTeam && !takeover.changing;
+  if (botHasIt && sender === "team" && !text.trim()) setSender("contact");
+  const canWrite =
+    (hasKey || chat.withTeam) &&
+    sender === "contact" &&
+    !chat.isSample &&
+    !sending.saving;
+  const replying = sending.replying && !chat.withTeam;
+
+  async function changeTakeover(takenOver: boolean) {
+    if (!(await takeover.change(takenOver))) return;
+    sending.clearNotice();
+    // A text already in the box stays with whoever it was written for.
+    if (takenOver && !text.trim()) setSender("team");
+  }
 
   function choose(decisionId: number) {
     setChosen(decisionId);
     if (isNarrow()) setView("panel");
   }
 
-  /** Brings a reply's bot message into view, up or down the chat. */
+  /** Brings the message of a reply into view, up or down the chat. */
   function showInChat(decisionId: number | null) {
     const message = chat.messages
-      .filter((m) => m.sender === "bot" && m.decisionId === decisionId)
+      .filter((m) => m.sender !== "contact" && m.decisionId === decisionId)
       .at(-1);
     const target = message && document.getElementById(`message-${message.id}`);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -91,7 +126,7 @@ export function ChatScreen({
     // In the box until it is saved, so a failed one can be sent again.
     setText(message);
     sending.edited();
-    if (await sending.send(message)) setText("");
+    if (await sending.send(message, "contact")) setText("");
     document.getElementById(MESSAGE_BOX_ID)?.focus();
   }
 
@@ -142,8 +177,20 @@ export function ChatScreen({
             >
               Start your own chat
             </Link>
-          ) : null}
+          ) : (
+            <TakeoverButton
+              withTeam={chat.withTeam}
+              changing={takeover.changing}
+              onChange={(takenOver) => void changeTakeover(takenOver)}
+            />
+          )}
         </div>
+        <TakeoverBar
+          withTeam={chat.withTeam}
+          secondsLeft={chat.secondsLeft}
+          version={chat.version}
+          error={takeover.error}
+        />
         <button
           type="button"
           onClick={() => setView("panel")}
@@ -155,12 +202,15 @@ export function ChatScreen({
         <Messages
           chat={chat}
           pending={sending.sent}
-          replying={sending.replying}
+          replying={replying}
           selected={selected}
           onSelect={choose}
           onSend={(message) => void sendNow(message)}
           canWrite={canWrite}
-          onAskAgain={() => void sending.askForReply()}
+          asTeam={sender === "team"}
+          onAskAgain={
+            canAsk && !sending.saving ? () => void sending.askForReply() : null
+          }
           openAt={openAt}
         />
         <Composer
@@ -170,6 +220,16 @@ export function ChatScreen({
           hasKey={hasKey}
           isSample={chat.isSample}
           focusKey={focusKey}
+          who={chat.name}
+          withTeam={chat.withTeam}
+          botHasIt={botHasIt}
+          sender={sender}
+          setSender={(next) => {
+            setSender(next);
+            // From someone else, so it is another message.
+            sending.edited();
+          }}
+          onTakeOver={() => void changeTakeover(true)}
         />
       </main>
 

@@ -33,7 +33,7 @@ const printer: AskLlm = {
 };
 
 /** The buttons the screen offered under a bot reply come third. */
-type Line = ["contact" | "bot", string, string[]?];
+type Line = ["contact" | "bot" | "team", string, string[]?];
 
 function situation(
   chat: Line[],
@@ -481,6 +481,57 @@ const cases: {
         ],
       },
     },
+  },
+  {
+    name: "Handed back by the team, then a new question",
+    situation: situation(
+      [
+        ["contact", "is product management live or recorded?"],
+        [
+          "bot",
+          "Hi! I'm the program assistant. It's live, on Saturdays and Sundays, and there are recordings too.",
+        ],
+        ["contact", "can I pay for it from my company account?"],
+        [
+          "team",
+          "Hi, this is Nisha from admissions. Yes, you can. I'll email you the invoice tomorrow.",
+        ],
+        ["contact", "perfect. and how many weeks is it?"],
+      ],
+      { lastProgramId: productManagement.id, isFirstReply: false }
+    ),
+  },
+  {
+    name: "Handed back by the team with a question waiting, the bot never wrote",
+    situation: situation(
+      [
+        ["contact", "hi, can I pay for the PM program from abroad?"],
+        [
+          "team",
+          "Hi, this is Nisha from admissions. Yes, a card from any country works.",
+        ],
+        ["contact", "nice. do I need an MBA for it?"],
+      ],
+      { isFirstReply: true }
+    ),
+  },
+  {
+    name: "Handed back by the team after a vague problem they sorted out",
+    situation: situation(
+      [
+        ["contact", "its not working"],
+        ["bot", "Sorry about that! What exactly isn't working?"],
+        [
+          "team",
+          "Hi Rohan, this is Nisha from support. I've reset your access. Please try again now.",
+        ],
+        ["contact", "yes it works now"],
+        ["team", "Great!"],
+        ["contact", "one more thing, do I get a certificate at the end?"],
+      ],
+      { asked: ["vague_issue"], isFirstReply: false },
+      rohan
+    ),
   },
 ];
 

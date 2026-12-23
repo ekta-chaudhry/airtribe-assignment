@@ -16,6 +16,7 @@ Built with Next.js, TypeScript, PostgreSQL (Drizzle) and OpenRouter. The demo is
 - **Try the ready-made cases.** **Try a case** has chats such as a failed payment from someone who isn't enrolled, two needs in one message, two missing recordings, Hinglish, a person who won't share their email, and an attempt to break the rules.
 - **Leads.** Ready-to-call leads are grouped by the call time picked. Unfinished visitors show what is missing. Visitors who only asked about a program can be **nudged**: the team sends them a first message about it. Someone who says no or "stop" is never nudged again.
 - **Tickets.** Tickets are grouped by category. **Close** a ticket, then write to the bot as that person with a new fact about it: the ticket opens again and shows "Reopened".
+- **Take over a chat.** Choose **Take over** in any chat but the sample and the bot goes quiet. **Write as** switches between the team and the person, so you can play both sides, without a key. The person's messages start a 10-minute countdown, and an answer from the team stops it. **Hand back**, or let the time run out, and the bot answers what is still waiting.
 - **The panel beside the chat.** **What the team gets** shows the lead or ticket. **How this reply was made** shows what the person wrote, what the bot understood and what it did, then each LLM call with its model, tokens, cost, time, and its exact prompt and answer. The whole chat's cost is at the bottom.
 
 ## How it works
@@ -31,18 +32,20 @@ Built with Next.js, TypeScript, PostgreSQL (Drizzle) and OpenRouter. The demo is
 
 **Limits, from the code:**
 
-| Limit | Value |
-| --- | --- |
-| LLM calls per reply | 3 at most: `understand`, `write_reply` and one retry shared between them |
-| Time per call | 10 seconds |
-| Time per reply | 25 seconds, all calls included |
-| Output tokens per call | 600 |
-| Characters per message | 2,000 |
-| Messages of history the bot reads | the last 20 |
+| Limit                             | Value                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| LLM calls per reply               | 3 at most: `understand`, `write_reply` and one retry shared between them |
+| Time per call                     | 10 seconds                                                               |
+| Time per reply                    | 25 seconds, all calls included                                           |
+| Output tokens per call            | 600                                                                      |
+| Characters per message            | 2,000                                                                    |
+| Messages of history the bot reads | the last 20                                                              |
 
 If a call fails twice, nothing is half-saved. The person gets a fixed sentence asking them to send the message again, or saying what was saved. A wrong key, or one that is out of credit, is not retried, and the page asks the person to check it.
 
 **One chat per person**, like WhatsApp. A known phone number continues its chat, and a nudge is a message in it ([ADR 0006](docs/adr/0006-one-conversation-per-contact.md)).
+
+**The team can take a chat over.** While it has the chat, the server refuses every bot reply, whichever tab asks, and makes no LLM call. A bot reply still being written is dropped. After a handback, or when a message has waited 10 minutes, the bot answers only what the team left unanswered, and it knows which messages a teammate wrote ([ADR 0007](docs/adr/0007-the-team-takes-a-chat-over-and-a-timer-gives-it-back.md)).
 
 **The decision log** keeps one row per reply (what was understood, what was done, any error) and one row per LLM call: its purpose, attempt, model, tokens, cost, time, and its exact prompt and answer. Retries and failed calls are logged too. The panel beside the chat shows this log.
 
@@ -56,6 +59,7 @@ Each choice has its reasons and the options we turned down in [`docs/adr/`](docs
 - **One reply at a time, with an expiring busy mark** ([0004](docs/adr/0004-one-reply-at-a-time-with-an-expiring-busy-mark.md)). A burst of messages gets one reply, and a crashed server can't block a chat for good.
 - **The reviewer's key stays in an encrypted, HttpOnly cookie** ([0005](docs/adr/0005-openrouter-key-in-an-encrypted-cookie.md)). It is checked with OpenRouter when entered, and never saved or logged.
 - **One conversation per contact** ([0006](docs/adr/0006-one-conversation-per-contact.md)).
+- **The team takes a chat over, and a timer gives it back** ([0007](docs/adr/0007-the-team-takes-a-chat-over-and-a-timer-gives-it-back.md)). Nobody is left without an answer because a teammate forgot to hand back.
 
 The screens and the reasons behind them are in [`docs/design.md`](docs/design.md). The words we use (lead, ticket, nudge, decision log and more) are defined in [`GLOSSARY.md`](GLOSSARY.md). What we checked about OpenRouter and hosting before designing is in [`docs/research/`](docs/research/).
 
@@ -68,12 +72,13 @@ From the last full eval run:
 - **About $0.0005 per conversation** on average ($0.00048).
 - **About $0.0012 for a full lead conversation** ($0.00116). The spec's target was under $0.003.
 - An `understand` call reads about 4,200 input tokens. Letting the team close tickets added about 115 more, about $0.00001 per message.
+- Taking a chat over costs nothing. After a handback, the notes about what a teammate wrote add about 100 input tokens. Other chats get the same prompt as before.
 
 Three things keep it there. Most replies need one call, a second call runs only when something happened, and the history is capped at 20 messages. The hard limits above also cap any single reply at 3 calls of at most 600 output tokens each.
 
 ## Evals
 
-The evals are 59 scripted conversations, run with the real LLM through the same entry function as the app. Each turn has checks on what the bot understood, what it replied and what it saved. Some of the cases: two needs in one message, two different missing recordings, an email corrected after the lead exists, a quick burst of messages, Hinglish, a refused detail, a failed payment from someone who isn't enrolled, an attempt to make the bot break its rules, nudges, and closed tickets.
+The evals are 62 scripted conversations, run with the real LLM through the same entry function as the app. Each turn has checks on what the bot understood, what it replied and what it saved. Some of the cases: two needs in one message, two different missing recordings, an email corrected after the lead exists, a quick burst of messages, Hinglish, a refused detail, a failed payment from someone who isn't enrolled, an attempt to make the bot break its rules, nudges, closed tickets, and chats the team hands back.
 
 ```bash
 npm run evals -- --limit 0.10                    # every conversation, stop at $0.10
@@ -88,6 +93,7 @@ npm run evals -- --limit 0.02 "hinglish" "burst"  # only the ones whose names ma
 
 - The last full run, of 56 conversations, passed **252 of 258 checks**.
 - The 3 closed-ticket conversations were added later and run once. One check still fails there.
+- The 3 handback conversations were added last and run once. All 14 checks passed, at $0.00045 per conversation.
 
 Checks that still fail:
 
@@ -150,17 +156,22 @@ npm run lint
 
 - Two rules live only in the prompt, so the model can break them: explaining a refused detail only once, and saying which batch a fact is from only once. The eval that checks the first one still fails.
 - The fixed sentences used when the LLM fails are in English only.
-- There is no login and no rate limit. The Leads and Tickets pages, nudges and closing tickets are open to anyone with the link.
+- There is no login and no rate limit. The Leads and Tickets pages, nudges, closing tickets and taking a chat over are open to anyone with the link.
 - A nudge is sent exactly as the team writes it, with no check. Its program comes from the record, not the text.
 - Each person has one chat, so what the bot asks only once is asked once ever. A learner who comes back later with a new, vague problem gets a ticket with no question about it, and the bot offers a call at most twice.
 - When the bot can't tell a new problem from an old one, the message goes onto the old ticket. If that ticket was closed, this reopens it.
 - After a person says a closed ticket's problem is fixed, the team's panel can still say "Has a problem". The ticket stays closed.
-- Asking for a person gets "can't connect you to a person here", with no next step to offer.
+- Asking for a person gets "can't connect you to a person here", also when the team could take over, and nobody on the team is told. The person isn't told when a teammate joins, apart from "The team" above their messages.
+- What someone tells the team during a takeover isn't saved as details, a lead or a ticket, so the bot may ask for it again.
+- When the 10 minutes run out, the bot answers only once a page with a key has that chat open.
+- A chat left open in a visible tab keeps asking the server for news, so the free database never sleeps and uses up its monthly hours.
 - The program dates in the seed data and the recorded sample chat were true when written, and they go stale.
 - The evals have been run on `openai/gpt-6-luna` only. The other models the spec meant to compare haven't been tried.
 
 ## Next steps
 
+- Save the details, leads and tickets that come up while the team has a chat.
+- Tell the team when someone asks for a person.
 - Tell the person when their ticket is closed. Closing sends them nothing today, by choice.
 - A login for the team's pages and a rate limit on the bot.
 - The cuts above, starting with the email typo check.
