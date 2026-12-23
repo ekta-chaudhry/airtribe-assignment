@@ -16,7 +16,7 @@ import {
   ticketMessages,
   tickets,
 } from "./schema";
-import { endLateTakeover } from "./takeover";
+import { control, endLateTakeover, teamHasIt } from "./takeover";
 
 type Db = ReturnType<typeof getDb>;
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -180,6 +180,7 @@ export async function readConversation(id: number) {
           isSample: contacts.isSample,
           enrolledProgram: programs.name,
           cohort: contacts.cohort,
+          ...control,
         })
         .from(conversations)
         .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -209,6 +210,7 @@ export async function readConversation(id: number) {
         .orderBy(asc(tickets.id)),
     ]);
   if (!conversation) return null;
+  const { botTakesOverAt, ...chat } = conversation;
   const [leadRows, words] = await Promise.all([
     db
       .select({
@@ -229,7 +231,8 @@ export async function readConversation(id: number) {
       .orderBy(asc(messages.position)),
   ]);
   return {
-    ...conversation,
+    ...chat,
+    version: versionOf(messageRows.length, chat.withTeam, botTakesOverAt),
     leads: leadRows,
     tickets: ticketRows.map((ticket) => ({
       ...ticket,
@@ -243,6 +246,34 @@ export async function readConversation(id: number) {
       ...decision,
       calls: callRows.filter((call) => call.decisionId === decision.id),
     })),
+  };
+}
+
+/** Changes with every message and every change of who has the chat. */
+const versionOf = (
+  messageCount: number,
+  withTeam: boolean,
+  botTakesOverAt: string | null
+) => [messageCount, withTeam ? "team" : "bot", botTakesOverAt ?? ""].join("|");
+
+/** What an open page asks every few seconds: whether the chat it shows is out of date. */
+export async function latestInConversation(id: number) {
+  const [found] = await getDb()
+    .select({
+      ...control,
+      messageCount:
+        sql<number>`(select count(*) from ${messages} as every where every.conversation_id = ${id})`.mapWith(
+          Number
+        ),
+    })
+    .from(conversations)
+    .where(eq(conversations.id, id));
+  if (!found) return null;
+  const { messageCount, botTakesOverAt, withTeam, secondsLeft } = found;
+  return {
+    version: versionOf(messageCount, withTeam, botTakesOverAt),
+    withTeam,
+    secondsLeft,
   };
 }
 
@@ -288,6 +319,7 @@ export async function listConversations() {
       lastMessage: sql<string | null>`(${lastMessage})`,
       hasLead: sql<boolean>`exists (${leadHere})`,
       ticketIds: sql<string[]>`(${ticketIds})`,
+      withTeam: teamHasIt,
     })
     .from(conversations)
     .innerJoin(contacts, eq(contacts.id, conversations.contactId))

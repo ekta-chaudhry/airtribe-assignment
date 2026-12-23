@@ -3,12 +3,18 @@ import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as start } from "@/app/api/conversations/route";
-import { GET as read } from "@/app/api/conversations/[id]/route";
+import {
+  GET as read,
+  PATCH as change,
+} from "@/app/api/conversations/[id]/route";
+import { GET as latest } from "@/app/api/conversations/[id]/latest/route";
+import { POST as sendAsTeam } from "@/app/api/conversations/[id]/team-messages/route";
 import { POST as send } from "@/app/api/conversations/[id]/messages/route";
 import { POST as reply } from "@/app/api/conversations/[id]/reply/route";
 import { DELETE as removeKey, POST as addKey } from "@/app/api/key/route";
 import { getDb } from "@/db";
-import { nothing, seedProgram } from "./helpers";
+import { contacts } from "@/db/schema";
+import { letMinutesPass, nothing, seedProgram } from "./helpers";
 
 const KEY = "sk-or-v1-a-very-secret-key";
 
@@ -306,5 +312,118 @@ describe("chatting", () => {
       expect((await sendMessage(id, "hello")).status).toBe(404);
       expect((await read(request("GET"), inChat(id))).status).toBe(404);
     }
+  });
+});
+
+describe("taking a chat over", () => {
+  const setTakenOver = (chat: number | string, takenOver: unknown) =>
+    change(request("PATCH", { takenOver }), inChat(chat));
+  const asTeam = (chat: number | string, text: string) =>
+    sendAsTeam(request("POST", { id: randomUUID(), text }), inChat(chat));
+  const look = async (chat: number) =>
+    (await latest(request("GET"), inChat(chat))).json();
+
+  it("lets both sides write without a key, and makes no LLM call", async () => {
+    const chat = await startChat();
+    expect((await setTakenOver(chat, true)).status).toBe(200);
+    expect((await sendMessage(chat, "hello")).status).toBe(200);
+    expect((await asTeam(chat, "  Hi, I'm Nisha.  ")).status).toBe(200);
+
+    const saved = await (await read(request("GET"), inChat(chat))).json();
+    expect(saved).toMatchObject({
+      withTeam: true,
+      messages: [
+        { sender: "contact", text: "hello" },
+        { sender: "team", text: "Hi, I'm Nisha." },
+      ],
+    });
+  });
+
+  it("tells a tab with a key that the team has the chat", async () => {
+    const cookie = await cookieWithKey();
+    const chat = await startChat();
+    await sendMessage(chat, "hello");
+    await setTakenOver(chat, true);
+    vi.stubGlobal("fetch", () => {
+      throw new Error("No LLM call may be made");
+    });
+    const response = await reply(
+      request("POST", undefined, cookie),
+      inChat(chat)
+    );
+    expect(await response.json()).toEqual({ status: "with_team" });
+  });
+
+  it("refuses a team message once the bot has the chat back, and says so", async () => {
+    const chat = await startChat();
+    await setTakenOver(chat, true);
+    await setTakenOver(chat, false);
+    const response = await asTeam(chat, "Hi!");
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toMatchObject({
+      code: "with_bot",
+      message: expect.stringContaining("bot has this chat"),
+    });
+  });
+
+  it("checks a team message like any other", async () => {
+    const chat = await startChat();
+    await setTakenOver(chat, true);
+    for (const [text, code] of [
+      ["a".repeat(2001), "message_invalid"],
+      ["   ", "message_invalid"],
+      [`use ${KEY}`, "key_in_message"],
+    ]) {
+      const response = await asTeam(chat, text);
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.code).toBe(code);
+    }
+    expect((await asTeam(chat, "a".repeat(2000))).status).toBe(200);
+  });
+
+  it("refuses the sample chat, an unknown chat and an unclear request", async () => {
+    const chat = await startChat();
+    expect((await setTakenOver(chat, "yes")).status).toBe(400);
+    for (const id of [999, "abc"]) {
+      expect((await setTakenOver(id, true)).status).toBe(404);
+      expect((await asTeam(id, "Hi!")).status).toBe(404);
+      expect((await latest(request("GET"), inChat(id))).status).toBe(404);
+    }
+    await getDb().update(contacts).set({ isSample: true });
+    expect((await setTakenOver(chat, true)).status).toBe(403);
+    expect((await asTeam(chat, "Hi!")).status).toBe(403);
+  });
+
+  it("shows an open page when something changed, and how long is left", async () => {
+    const chat = await startChat();
+    const seen = [(await look(chat)).version];
+    const change = async (what: () => Promise<unknown>) => {
+      await what();
+      const { version, ...rest } = await look(chat);
+      expect(seen).not.toContain(version);
+      seen.push(version);
+      return rest;
+    };
+    // Nobody is waiting yet, so no time runs.
+    expect(await change(() => setTakenOver(chat, true))).toEqual({
+      withTeam: true,
+      secondsLeft: null,
+    });
+    const { secondsLeft } = await change(() => sendMessage(chat, "hello"));
+    expect(secondsLeft).toBeGreaterThan(595);
+    expect(secondsLeft).toBeLessThanOrEqual(600);
+    expect(await change(() => asTeam(chat, "Hi!"))).toMatchObject({
+      secondsLeft: null,
+    });
+    await change(() => sendMessage(chat, "is it live?"));
+    expect(await change(() => letMinutesPass(11))).toEqual({
+      withTeam: false,
+      secondsLeft: null,
+    });
+
+    // The page compares it with the chat it shows.
+    const saved = await (await read(request("GET"), inChat(chat))).json();
+    expect(saved.version).toBe(seen.at(-1));
+    expect((await look(chat)).version).toBe(seen.at(-1));
   });
 });

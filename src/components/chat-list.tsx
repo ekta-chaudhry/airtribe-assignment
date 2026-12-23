@@ -60,11 +60,15 @@ export function ChatList({
                     <span className="truncate text-[15px] font-semibold">
                       {chat.name ?? formatPhone(chat.phone)}
                     </span>
-                    {label ? (
-                      <span className="shrink-0 text-[13px] text-grey">
-                        {label}
-                      </span>
-                    ) : null}
+                    <span className="flex shrink-0 items-baseline gap-1.5 text-[13px] text-grey">
+                      {label}
+                      {chat.withTeam ? (
+                        <span className="rounded-full bg-ink px-2 font-semibold text-white">
+                          <span className="sr-only">With the </span>
+                          Team
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
                   <span className="block truncate text-sm text-grey">
                     {chat.lastMessage ?? "No messages yet"}

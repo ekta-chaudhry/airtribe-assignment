@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MESSAGE_LIMIT } from "@/limits";
+import { PROBLEMS } from "@/problem-messages";
 import { callApi } from "./call-api";
 import { MESSAGE_BOX_ID, KEY_INPUT_ID, SAMPLE_START_ID } from "./ids";
 import { focusKeyBox } from "./key-button";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ReasonButton } from "./ui/reason-button";
-import type { useSending } from "./use-sending";
+import { cn } from "./ui/cn";
+import type { Sender, useSending } from "./use-sending";
 
 /**
  * The message box, or the key box in its place when there is no key. The
@@ -24,6 +26,11 @@ export function Composer({
   hasKey,
   isSample,
   focusKey,
+  who,
+  withTeam,
+  sender,
+  setSender,
+  onTakeOver,
 }: {
   sending: ReturnType<typeof useSending>;
   text: string;
@@ -31,21 +38,43 @@ export function Composer({
   hasKey: boolean;
   isSample: boolean;
   focusKey: boolean;
+  /** The person's name, if we know it. */
+  who: string | null;
+  withTeam: boolean;
+  /** Who the next message is from. */
+  sender: Sender;
+  setSender: (sender: Sender) => void;
+  onTakeOver: () => void;
 }) {
+  const asTeam = sender === "team";
   if (isSample) {
     return !hasKey && focusKey ? <KeyBox autoFocus /> : <SampleEnded />;
   }
-  if (!hasKey) return <KeyBox autoFocus={focusKey} />;
+  // Only the bot needs a key. A text for the team stays in sight without one.
+  if (!hasKey && !withTeam && !asTeam) return <KeyBox autoFocus={focusKey} />;
   const { notice, replying, saving } = sending;
+  const lostTheChat = asTeam && !withTeam;
 
   async function send() {
-    if (!text.trim() || saving) return;
-    if (await sending.send(text)) setText("");
+    if (!text.trim() || saving || lostTheChat) return;
+    if (await sending.send(text, sender)) setText("");
   }
 
   return (
     <div className="border-t border-line bg-white px-4 pt-3 pb-4 split:px-6">
-      {notice ? <NoticeBar sending={sending} send={send} /> : null}
+      {notice && notice.kind !== "with_bot" ? (
+        <NoticeBar sending={sending} send={send} />
+      ) : null}
+      {lostTheChat ? (
+        <Notice message={PROBLEMS.with_bot[1]}>
+          <Button size="small" variant="outline" onClick={onTakeOver}>
+            Take over
+          </Button>
+        </Notice>
+      ) : null}
+      {withTeam || asTeam ? (
+        <WriteAs who={who} sender={sender} setSender={setSender} />
+      ) : null}
       <form
         className="flex items-end gap-2"
         onSubmit={(event) => {
@@ -54,7 +83,7 @@ export function Composer({
         }}
       >
         <label htmlFor={MESSAGE_BOX_ID} className="sr-only">
-          Message
+          {asTeam ? "Message from the team" : "Message"}
         </label>
         <textarea
           id={MESSAGE_BOX_ID}
@@ -63,7 +92,11 @@ export function Composer({
           readOnly={saving}
           value={text}
           placeholder={
-            replying ? "Keep writing, the bot reads it all" : "Write a message"
+            asTeam
+              ? "Write as the team"
+              : replying && !withTeam
+                ? "Keep writing, the bot reads it all"
+                : "Write a message"
           }
           onChange={(event) => {
             setText(event.target.value);
@@ -80,11 +113,80 @@ export function Composer({
         />
         <ReasonButton
           type="submit"
-          reason={text.trim() ? null : "Write a message first."}
+          reason={
+            lostTheChat
+              ? "Take over the chat first."
+              : text.trim()
+                ? null
+                : "Write a message first."
+          }
         >
           {saving ? "Sending…" : "Send"}
         </ReasonButton>
       </form>
+    </div>
+  );
+}
+
+const SENDERS: Sender[] = ["team", "contact"];
+
+/** While the team has the chat, one page can write for both sides. */
+function WriteAs({
+  who,
+  sender,
+  setSender,
+}: {
+  who: string | null;
+  sender: Sender;
+  setSender: (sender: Sender) => void;
+}) {
+  return (
+    <fieldset className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
+      <legend className="float-left text-grey">Write as</legend>
+      <div className="flex min-w-0 rounded-control border border-control p-0.5">
+        {SENDERS.map((value) => (
+          <label
+            key={value}
+            className={cn(
+              "flex min-h-8 min-w-0 cursor-pointer items-center rounded-[6px] px-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink",
+              value === sender
+                ? "bg-ink font-semibold text-white"
+                : "hover:bg-bubble"
+            )}
+          >
+            <input
+              type="radio"
+              name="write-as"
+              value={value}
+              checked={value === sender}
+              onChange={() => setSender(value)}
+              className="sr-only"
+            />
+            <span className="truncate">
+              {value === "team" ? "The team" : (who ?? "The visitor")}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Something to sort out before the next message, with the button for it. */
+function Notice({
+  message,
+  children,
+}: {
+  message: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="alert"
+      className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-red px-3 py-2 text-[15px] text-red"
+    >
+      <p className="min-w-0 flex-1 basis-60">{message}</p>
+      {children}
     </div>
   );
 }
@@ -107,11 +209,7 @@ function NoticeBar({
   }
 
   return (
-    <div
-      role="alert"
-      className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-red px-3 py-2 text-[15px] text-red"
-    >
-      <p className="min-w-0 flex-1 basis-60">{notice.message}</p>
+    <Notice message={notice.message}>
       {notice.kind === "not_sent" ? (
         <Button size="small" variant="outline" onClick={() => void send()}>
           Try again
@@ -132,7 +230,7 @@ function NoticeBar({
           Ask again
         </Button>
       ) : null}
-    </div>
+    </Notice>
   );
 }
 

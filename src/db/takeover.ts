@@ -56,6 +56,21 @@ export async function lockChat(tx: Transaction, conversationId: number) {
   return chat ?? null;
 }
 
+/** What a page shows about who has the chat. For a query on conversations. */
+export const control = {
+  withTeam: teamHasIt,
+  /** Until the bot takes the chat back. Empty while nobody is waiting. */
+  secondsLeft: sql<
+    number | null
+  >`case when ${teamHasIt} then ceil(extract(epoch from ${botTakesOverAt} - now())) end`.mapWith(
+    Number
+  ),
+  /** The same moment for everyone who asks, so a page can tell if it moved. */
+  botTakesOverAt: sql<
+    string | null
+  >`case when ${teamHasIt} then ${botTakesOverAt}::text end`,
+};
+
 type Refusal = "not_found" | "sample";
 
 /**

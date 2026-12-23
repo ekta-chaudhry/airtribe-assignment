@@ -4,7 +4,7 @@ type Answer<T> =
 
 /** Calls one of our endpoints. An error comes back in words for the page. */
 export async function callApi<T>(
-  method: "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: unknown
 ): Promise<Answer<T>> {

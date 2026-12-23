@@ -9,7 +9,15 @@ import {
 } from "@/db/conversations";
 import { listUnfinished } from "@/db/leads";
 import { contacts } from "@/db/schema";
-import { fakeLlm, newChat, replyTo, say, seedProgram } from "./helpers";
+import { takeOver } from "@/db/takeover";
+import {
+  fakeLlm,
+  letMinutesPass,
+  newChat,
+  replyTo,
+  say,
+  seedProgram,
+} from "./helpers";
 
 const LEARNER = "+919000000001";
 
@@ -212,4 +220,22 @@ it("gives a chat what the team gets from it: the lead, or the tickets with the p
       words: ["I can't log in"],
     }),
   ]);
+});
+
+it("shows which chats the team has", async () => {
+  const [taken, late] = [
+    await newChat("98765 43210"),
+    await newChat("98765 43211"),
+  ];
+  // One that the bot has.
+  await newChat("98765 43212");
+  await say(late, "hello");
+  await takeOver(late);
+  await letMinutesPass(11);
+  await takeOver(taken);
+
+  const withTeam = (await listConversations())
+    .filter((chat) => chat.withTeam)
+    .map(({ id }) => id);
+  expect(withTeam).toEqual([taken]);
 });
