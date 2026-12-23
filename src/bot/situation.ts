@@ -21,8 +21,8 @@ import {
   ticketMessages,
   tickets,
 } from "@/db/schema";
+import { isToRead } from "@/db/unread";
 import { DECLINED, OLD_SORRY, SORRY } from "./fixed-replies";
-import { isToRead } from "./unread";
 
 export { DECLINED, SORRY } from "./fixed-replies";
 

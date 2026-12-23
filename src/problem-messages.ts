@@ -72,6 +72,19 @@ export const PROBLEMS = {
 
 export type ProblemCode = keyof typeof PROBLEMS;
 
+/** Why reading along failed, where the words above are about a reply. */
+const READING_PROBLEMS: Partial<Record<ProblemCode, string>> = {
+  timeout: "The AI service took too long to answer.",
+  unavailable:
+    "The AI service isn't working right now and may be back in a minute.",
+  invalid_answer: "The LLM's answer didn't make sense, so nothing was saved.",
+  taken_over: "The team took the chat over meanwhile.",
+};
+
+/** The words for a problem while reading along with the team. */
+export const readingProblemMessage = (code: string | null) =>
+  READING_PROBLEMS[code as ProblemCode] ?? problemMessage(code);
+
 /** The words for a problem code, such as one saved on a failed reply. */
 export function problemMessage(code: string | null) {
   return code && code in PROBLEMS

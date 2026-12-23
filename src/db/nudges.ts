@@ -10,7 +10,7 @@ import {
   messages,
   programs,
 } from "./schema";
-import { lockChat, teamHasIt } from "./takeover";
+import { giveToTeam, lockChat, teamHasIt, writeAsTeam } from "./takeover";
 
 type Db = ReturnType<typeof getDb>;
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -69,9 +69,14 @@ export async function nudgesFor(targets: NudgeTarget[]) {
 
 /**
  * Posts the nudge in their chat, sent as written. The program comes from their
- * record, never from the text. Returns why not, if they can't be nudged.
+ * record, never from the text. Taking the chat over with it means that the team
+ * handles the answer. Returns why not, if they can't be nudged.
  */
-export async function sendNudge(target: NudgeTarget, text: string) {
+export async function sendNudge(
+  target: NudgeTarget,
+  text: string,
+  { takeOver = false } = {}
+) {
   return getDb().transaction(async (tx) => {
     const [chat] = await tx
       .select({ id: conversations.id })
@@ -88,18 +93,12 @@ export async function sendNudge(target: NudgeTarget, text: string) {
       .update(conversations)
       .set({ lastProgramId: found.program.id, nudgedAt: new Date() })
       .where(eq(conversations.id, conversationId));
-    // A bot message is answered by its decision. This one made no LLM call.
-    const [decision] = await tx
-      .insert(decisions)
-      .values({ conversationId, outcome: "replied", isNudge: true })
-      .returning({ id: decisions.id });
-    await tx.insert(messages).values({
+    if (takeOver) await giveToTeam(tx, conversationId);
+    await writeAsTeam(tx, {
       id: randomUUID(),
       conversationId,
-      sender: "bot",
       text,
-      choices: NUDGE_ANSWERS,
-      decisionId: decision.id,
+      nudge: { choices: NUDGE_ANSWERS, withTeam: takeOver },
     });
     return { ok: true as const, conversationId };
   });

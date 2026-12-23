@@ -2,6 +2,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
 import { conversations, decisions, messages } from "@/db/schema";
+import { hasToCatchUp } from "@/db/unread";
 import { isAboutTheKey, type Llm, type LlmFailure } from "@/llm";
 import { choicesFor } from "./choices";
 import { decide } from "./decide";
@@ -23,7 +24,6 @@ import {
   type Transaction,
 } from "./turn";
 import { joined, understand } from "./understand";
-import { hasToCatchUp } from "./unread";
 import { writeReply } from "./write-reply";
 
 /** How long people get to send their next quick message. */

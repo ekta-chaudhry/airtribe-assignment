@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { conversations } from "@/db/schema";
+import { hasToRead } from "@/db/unread";
 import type { Llm, LlmFailure } from "@/llm";
 import { decide } from "./decide";
 import { startDecision } from "./decision-log";
@@ -8,7 +9,6 @@ import { readAlong } from "./read-along";
 import { ASKS_NOTHING, markRead, save } from "./save";
 import { loadSituation } from "./situation";
 import { endTurn, holdTurn, takeTurnToRead } from "./turn";
-import { hasToRead } from "./unread";
 
 export type RecordResult =
   /** `more` means there is more to read, so ask again. */
