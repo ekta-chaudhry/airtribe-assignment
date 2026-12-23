@@ -88,7 +88,7 @@ export function decide(
   situation: Situation
 ): Decision {
   const { details, wantsProgram, asksWhichProgram } = understood;
-  const { person, programs, now, unanswered } = situation;
+  const { person, programs, now, newMessages } = situation;
   const { newEnrolledWith, ...tickets } = decideTickets(understood, situation);
   /** A number or email given for a ticket isn't one to contact them on. */
   const isForTicket = (written: string) => {
@@ -163,9 +163,9 @@ export function decide(
     .filter((value) => value !== null)
     .map((value) => String(value).toLowerCase());
   const completedBy =
-    unanswered.findLast(({ text }) =>
+    newMessages.findLast(({ text }) =>
       given.some((value) => text.toLowerCase().includes(value))
-    ) ?? unanswered.at(-1)!;
+    ) ?? newMessages.at(-1)!;
 
   const hasProblem =
     understood.needs.includes("problem") || understood.issues.length > 0;

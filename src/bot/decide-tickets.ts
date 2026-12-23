@@ -33,8 +33,11 @@ export function decideTickets(
   { issues, enrolledWith: given }: Understanding,
   situation: Situation
 ): TicketDecision {
-  const { person, tickets, vagueIssue: waiting, asked } = situation;
-  const messageIds = situation.unanswered.map(({ id }) => id);
+  const { person, tickets, asked } = situation;
+  const readsAlong = situation.mode === "read_along";
+  // One the bot asked about is answered to the bot, not to the team.
+  const waiting = readsAlong ? null : situation.vagueIssue;
+  const messageIds = situation.newMessages.map(({ id }) => id);
   const unchanged = (
     { id, category, summary }: (typeof tickets)[number],
     messageIds: string[]
@@ -96,6 +99,9 @@ export function decideTickets(
         unchanged(ticket, messageIds);
       if (named && saysWhatIsBroken) Object.assign(step, { category, summary });
       if (!steps.includes(step)) steps.push(step);
+    } else if (!saysWhatIsBroken && readsAlong) {
+      // Nobody asks about it here, so it waits until they say more.
+      continue;
     } else if (!saysWhatIsBroken && !asked.includes("vague_issue")) {
       vagueIssue ??= { category, summary, messageIds, enrolledWith };
     } else {

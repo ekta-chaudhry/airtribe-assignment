@@ -41,7 +41,7 @@ type Understood = Partial<Omit<Understanding, "details">> & {
   /** Only if it isn't the same as the reply. */
   next?: string | null;
   /** The rest of the draft in the first call, the whole reply in the second. */
-  reply: string;
+  reply?: string;
 };
 
 /** A filled-in form: only what matters to the test, and the draft reply. */
@@ -51,7 +51,7 @@ export function form({ details, ...understood }: Understood) {
     language: "English",
     introduction: null,
     answers: null,
-    next: understood.reply,
+    next: understood.reply ?? null,
     ...understood,
     details: { ...nothing.details, ...details },
   };

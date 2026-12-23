@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
+import { record } from "@/bot/record";
 import { getDb } from "@/db";
 import { readConversation } from "@/db/conversations";
 import { contacts, decisions, messages } from "@/db/schema";
@@ -151,6 +152,9 @@ describe("taking over while the bot is writing", () => {
   });
 });
 
+/** The LLM reads what the person told the team, and finds nothing to save. */
+const readAlong = (chat: number) => record(chat, fakeLlm({}).llm);
+
 /** A chat the team has, where the person wrote "hello" first. */
 async function takenOverChat() {
   const chat = await newChat();
@@ -217,6 +221,7 @@ describe("handing back", () => {
     await teamSays(chat, "Hi, I'm Nisha.");
     await say(chat, "is it live?");
     expect(await handBack(chat)).toBe("ok");
+    await readAlong(chat);
 
     const { llm, requests } = fakeLlm({ reply: "Yes, on weekends." });
     expect(await replyTo(chat, llm)).toEqual(replied);
@@ -249,6 +254,7 @@ describe("what the bot knows after a handback", () => {
     await teamSays(chat, "Yes, within 7 days.");
     await say(chat, "great, and is it live?");
     await handBack(chat);
+    await readAlong(chat);
 
     const { llm, requests } = fakeLlm({ reply: "Yes, on weekends." });
     await replyTo(chat, llm);
@@ -279,6 +285,7 @@ describe("what the bot knows after a handback", () => {
     await teamSays(chat, "Hi, I'm Nisha.");
     await say(chat, "is it live?");
     await handBack(chat);
+    await readAlong(chat);
     const { llm } = fakeLlm({
       introduction: "Hi, I'm the program assistant.",
       reply: "It is live.",
@@ -325,6 +332,7 @@ describe("what the bot knows after a handback", () => {
     await say(chat, "the login");
     await teamSays(chat, "Fixed it for you.");
     await handBack(chat);
+    await readAlong(chat);
     await say(chat, "thanks! how long is data analytics?");
     await replyTo(
       chat,
@@ -341,6 +349,7 @@ describe("the 10 minutes the team has to answer", () => {
   it("end with the bot taking the chat back and answering", async () => {
     const chat = await takenOverChat();
     await teamSays(chat, "Hi!");
+    await readAlong(chat);
     await say(chat, "is it live?");
     await letMinutesPass(9.9);
     expect(await botAnswers(chat)).toBe(false);

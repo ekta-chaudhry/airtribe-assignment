@@ -69,6 +69,7 @@ export function Messages({
         sender,
         choices: null,
         decisionId: null,
+        readBy: null,
         conversationId: chat.id,
         position: Number.MAX_SAFE_INTEGER,
         createdAt: new Date(),

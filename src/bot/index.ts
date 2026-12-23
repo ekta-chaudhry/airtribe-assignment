@@ -1,27 +1,29 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { conversations, decisions, llmCalls, messages } from "@/db/schema";
-import {
-  isAboutTheKey,
-  withinReplyLimits,
-  type Llm,
-  type LlmCall,
-  type LlmFailure,
-} from "@/llm";
-import { decide } from "./decide";
+import { conversations, decisions, messages } from "@/db/schema";
+import { isAboutTheKey, type Llm, type LlmFailure } from "@/llm";
 import { choicesFor } from "./choices";
-import { changesTheReply, save, type Done } from "./save";
+import { decide } from "./decide";
+import { startDecision } from "./decision-log";
+import { record } from "./record";
+import {
+  changesTheReply,
+  markRead,
+  nextQuestion,
+  save,
+  type Done,
+} from "./save";
 import { DECLINED, loadSituation, SORRY } from "./situation";
 import {
   endTurn,
-  hasTurn,
   hasUnanswered,
   holdTurn,
   takeTurn,
   type Transaction,
 } from "./turn";
 import { joined, understand } from "./understand";
+import { hasToCatchUp } from "./unread";
 import { writeReply } from "./write-reply";
 
 /** How long people get to send their next quick message. */
@@ -31,7 +33,7 @@ export type ReplyResult =
   /** `more` means messages are still unanswered, so ask again. */
   | { status: "replied"; more: boolean }
   | { status: "nothing_to_answer" }
-  /** Another reply is being made, or this one lost its turn. */
+  /** A reply or a reading is being made, or this reply lost its turn. */
   | { status: "busy" }
   /** Someone on the team took the chat over, so the bot stays quiet. */
   | { status: "with_team" }
@@ -43,40 +45,30 @@ export async function replyTo(
   llm: Llm,
   { waitMs = WAIT_MS } = {}
 ): Promise<ReplyResult> {
-  const startedAt = performance.now();
   const db = getDb();
   if (!(await hasUnanswered(db, conversationId))) {
     return { status: "nothing_to_answer" };
   }
+  const stopped = await catchUp(conversationId, llm);
+  if (stopped) return stopped;
+
+  const startedAt = performance.now();
   const turn = await takeTurn(conversationId);
   if (turn === "busy" || turn === "with_team") return { status: turn };
 
   await new Promise((done) => setTimeout(done, waitMs));
   const situation = await loadSituation(conversationId);
-  if (!situation || situation.unanswered.length === 0) {
+  if (!situation || situation.newMessages.length === 0) {
     await endTurn(db, turn);
     return { status: "nothing_to_answer" };
   }
 
-  // The team may have taken the chat over during the wait.
-  const decisionId = await db.transaction(async (tx) => {
-    if (!(await holdTurn(tx, turn))) return null;
-    const [decision] = await tx
-      .insert(decisions)
-      .values({ conversationId, outcome: "working" })
-      .returning({ id: decisions.id });
-    return decision.id;
-  });
-  if (decisionId === null) return { status: "busy" };
-  const limitedLlm = withinReplyLimits(llm, {
+  const decisionLog = await startDecision(turn, llm, {
     startedAt,
-    mayGoOn: () => hasTurn(turn),
-    log: (call) => logCall(decisionId, call),
+    isRecording: false,
   });
-  const log = (
-    tx: Transaction,
-    values: Partial<typeof decisions.$inferInsert>
-  ) => tx.update(decisions).set(values).where(eq(decisions.id, decisionId));
+  if (!decisionLog) return { status: "busy" };
+  const { id: decisionId, log, llm: limitedLlm } = decisionLog;
   const say = (
     tx: Transaction,
     text: string,
@@ -99,7 +91,7 @@ export async function replyTo(
       .where(
         inArray(
           messages.id,
-          situation.unanswered.map((message) => message.id)
+          situation.newMessages.map((message) => message.id)
         )
       );
 
@@ -111,6 +103,7 @@ export async function replyTo(
         // Sending it again wouldn't help, so this counts as an answer.
         await log(tx, { outcome: "replied", error: reason });
         await say(tx, DECLINED);
+        await markRead(tx, situation.newMessages, decisionId);
         await markAnswered(tx);
         const more = await hasUnanswered(tx, conversationId);
         return { status: "replied", more };
@@ -173,7 +166,8 @@ export async function replyTo(
   const saved = await db.transaction(async (tx) => {
     if (!(await holdTurn(tx, turn)))
       return { result: { status: "busy" } as const };
-    const done = await save(tx, situation, decision);
+    const saved = await save(tx, situation, decision, decisionId);
+    const done = { ...saved, ...nextQuestion(saved, situation, decision) };
     await log(tx, { understood, done });
     // The draft was written before our code acted, so it can't state a result.
     // Only its answers still hold. A blank draft is written by the second call.
@@ -207,6 +201,35 @@ export async function replyTo(
   );
 }
 
+/**
+ * After this long, no further reading starts: with a reply after it, the whole
+ * request has to end within the 60 seconds the server gives it.
+ */
+const CATCH_UP_MS = 10_000;
+
+/**
+ * Reads what the team answered while no page with a key was open, so the reply
+ * knows it. If that fails the bot still replies, because someone is waiting: it
+ * may only ask for something they told the team. Returns why it can't go on.
+ */
+async function catchUp(
+  conversationId: number,
+  llm: Llm
+): Promise<ReplyResult | null> {
+  const startedAt = performance.now();
+  while (
+    performance.now() - startedAt < CATCH_UP_MS &&
+    (await hasToCatchUp(conversationId))
+  ) {
+    const read = await record(conversationId, llm);
+    if (read.status === "busy") return read;
+    if (read.status === "failed") {
+      return isAboutTheKey(read.reason) ? read : null;
+    }
+  }
+  return null;
+}
+
 /** The only message a failed decision writes is the sorry one. */
 async function justSaidSorry(tx: Transaction, conversationId: number) {
   const [last] = await tx
@@ -217,27 +240,4 @@ async function justSaidSorry(tx: Transaction, conversationId: number) {
     .orderBy(desc(messages.position))
     .limit(1);
   return last?.outcome === "failed";
-}
-
-/** Saves a call on its own, so its cost is kept even if the reply isn't. */
-async function logCall(decisionId: number, call: LlmCall) {
-  try {
-    await getDb()
-      .insert(llmCalls)
-      .values({ ...call, decisionId });
-  } catch {
-    // The database's error repeats the prompt, which holds personal details.
-    const { purpose, attempt, model, outcome } = call;
-    const { inputTokens, outputTokens, costUsd } = call;
-    console.error("An LLM call couldn't be saved", {
-      decisionId,
-      purpose,
-      attempt,
-      model,
-      inputTokens,
-      outputTokens,
-      costUsd,
-      outcome,
-    });
-  }
 }

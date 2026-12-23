@@ -92,6 +92,13 @@
       "when": 1798026600539,
       "tag": "0012_team_takeover",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798028941858,
+      "tag": "0013_read_along",
+      "breakpoints": true
     }
   ]
 }

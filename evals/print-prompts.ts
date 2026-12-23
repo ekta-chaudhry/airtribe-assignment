@@ -48,6 +48,7 @@ function situation(
     text,
     choices: choices ?? null,
     decisionId: null,
+    readBy: null,
     createdAt: new Date(),
   }));
   return {
@@ -64,7 +65,8 @@ function situation(
     leads: [],
     tickets: [],
     history,
-    unanswered: history.slice(-1),
+    mode: "reply" as const,
+    newMessages: history.slice(-1),
     isFirstReply: history.length === 1,
     ...known,
     person: {
