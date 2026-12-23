@@ -8,11 +8,16 @@ const SHORTEST_CALL_MS = 2_000;
 
 /**
  * Keeps one reply within its limits, however many steps it has: 3 calls, one
- * of them a retry, and 25 seconds. Every call is logged as soon as it ends.
+ * of them a retry, and 25 seconds. Every call is logged as soon as it ends. No
+ * further call starts once the reply can't be sent any more.
  */
 export function withinReplyLimits(
   llm: Llm,
-  reply: { startedAt: number; log: (call: LlmCall) => Promise<void> }
+  reply: {
+    startedAt: number;
+    mayGoOn: () => Promise<boolean>;
+    log: (call: LlmCall) => Promise<void>;
+  }
 ): AskLlm {
   let calls = 0;
   let retryLeft = true;
@@ -23,6 +28,7 @@ export function withinReplyLimits(
       for (let attempt = 1; ; attempt++) {
         const timeLeft = reply.startedAt + REPLY_LIMIT_MS - performance.now();
         if (calls >= MAX_CALLS || timeLeft < SHORTEST_CALL_MS) break;
+        if (calls > 0 && !(await reply.mayGoOn())) break;
         calls++;
         const result = await llm.fillIn({
           ...request,

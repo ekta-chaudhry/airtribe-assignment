@@ -85,6 +85,13 @@
       "when": 1797500273407,
       "tag": "0011_ticket_closed",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798026600539,
+      "tag": "0012_team_takeover",
+      "breakpoints": true
     }
   ]
 }

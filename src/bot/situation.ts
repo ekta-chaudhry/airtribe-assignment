@@ -47,6 +47,13 @@ export async function loadSituation(conversationId: number) {
             and answer.position > nudge.position
           )
         )`,
+          /** In the whole chat: the team may have written a lot since. */
+          hasReplied: sql<boolean>`exists (
+          select 1 from ${messages} as reply
+          where reply.conversation_id = ${conversations.id}
+          and reply.sender = 'bot'
+          and reply.text not in (${SORRY}, ${OLD_SORRY}, ${DECLINED})
+        )`,
         })
         .from(conversations)
         .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -98,6 +105,7 @@ export async function loadSituation(conversationId: number) {
         .limit(HISTORY_LIMIT),
     ]);
   if (!found) return null;
+  const { hasReplied, ...chat } = found;
   // After a lost reply, some messages are on a ticket but still unanswered.
   // They get their reply first, and what came later gets the next one.
   const onTicket = unanswered.filter(({ id }) =>
@@ -107,16 +115,13 @@ export async function loadSituation(conversationId: number) {
   return {
     conversationId,
     now: new Date(),
-    ...found,
+    ...chat,
     programs: allPrograms,
     leads: theirLeads,
     tickets: theirTickets,
     history: [...answered.reverse(), ...toAnswer].slice(-HISTORY_LIMIT),
     unanswered: toAnswer,
-    isFirstReply: !answered.some(
-      ({ sender, text }) =>
-        sender === "bot" && ![SORRY, OLD_SORRY, DECLINED].includes(text)
-    ),
+    isFirstReply: !hasReplied,
   };
 }
 

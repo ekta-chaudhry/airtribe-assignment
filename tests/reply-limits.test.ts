@@ -48,6 +48,7 @@ function limited(llm: Llm) {
     logged,
     llm: withinReplyLimits(llm, {
       startedAt: performance.now(),
+      mayGoOn: async () => true,
       log: async (call) => void logged.push(call),
     }),
   };

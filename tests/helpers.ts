@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { sql, type AnyColumn } from "drizzle-orm";
 import * as bot from "@/bot";
 import { getDb } from "@/db";
 import { saveMessage, startConversation } from "@/db/conversations";
-import { conversations, programs } from "@/db/schema";
+import { conversations, messages, programs } from "@/db/schema";
+import { postTeamMessage } from "@/db/takeover";
 import type { Llm, LlmFailure, LlmRequest } from "@/llm";
 import type { Understanding } from "@/bot/understand";
 
@@ -139,6 +141,22 @@ export async function say(conversationId: number, text: string) {
   const id = randomUUID();
   await saveMessage({ id, conversationId, text });
   return id;
+}
+
+/** Sends a message as the team. Returns what came of it. */
+export const teamSays = (conversationId: number, text: string) =>
+  postTeamMessage({ id: randomUUID(), conversationId, text });
+
+/** Moves everything in the chats back in time, as if these minutes had passed. */
+export async function letMinutesPass(minutes: number) {
+  const earlier = (column: AnyColumn) =>
+    sql`${column} - make_interval(secs => ${minutes * 60})`;
+  await getDb()
+    .update(messages)
+    .set({ createdAt: earlier(messages.createdAt) });
+  await getDb()
+    .update(conversations)
+    .set({ takenOverAt: earlier(conversations.takenOverAt) });
 }
 
 /** An LLM during whose call something else happens. */

@@ -101,6 +101,11 @@ export const conversations = pgTable(
     busyOwner: uuid("busy_owner"),
     /** When the team last nudged them in this chat. Empty if never. */
     nudgedAt: timestamp("nudged_at", { withTimezone: true }),
+    /**
+     * When the team took this chat over. Empty while the bot has it. It can
+     * outlast the takeover: takeover.ts knows if the time to answer ran out.
+     */
+    takenOverAt: timestamp("taken_over_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -116,7 +121,7 @@ export const conversations = pgTable(
   ]
 );
 
-/** One row for each time the bot tried to reply. */
+/** One row for each time the bot tried to reply, or the team wrote. */
 export const decisions = pgTable(
   "decisions",
   {
@@ -154,7 +159,8 @@ export const messages = pgTable(
     conversationId: bigint("conversation_id", { mode: "number" })
       .notNull()
       .references(() => conversations.id),
-    sender: text().$type<"contact" | "bot">().notNull(),
+    /** "team" is a person on the team who took the chat over. */
+    sender: text().$type<"contact" | "bot" | "team">().notNull(),
     text: text().notNull(),
     /** Answers to the bot's question that a screen can offer. Typing works too. */
     choices: jsonb().$type<string[]>(),
@@ -170,7 +176,10 @@ export const messages = pgTable(
       table.position
     ),
     index("messages_decision_id_idx").on(table.decisionId),
-    check("messages_sender", sql`${table.sender} in ('contact', 'bot')`),
+    check(
+      "messages_sender",
+      sql`${table.sender} in ('contact', 'bot', 'team')`
+    ),
   ]
 );
 

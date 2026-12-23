@@ -2,6 +2,7 @@ import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
 import { conversations, messages } from "@/db/schema";
+import { lockChat } from "@/db/takeover";
 
 /** Must be longer than the 25 seconds a reply may take, so only a crashed one runs out. */
 const BUSY_SECONDS = 40;
@@ -15,28 +16,36 @@ type Db = ReturnType<typeof getDb> | Transaction;
 export type Turn = { conversationId: number; owner: string };
 
 /**
- * Sets the busy mark, or returns null if another reply has it. One statement
- * checks and sets it, so two requests at once can't both succeed.
+ * Sets the busy mark, unless another reply has it or the team has the chat. The
+ * chat is locked meanwhile, so two requests at once can't both succeed.
  */
-export async function takeTurn(conversationId: number): Promise<Turn | null> {
+export async function takeTurn(
+  conversationId: number
+): Promise<Turn | "busy" | "with_team"> {
   const owner = randomUUID();
-  const taken = await getDb()
-    .update(conversations)
-    .set({
-      busyUntil: sql`now() + make_interval(secs => ${BUSY_SECONDS})`,
-      busyOwner: owner,
-    })
-    .where(
-      and(
-        eq(conversations.id, conversationId),
-        or(
-          isNull(conversations.busyUntil),
-          lt(conversations.busyUntil, sql`now()`)
+  return getDb().transaction(async (tx) => {
+    const chat = await lockChat(tx, conversationId);
+    if (chat?.withTeam) return "with_team";
+    const taken = await tx
+      .update(conversations)
+      .set({
+        busyUntil: sql`now() + make_interval(secs => ${BUSY_SECONDS})`,
+        busyOwner: owner,
+        // The team's time to answer ran out, if it ever had the chat.
+        takenOverAt: null,
+      })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          or(
+            isNull(conversations.busyUntil),
+            lt(conversations.busyUntil, sql`now()`)
+          )
         )
       )
-    )
-    .returning({ id: conversations.id });
-  return taken.length > 0 ? { conversationId, owner } : null;
+      .returning({ id: conversations.id });
+    return taken.length > 0 ? { conversationId, owner } : "busy";
+  });
 }
 
 const stillMine = (turn: Turn) =>
@@ -59,9 +68,18 @@ export async function holdTurn(tx: Transaction, turn: Turn) {
   return held.length > 0;
 }
 
+/** Whether it is still this reply's turn, without keeping it so. */
+export async function hasTurn(turn: Turn) {
+  const found = await getDb()
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(stillMine(turn));
+  return found.length > 0;
+}
+
 /**
- * Removes the busy mark. Returns false if it ran out or another reply took
- * over: then the caller may not save anything.
+ * Removes the busy mark. Returns false if it ran out, or another reply or
+ * the team took over: then the caller may not save anything.
  */
 export async function endTurn(db: Db, turn: Turn) {
   const ended = await db

@@ -16,6 +16,7 @@ import {
   ticketMessages,
   tickets,
 } from "./schema";
+import { endLateTakeover } from "./takeover";
 
 type Db = ReturnType<typeof getDb>;
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -134,6 +135,7 @@ export async function saveMessage(message: {
   const sample = await isSampleChat(message.conversationId);
   if (sample === null) return "not_found";
   if (sample) return "sample";
+  await endLateTakeover(message.conversationId);
   await db
     .insert(messages)
     .values({ ...message, sender: "contact" })

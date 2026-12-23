@@ -15,6 +15,7 @@ import { changesTheReply, save, type Done } from "./save";
 import { DECLINED, loadSituation, SORRY } from "./situation";
 import {
   endTurn,
+  hasTurn,
   hasUnanswered,
   holdTurn,
   takeTurn,
@@ -30,8 +31,10 @@ export type ReplyResult =
   /** `more` means messages are still unanswered, so ask again. */
   | { status: "replied"; more: boolean }
   | { status: "nothing_to_answer" }
-  /** Another reply is being made, or took over from this one. */
+  /** Another reply is being made, or this one lost its turn. */
   | { status: "busy" }
+  /** Someone on the team took the chat over, so the bot stays quiet. */
+  | { status: "with_team" }
   | { status: "failed"; reason: Exclude<LlmFailure, "declined"> };
 
 /** Makes one reply to what is unanswered in a conversation. */
@@ -46,7 +49,7 @@ export async function replyTo(
     return { status: "nothing_to_answer" };
   }
   const turn = await takeTurn(conversationId);
-  if (!turn) return { status: "busy" };
+  if (turn === "busy" || turn === "with_team") return { status: turn };
 
   await new Promise((done) => setTimeout(done, waitMs));
   const situation = await loadSituation(conversationId);
@@ -55,12 +58,19 @@ export async function replyTo(
     return { status: "nothing_to_answer" };
   }
 
-  const [{ decisionId }] = await db
-    .insert(decisions)
-    .values({ conversationId, outcome: "working" })
-    .returning({ decisionId: decisions.id });
+  // The team may have taken the chat over during the wait.
+  const decisionId = await db.transaction(async (tx) => {
+    if (!(await holdTurn(tx, turn))) return null;
+    const [decision] = await tx
+      .insert(decisions)
+      .values({ conversationId, outcome: "working" })
+      .returning({ id: decisions.id });
+    return decision.id;
+  });
+  if (decisionId === null) return { status: "busy" };
   const limitedLlm = withinReplyLimits(llm, {
     startedAt,
+    mayGoOn: () => hasTurn(turn),
     log: (call) => logCall(decisionId, call),
   });
   const log = (
