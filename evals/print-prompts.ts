@@ -69,6 +69,7 @@ function situation(
     history,
     mode: "reply" as const,
     newMessages: history.slice(-1),
+    saidSince: [],
     isFirstReply: history.length === 1,
     ...known,
     person: {

@@ -4,7 +4,7 @@ Agreed on a clickable mockup with recorded chats (#7), built in #8. None of the 
 
 ## One idea
 
-The chat is the product. Beside it, the app shows what the team gets and how each reply was made, so a reviewer can check the bot without asking. Colour is used for one thing only: what the bot did.
+The chat is the product. Beside it, the app shows what the team gets and how each reply was made, so a reviewer can check the bot without asking. Colour is used for one thing only: what the bot did, or what reading along saved.
 
 ## Screens
 
@@ -20,7 +20,7 @@ Choosing a bot message shows how that reply was made.
 
 The sample chat is read-only, so everyone sees the same example. In place of the message box it says "This is a finished example. Start your own chat to try the bot.", with a "Start your own chat" button. It looks the same with or without a key.
 
-**Taking over a chat** (ADR 0007). Take over turns into Hand back, and a grey bar under the name says "The team has this chat. The bot stays quiet.", then "They are waiting. The bot takes the chat back in 9:41." or "Nobody is waiting for an answer." The bar is grey because plum is only for what the bot did.
+**Taking over a chat** (ADR 0007). Take over turns into Hand back, and a grey bar under the name says "The team has this chat. The bot stays quiet.", then "They are waiting. The bot takes the chat back in 9:41." or "Nobody is waiting for an answer." The bar is grey because taking over is something the team did.
 
 - One page can write for both sides, so "Write as" above the message box switches between The team and the person. It starts on The team, for whoever takes the chat over or opens one the team has. The switch is there only while the team has the chat, and neither side needs a key then.
 - Team messages look like the bot's, as both are our side of the chat, with "The team" above the first of a run. How this reply was made says the team answered, with no LLM call.
@@ -94,7 +94,7 @@ A button that can't be used yet stays focusable and says why: "Write a message f
 | ---------------- | ---------------------- | -------------------------------------------------- | ----------------------------- |
 | Ink              | `#1b1c1f`              | Text, main buttons, visitor's bubbles, group icons | 17.0                          |
 | Grey text        | `#5f6268`              | Labels, second lines                               | 6.1 on white, 5.4 on a bubble |
-| Plum on its tint | `#6a2c58` on `#f4ebf1` | Only what the bot did                              | 8.5                           |
+| Plum on its tint | `#6a2c58` on `#f4ebf1` | What the bot did or saved                          | 8.5                           |
 | Red              | `#9c2f1c`              | Errors, "Asked not to be called"                   | 7.4                           |
 | Bubble           | `#f1f1ed`              | Bot's messages                                     |                               |
 | Line             | `#e6e6e3`              | Dividers and boxes                                 |                               |

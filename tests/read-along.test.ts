@@ -510,3 +510,86 @@ describe("after a handback", () => {
     expect(saved?.messages[0].readBy).toBe(saved!.decisions[0].id);
   });
 });
+
+describe("messages that are read late", () => {
+  /** The team answers it, hands back, and the reading before the reply fails. */
+  async function readLater(
+    early: string,
+    late: string,
+    lateFacts: Exclude<Parameters<typeof fakeLlm>[0], string>
+  ) {
+    const chat = await chatWithTeam(early);
+    await teamSays(chat, "Thanks!");
+    await handBack(chat);
+    await say(chat, late);
+    const { llm } = fakeLlm(
+      "timeout",
+      "timeout",
+      { reply: "Ok.", ...lateFacts },
+      { reply: "Ok." }
+    );
+    await replyTo(chat, llm);
+    return chat;
+  }
+  const early = {
+    needs: ["interested_in_program" as const],
+    wantsProgram: "Data Analytics",
+    programs: ["Data Analytics"],
+    details: { name: "Asha Verma", email: "old@example.com" },
+  };
+
+  it("never undo what the person said since", async () => {
+    const chat = await readLater(
+      "I'm Asha Verma, old@example.com, call me about data analytics",
+      "don't call me any more. my email is new@example.com",
+      { optsOut: true, details: { email: "new@example.com" } }
+    );
+    await record(chat, fakeLlm(early).llm);
+    expect(await readConversation(chat)).toMatchObject({
+      name: "Asha Verma",
+      email: "new@example.com",
+      wantsProgram: null,
+      optedOutAt: expect.any(Date),
+      toReadId: null,
+    });
+  });
+
+  it("still count if they said nothing about it since", async () => {
+    const chat = await readLater("stop messaging me", "is it live?", {
+      needs: ["program_question"],
+    });
+    await record(chat, fakeLlm({ optsOut: true }).llm);
+    expect((await readConversation(chat))?.optedOutAt).not.toBeNull();
+  });
+});
+
+it("remembers what they enrolled with, also if the problem was vague at first", async () => {
+  const chat = await chatWithTeam("not working, I enrolled with paid@x.com");
+  const first = fakeLlm({
+    ...vague,
+    enrolledWith: "paid@x.com",
+    details: { email: "paid@x.com" },
+  });
+  await record(chat, first.llm);
+  expect((await readConversation(chat))?.email).toBeNull();
+  expect(first.requests[0].messages[0].content).toContain(
+    "fill in enrolledWith too"
+  );
+});
+
+it("lets the bot answer an older message together with the one on a ticket", async () => {
+  const chat = await chatWithTeam("it's not working");
+  await record(chat, fakeLlm(vague).llm);
+  await say(chat, "I can't log in, error 403");
+  await record(chat, fakeLlm(cantLogIn).llm);
+  await handBack(chat);
+  const { llm, requests } = fakeLlm(
+    { ...cantLogIn, reply: "Sorry about that." },
+    { reply: "I've created ticket T-1001." }
+  );
+  expect(await replyTo(chat, llm)).toEqual({ status: "replied", more: false });
+  expect(requests[0].messages.map(({ content }) => content)).toContain(
+    "it's not working"
+  );
+  expect((await readConversation(chat))?.tickets).toHaveLength(1);
+});

@@ -24,10 +24,8 @@ export type Understanding = Facts & {
  */
 export function understand(llm: AskLlm, situation: Situation) {
   // In this order, so the facts about programs stay together.
-  const { needs, issues, enrolledWith, programs, ...otherFacts } = factFields(
-    situation,
-    "bot"
-  );
+  const { needs, issues, enrolledWith, programs, ...otherFacts } =
+    factFields(situation);
   const form = z.object({
     needs,
     issues,

@@ -10,6 +10,7 @@ import { startDecision } from "./decision-log";
 import { record } from "./record";
 import {
   changesTheReply,
+  lastProgramAfter,
   markRead,
   nextQuestion,
   save,
@@ -154,7 +155,7 @@ export async function replyTo(
               : []),
           ]),
         ],
-        lastProgramId: decision.lastProgramId,
+        lastProgramId: lastProgramAfter(situation, decision),
         vagueIssue: decision.vagueIssue,
       })
       .where(eq(conversations.id, conversationId));

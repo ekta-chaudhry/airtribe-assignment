@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { contacts, conversations, leads, messages } from "@/db/schema";
 import { formatPhone, phoneToCall } from "@/phone";
 import { createLead, type Missing } from "./create-lead";
@@ -164,6 +164,13 @@ export async function save(
   await markRead(tx, newMessages, decisionId);
   return done;
 }
+
+/** Unless a nudge sent during the LLM call was about another program. */
+export const lastProgramAfter = (
+  { lastProgramId: before }: Situation,
+  { lastProgramId: after }: Decision
+) =>
+  sql`case when ${conversations.lastProgramId} is not distinct from ${before}::bigint then ${after}::bigint else ${conversations.lastProgramId} end`;
 
 /** Notes which decision's LLM read these messages. The first one stays. */
 export const markRead = (

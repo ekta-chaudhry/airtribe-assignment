@@ -37,7 +37,7 @@ export type Issue = {
   ticket: string;
   category: Category;
   summary: string;
-  /** Without this, our code asks about it once. */
+  /** Without this, the bot asks about it once, and reading along makes no ticket. */
   saysWhatIsBroken: boolean;
 };
 
@@ -73,9 +73,9 @@ export type Facts = {
  * and offers. Once someone on the team wrote too, and for whoever reads along,
  * it is about everyone's on our side.
  */
-export function factFields(situation: Situation, reader: "bot" | "read_along") {
+export function factFields(situation: Situation) {
   const isBotAlone =
-    reader === "bot" &&
+    situation.mode === "reply" &&
     !situation.history.some(({ sender }) => sender === "team");
   const [our, us] = isBotAlone ? ["your", "you"] : ["our", "us"];
   const programNames = situation.programs.map((program) => program.name);
@@ -123,7 +123,7 @@ export function factFields(situation: Situation, reader: "bot" | "read_along") {
     programs: z
       .array(z.enum(programNames))
       .describe(
-        `The programs that their new messages name or ask about, or say yes to joining${reader === "bot" ? ", and one that you suggest to them now" : ""}. Empty if none, or if they only ask which programs there are.`
+        `The programs that their new messages name or ask about, or say yes to joining${situation.mode === "reply" ? ", and one that you suggest to them now" : ""}. Empty if none, or if they only ask which programs there are.`
       ),
     wantsProgram: z
       .enum(programNames)

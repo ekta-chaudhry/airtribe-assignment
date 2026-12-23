@@ -6,7 +6,7 @@ import type { Llm, LlmFailure } from "@/llm";
 import { decide } from "./decide";
 import { startDecision } from "./decision-log";
 import { readAlong } from "./read-along";
-import { ASKS_NOTHING, markRead, save } from "./save";
+import { ASKS_NOTHING, lastProgramAfter, markRead, save } from "./save";
 import { loadSituation } from "./situation";
 import { endTurn, holdTurn, takeTurnToRead } from "./turn";
 
@@ -78,7 +78,7 @@ export async function record(
       await tx
         .update(conversations)
         .set({
-          lastProgramId: decision.lastProgramId,
+          lastProgramId: lastProgramAfter(situation, decision),
           // They told the team no, so the bot doesn't offer a call again.
           ...(decision.endsCallOffers &&
             !asked.includes("no_more_call_offers") && {

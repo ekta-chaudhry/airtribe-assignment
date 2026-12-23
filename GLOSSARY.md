@@ -69,12 +69,12 @@ Someone on the team giving the conversation back to the bot, which then answers 
 _Avoid_: Release, resume
 
 **Team message**:
-A message someone on the team writes during a takeover, sent as written.
+A message someone on the team writes in a conversation, sent as written: a nudge, or anything they say during a takeover.
 _Avoid_: Admin message, agent reply
 
 **Read-along**:
 The LLM reading what a person tells the team, so that their details, leads, tickets and wishes are saved. It sends the person nothing.
-_Avoid_: Recording (a kind of ticket), background worker, monitoring
+_Avoid_: Recording (on screen that is a kind of ticket), background worker, monitoring
 
 **Decision log**:
 The record of what the LLM understood from a message, what was saved or sent, and what that cost.

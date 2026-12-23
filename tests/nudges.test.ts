@@ -9,12 +9,14 @@ import {
 } from "@/db/conversations";
 import { listAskedAboutProgram, listUnfinished } from "@/db/leads";
 import { nudgeFor, nudgesFor } from "@/db/nudges";
-import { contacts, programs } from "@/db/schema";
+import { contacts, conversations, programs } from "@/db/schema";
 import { record } from "@/bot/record";
 import { handBack, takeOver } from "@/db/takeover";
 import {
   fakeLlm,
   letMinutesPass,
+  meanwhile,
+  nothing,
   replyTo,
   say,
   seedProgram,
@@ -411,6 +413,58 @@ describe("sending a nudge and taking the chat over", () => {
       expect(person?.nudgeDeclinedAt !== null).toBe(text !== "yes");
     }
   );
+
+  it("doesn't take what they wrote before the nudge as an answer to it", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const { conversationId } = await startConversation("98765 43210");
+    await takeOver(conversationId);
+    await say(conversationId, "no thanks, no invoice needed");
+    await teamSays(conversationId, "Sure!");
+    await handBack(conversationId);
+    await send({ contactId, text: "Hi!", takeOver: true });
+    await say(conversationId, "Yes, I'm interested");
+
+    const before = fakeLlm({ noLongerInterested: true });
+    const first = await record(conversationId, before.llm);
+    expect(first).toEqual({ status: "recorded", more: true });
+    expect(before.requests[0].messages[0].content).not.toContain(
+      "Our team wrote to them about"
+    );
+    const person = () =>
+      getDb().query.contacts.findFirst({ where: eq(contacts.id, contactId) });
+    expect((await person())?.nudgeDeclinedAt).toBeNull();
+
+    const after = fakeLlm({ wantsProgram: "Data Analytics" });
+    await record(conversationId, after.llm);
+    expect(after.requests[0].messages[0].content).toContain(
+      "Our team wrote to them about Data Analytics"
+    );
+  });
+
+  it("keeps the program of a nudge sent while an older message is read", async () => {
+    const contactId = await visitorWhoAsked("Data Analytics");
+    const { conversationId } = await startConversation("98765 43210");
+    await takeOver(conversationId);
+    await say(conversationId, "ok");
+    await teamSays(conversationId, "Sure!");
+    await handBack(conversationId);
+    const { id: programId } = (await getDb().query.programs.findFirst({
+      where: eq(programs.name, "Product Management"),
+    }))!;
+    const { llm } = fakeLlm(nothing);
+    await record(
+      conversationId,
+      meanwhile(llm, () =>
+        getDb()
+          .update(conversations)
+          .set({ lastProgramId: programId })
+          .where(eq(conversations.id, conversationId))
+      )
+    );
+    expect(await nudgeFor(contactId)).toMatchObject({
+      program: "Product Management",
+    });
+  });
 
   it("lets the bot introduce itself, if only the team has written so far", async () => {
     const { contactId, conversationId } =

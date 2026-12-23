@@ -82,6 +82,7 @@ export function decideTickets(
 
   const steps: TicketStep[] = [];
   let vagueIssue: VagueIssue | null = null;
+  let isTooVague = false;
   for (const {
     ticket: number,
     category,
@@ -101,7 +102,7 @@ export function decideTickets(
       if (!steps.includes(step)) steps.push(step);
     } else if (!saysWhatIsBroken && readsAlong) {
       // Nobody asks about it here, so it waits until they say more.
-      continue;
+      isTooVague = true;
     } else if (!saysWhatIsBroken && !asked.includes("vague_issue")) {
       vagueIssue ??= { category, summary, messageIds, enrolledWith };
     } else {
@@ -132,11 +133,11 @@ export function decideTickets(
   if (steps.length === 0 && latest && isNew) {
     steps.push(unchanged(latest, messageIds));
   }
-  const hasTicket = steps.length > 0 || vagueIssue !== null;
+  const isForTicket = steps.length > 0 || vagueIssue !== null || isTooVague;
   return {
     tickets: steps,
     vagueIssue,
     enrolledWith,
-    newEnrolledWith: isNew && hasTicket ? claimed : null,
+    newEnrolledWith: isNew && isForTicket ? claimed : null,
   };
 }

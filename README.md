@@ -37,6 +37,7 @@ Built with Next.js, TypeScript, PostgreSQL (Drizzle) and OpenRouter. The demo is
 | --------------------------------- | ------------------------------------------------------------------------ |
 | LLM calls per reply               | 3 at most: `understand`, `write_reply` and one retry shared between them |
 | LLM calls per reading along       | 2 at most: `record` and one retry                                        |
+| Reading along before a reply      | usually 1 reading; none starts after 10 seconds                          |
 | Time per call                     | 10 seconds                                                               |
 | Time per reply                    | 25 seconds, all calls included                                           |
 | Output tokens per call            | 600                                                                      |
@@ -47,9 +48,9 @@ If a call fails twice, nothing is half-saved. The person gets a fixed sentence a
 
 **One chat per person**, like WhatsApp. A known phone number continues its chat, and a nudge is a message in it ([ADR 0006](docs/adr/0006-one-conversation-per-contact.md)).
 
-**The team can take a chat over.** While it has the chat, the server refuses every bot reply, whichever tab asks, and makes no LLM call. A bot reply still being written is dropped. After a handback, or when a message has waited 10 minutes, the bot answers only what the team left unanswered, and it knows which messages a teammate wrote ([ADR 0007](docs/adr/0007-the-team-takes-a-chat-over-and-a-timer-gives-it-back.md)).
+**The team can take a chat over.** While it has the chat, the server refuses every bot reply, whichever tab asks. A bot reply still being written is dropped. After a handback, or when a message has waited 10 minutes, the bot answers only what the team left unanswered, and it knows which messages a teammate wrote ([ADR 0007](docs/adr/0007-the-team-takes-a-chat-over-and-a-timer-gives-it-back.md)).
 
-**The LLM reads along while the team has the chat.** Five seconds after the person's last message, the open page asks the server to read what is new, with the key of whoever has the page open. One call with a short prompt of its own fills in the same facts as in a reply, and the same rules save details, leads, tickets and "stop messaging me". Nothing is sent. What the team answered and nobody read is read after the handback, before the bot replies. **It can misread, and nobody confirms before it is saved**, so the panel shows what it read and what it saved ([ADR 0008](docs/adr/0008-the-llm-reads-along-while-the-team-has-the-chat.md)).
+**The LLM reads along while the team has the chat.** Five seconds after the person's last message, the open page asks the server to read what is new, with the key of whoever has the page open. One call with a short prompt of its own fills in the same facts as in a reply, and the same rules save details, leads, tickets and "stop messaging me". Nothing is sent. What the team answered and nobody read is read after the handback, before the bot replies. When something is read late, what the person said since then wins. **It can misread, and nobody confirms before it is saved**, so the panel shows what it read and what it saved ([ADR 0008](docs/adr/0008-the-llm-reads-along-while-the-team-has-the-chat.md)).
 
 **The decision log** keeps one row per reply or reading (what was understood, what was done, any error) and one row per LLM call: its purpose, attempt, model, tokens, cost, time, and its exact prompt and answer. Retries and failed calls are logged too. The panel beside the chat shows this log.
 
@@ -77,13 +78,13 @@ From the last full eval run:
 - **About $0.0005 per conversation** on average ($0.00048).
 - **About $0.0012 for a full lead conversation** ($0.00116). The spec's target was under $0.003.
 - An `understand` call reads about 4,200 input tokens. Letting the team close tickets added about 115 more, about $0.00001 per message.
-- Taking a chat over costs nothing. After a handback, the notes about what a teammate wrote add about 100 input tokens. Other chats get the same prompt as before.
+- While the team has a chat, each reading along costs one `record` call. After a handback, the notes about what a teammate wrote add about 100 input tokens.
 
 Three things keep it there. Most replies need one call, a second call runs only when something happened, and the history is capped at 20 messages. The hard limits above also cap any single reply at 3 calls of at most 600 output tokens each.
 
 ## Evals
 
-The evals are 62 scripted conversations, run with the real LLM through the same entry function as the app. Each turn has checks on what the bot understood, what it replied and what it saved. Some of the cases: two needs in one message, two different missing recordings, an email corrected after the lead exists, a quick burst of messages, Hinglish, a refused detail, a failed payment from someone who isn't enrolled, an attempt to make the bot break its rules, nudges, closed tickets, and chats the team hands back.
+The evals are 69 scripted conversations, run with the real LLM through the same entry function as the app. Each turn has checks on what the bot understood, what it replied and what it saved. Some of the cases: two needs in one message, two different missing recordings, an email corrected after the lead exists, a quick burst of messages, Hinglish, a refused detail, a failed payment from someone who isn't enrolled, an attempt to make the bot break its rules, nudges, closed tickets, chats the team hands back, and reading along while the team has the chat.
 
 ```bash
 npm run evals -- --limit 0.10                    # every conversation, stop at $0.10

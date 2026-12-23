@@ -7,6 +7,7 @@ import {
   type TicketStep,
   type VagueIssue,
 } from "./decide-tickets";
+import type { Facts } from "./facts";
 import { programsForACall, type Situation } from "./situation";
 import type { Understanding } from "./understand";
 
@@ -83,10 +84,56 @@ const asksForDetails = (person: Contact) =>
 const oneOf = (programs: { id: number }[]) =>
   programs.length === 1 ? programs[0].id : null;
 
-export function decide(
+/** An older log may lack a field that was added since. */
+const gave = (facts: Facts, detail: keyof Facts["details"]) =>
+  (facts.details?.[detail] ?? null) !== null;
+
+/**
+ * What they said later wins, also if these messages are read after those. A wish
+ * to be called or left alone gives way to a later one, whichever it was.
+ */
+function withoutOutdated(
   understood: Understanding,
-  situation: Situation
-): Decision {
+  since: Facts[]
+): Understanding {
+  if (since.length === 0) return understood;
+  const details = { ...understood.details };
+  for (const later of since) {
+    for (const key of Object.keys(details) as (keyof typeof details)[]) {
+      if (gave(later, key) || later.wrongDetail === key) {
+        Object.assign(details, { [key]: null });
+      }
+    }
+  }
+  const saidAWish = since.some(
+    (later) =>
+      later.wantsProgram ||
+      later.callTime ||
+      later.noLongerInterested ||
+      later.optsOut
+  );
+  const namedPrograms = since.some(({ programs }) => programs?.length);
+  const { wrongDetail } = understood;
+  return {
+    ...understood,
+    details,
+    ...(saidAWish && {
+      wantsProgram: null,
+      callTime: null,
+      noLongerInterested: false,
+      optsOut: false,
+      declinesCall: false,
+    }),
+    ...(namedPrograms && { programs: [] }),
+    // They may have given the right one since.
+    wrongDetail: since.some((later) => wrongDetail && gave(later, wrongDetail))
+      ? null
+      : wrongDetail,
+  };
+}
+
+export function decide(written: Understanding, situation: Situation): Decision {
+  const understood = withoutOutdated(written, situation.saidSince);
   const { details, wantsProgram, asksWhichProgram } = understood;
   const { person, programs, now, newMessages } = situation;
   const { newEnrolledWith, ...tickets } = decideTickets(understood, situation);

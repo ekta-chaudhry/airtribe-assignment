@@ -20,5 +20,6 @@ An open page with a key asks for each reading, once the person has been quiet fo
 - A problem that is too vague makes no ticket. The bot would ask about it once; here the team does the asking, and a clear answer makes the ticket.
 - A reading that fails saves nothing and sends no sorry message. The messages stay unread, and the page doesn't try again by itself until the person writes more.
 - If the reading before a reply fails, the bot replies anyway and may ask for something they already told the team. If the key is the problem, it stops.
+- That makes it possible to read an old message after a newer one. Then a detail, a yes or a "stop" from the old one is saved only if the person said nothing about it since.
 - Each reading costs an LLM call, also when there is nothing to save.
 - A nudge is saved as the team's message, and sending one can take the chat over. The answer to it is read even if a teammate replied first.
