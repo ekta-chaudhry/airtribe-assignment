@@ -411,6 +411,32 @@ describe("sending a nudge and taking the chat over", () => {
       expect(person?.nudgeDeclinedAt !== null).toBe(text !== "yes");
     }
   );
+
+  it("lets the bot introduce itself, if only the team has written so far", async () => {
+    const { contactId, conversationId } =
+      await startConversation("98765 43210");
+    await takeOver(conversationId);
+    await say(conversationId, "Tell me about Data Analytics");
+    await teamSays(conversationId, "It runs for 12 weeks.");
+    const read = fakeLlm({
+      needs: ["program_question"],
+      programs: ["Data Analytics"],
+    });
+    await record(conversationId, read.llm);
+    await handBack(conversationId);
+    await sendDefault(contactId);
+
+    await say(conversationId, "Yes, I'm interested");
+    const { llm, requests } = fakeLlm({
+      needs: ["interested_in_program"],
+      wantsProgram: "Data Analytics",
+      reply: "Great!",
+    });
+    await replyTo(conversationId, llm);
+    expect(requests[0].messages[0].content).toContain(
+      "This is your first reply"
+    );
+  });
 });
 
 describe("answering a nudge", () => {

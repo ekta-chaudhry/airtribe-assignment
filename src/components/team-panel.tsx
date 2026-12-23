@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { dayAndMonth } from "@/india-time";
 import { formatPhone } from "@/phone";
 import type { ScreenChat } from "./chat-data";
+import { Button } from "./ui/button";
 import { cn } from "./ui/cn";
+import type { ReadAlongStatus } from "./words";
 
 const NOT_GIVEN = "Not given yet";
 
@@ -57,7 +59,19 @@ export function teamHeadline(chat: ScreenChat) {
 }
 
 /** What the sales or support team gets from this chat. */
-export function TeamPanel({ chat }: { chat: ScreenChat }) {
+export function TeamPanel({
+  chat,
+  readAlong,
+  onAddKey,
+  onReadAgain,
+}: {
+  chat: ScreenChat;
+  /** Whether the LLM reads along with the team. Null when there is no need to. */
+  readAlong: ReadAlongStatus | null;
+  onAddKey: () => void;
+  onReadAgain: () => void;
+}) {
+  const line = useRef<HTMLParagraphElement>(null);
   const { lead, rows } = details(chat);
   // A detail that changes while the page is open is tinted for two seconds:
   // its row is keyed by its value, so it is drawn again and the fade replays.
@@ -74,6 +88,36 @@ export function TeamPanel({ chat }: { chat: ScreenChat }) {
       <h2 id="team-heading" className="text-sm text-grey">
         What the team gets
       </h2>
+      <div
+        className={cn(
+          "text-[15px]",
+          readAlong && "mt-2 mb-4 rounded-card border border-line px-3 py-2",
+          readAlong?.isProblem && "border-red"
+        )}
+      >
+        {/* Always there, so a screen reader hears a problem, but not each reading. */}
+        <p role="status" className="text-red">
+          {readAlong?.isProblem ? readAlong.text : ""}
+        </p>
+        <p ref={line} tabIndex={-1} className="text-grey">
+          {readAlong?.isProblem ? "" : readAlong?.text}
+        </p>
+        {readAlong?.action ? (
+          <Button
+            variant="outline"
+            size="small"
+            className="mt-2 mb-1"
+            onClick={() => {
+              if (readAlong.action === "add_key") return onAddKey();
+              onReadAgain();
+              // The button goes while it reads, so the keyboard needs a place.
+              line.current?.focus();
+            }}
+          >
+            {readAlong.action === "add_key" ? "Add key" : "Try again"}
+          </Button>
+        ) : null}
+      </div>
       {showsLead(chat) ? (
         <>
           <p className="mt-2 text-[22px] leading-tight font-bold">

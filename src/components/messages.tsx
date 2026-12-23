@@ -88,7 +88,8 @@ export function Messages({
     log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [count, replying, openAt, firstIds]);
 
-  const lastDecision = chat.decisions.at(-1);
+  // Reading along sends nothing, so it says nothing about a reply.
+  const lastReply = chat.decisions.findLast(({ isRecording }) => !isRecording);
   const nudgeIds = nudgeDecisionIds(chat);
   const categories = new Map(
     chat.tickets.map(({ number, category }) => [number, category])
@@ -177,8 +178,8 @@ export function Messages({
             // A failure after a sorry message adds no second one, so the newest
             // failed reply's reason goes under the last sorry message.
             const reason = failed
-              ? isLast && lastDecision?.outcome === "failed"
-                ? lastDecision.error
+              ? isLast && lastReply?.outcome === "failed"
+                ? lastReply.error
                 : (decision?.error ?? null)
               : null;
             const number = replyNumber.get(message.id)!;

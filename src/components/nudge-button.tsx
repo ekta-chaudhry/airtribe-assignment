@@ -36,7 +36,8 @@ export function NudgeButton({
   const countId = useId();
   const [text, setText] = useState(nudge.ok ? nudge.text : "");
   const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  /** Which of the two buttons is sending. */
+  const [sending, setSending] = useState<"nudge" | "take_over" | null>(null);
 
   if (!nudge.ok) {
     return (
@@ -57,17 +58,17 @@ export function NudgeButton({
     box.current?.showModal();
   };
   const empty = text.trim() === "";
-  const send = async () => {
+  const send = async (takeOver: boolean) => {
     if (sending || empty) return;
-    setSending(true);
+    setSending(takeOver ? "take_over" : "nudge");
     setError(null);
     const sent = await callApi<{ conversationId: number }>(
       "POST",
       "/api/nudges",
-      { contactId, programId, text }
+      { contactId, programId, text, takeOver }
     );
     if (sent.error !== null) {
-      setSending(false);
+      setSending(null);
       setError(sent.error);
       return;
     }
@@ -99,7 +100,7 @@ export function NudgeButton({
           className="flex flex-col gap-3 p-5"
           onSubmit={(event) => {
             event.preventDefault();
-            void send();
+            void send(false);
           }}
         >
           <h2 id={titleId} className="text-[22px] font-bold">
@@ -110,6 +111,11 @@ export function NudgeButton({
             They can answer “Yes, I&apos;m interested”, “Maybe later” or “No,
             thanks”.
           </p>
+          <p className="text-[15px] text-grey">
+            The bot answers what they write back. To answer it yourself, choose{" "}
+            <b className="font-semibold text-ink">Send and take over</b>: the
+            bot then stays quiet, however long they take.
+          </p>
           <label htmlFor={textId} className="text-[15px] font-semibold">
             Message
           </label>
@@ -118,7 +124,7 @@ export function NudgeButton({
             rows={6}
             maxLength={NUDGE_LIMIT}
             value={text}
-            readOnly={sending}
+            readOnly={sending !== null}
             aria-describedby={countId}
             onChange={(event) => setText(event.target.value)}
             className="w-full resize-y rounded-control border border-control bg-white px-3 py-2 text-base text-ink"
@@ -131,11 +137,11 @@ export function NudgeButton({
               {error}
             </p>
           ) : null}
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              aria-disabled={sending || undefined}
+              aria-disabled={sending !== null || undefined}
               onClick={() => {
                 if (!sending) box.current?.close();
               }}
@@ -143,11 +149,20 @@ export function NudgeButton({
               Cancel
             </Button>
             <ReasonButton
+              type="button"
+              variant="outline"
+              reason={empty ? "Write a message first." : null}
+              aria-disabled={sending !== null || undefined}
+              onClick={() => void send(true)}
+            >
+              {sending === "take_over" ? "Sending…" : "Send and take over"}
+            </ReasonButton>
+            <ReasonButton
               type="submit"
               reason={empty ? "Write a message first." : null}
-              aria-disabled={sending || undefined}
+              aria-disabled={sending !== null || undefined}
             >
-              {sending ? "Sending…" : "Send nudge"}
+              {sending === "nudge" ? "Sending…" : "Send nudge"}
             </ReasonButton>
           </div>
         </form>
