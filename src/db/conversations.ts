@@ -16,7 +16,7 @@ import {
   ticketMessages,
   tickets,
 } from "./schema";
-import { control, endLateTakeover, teamHasIt } from "./takeover";
+import { controlColumns, endLateTakeover, teamHasIt } from "./takeover";
 
 type Db = ReturnType<typeof getDb>;
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -180,7 +180,7 @@ export async function readConversation(id: number) {
           isSample: contacts.isSample,
           enrolledProgram: programs.name,
           cohort: contacts.cohort,
-          ...control,
+          ...controlColumns,
         })
         .from(conversations)
         .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -260,7 +260,7 @@ const versionOf = (
 export async function latestInConversation(id: number) {
   const [found] = await getDb()
     .select({
-      ...control,
+      ...controlColumns,
       messageCount:
         sql<number>`(select count(*) from ${messages} as every where every.conversation_id = ${id})`.mapWith(
           Number
@@ -272,7 +272,6 @@ export async function latestInConversation(id: number) {
   const { messageCount, botTakesOverAt, withTeam, secondsLeft } = found;
   return {
     version: versionOf(messageCount, withTeam, botTakesOverAt),
-    withTeam,
     secondsLeft,
   };
 }

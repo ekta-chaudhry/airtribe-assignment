@@ -98,6 +98,24 @@ describe("taking over while the bot is writing", () => {
     expect(saved?.decisions[0].calls).toHaveLength(1);
   });
 
+  it("says so in the log of that reply, also if a nudge was sent meanwhile", async () => {
+    const chat = await newChat();
+    await say(chat, "hello");
+    const llm = meanwhile(fakeLlm(greeting).llm, async () => {
+      // A nudge has a decision of its own, newer than the reply's.
+      await getDb()
+        .insert(decisions)
+        .values({ conversationId: chat, outcome: "replied", isNudge: true });
+      await takeOver(chat);
+    });
+    await replyTo(chat, llm);
+    const saved = await readConversation(chat);
+    expect(saved?.decisions).toMatchObject([
+      { outcome: "failed", error: "taken_over" },
+      { outcome: "replied", error: null },
+    ]);
+  });
+
   it("starts no second try", async () => {
     const chat = await newChat();
     await say(chat, "hello");
@@ -243,6 +261,17 @@ describe("what the bot knows after a handback", () => {
       { role: "system", content: expect.stringMatching(/new messages start/) },
       { role: "user", content: "great, and is it live?" },
     ]);
+    expect(requests[0].messages[0].content).toMatch(
+      /What that person said is true/
+    );
+  });
+
+  it("says nothing about the team in a chat without them", async () => {
+    const chat = await newChat();
+    await say(chat, "hello");
+    const { llm, requests } = fakeLlm(greeting);
+    await replyTo(chat, llm);
+    expect(requests[0].messages[0].content).not.toMatch(/on our team wrote/);
   });
 
   it("isn't that it introduced itself, if only the team has written", async () => {
@@ -369,6 +398,24 @@ describe("the 10 minutes the team has to answer", () => {
       await tx.update(messages).set({ decisionId: id });
     });
     expect(await asked).toEqual({ status: "with_team" });
+  });
+
+  it("are stopped by such an answer also when the person writes meanwhile", async () => {
+    const chat = await takenOverChat();
+    await letMinutesPass(11);
+    let written: Promise<unknown> | undefined;
+    await getDb().transaction(async (tx) => {
+      await lockChat(tx, chat);
+      written = say(chat, "are you there?");
+      await new Promise((done) => setTimeout(done, 200));
+      const [{ id }] = await tx
+        .insert(decisions)
+        .values({ conversationId: chat, outcome: "replied" })
+        .returning();
+      await tx.update(messages).set({ decisionId: id });
+    });
+    await written;
+    expect((await readConversation(chat))?.withTeam).toBe(true);
   });
 
   it("don't start again by taking over a chat the team already has", async () => {

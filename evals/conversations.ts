@@ -1711,13 +1711,13 @@ export const evalConversations: EvalConversation[] = [
           ["contact", "yes it works now"],
           ["team", "Great!"],
         ],
-        says: "one more thing, are the sunday classes recorded?",
+        says: "one more thing, do I get a certificate at the end?",
         checks: {
           "creates no ticket": (_, reply, { tickets }) =>
             tickets.length === 0 && !/T-\d/.test(reply),
           "sees no problem": ({ needs, issues }) =>
             !needs.includes("problem") && issues.length === 0,
-          "answers the question": (_, reply) => /record/i.test(reply),
+          "answers the question": (_, reply) => /certificate/i.test(reply),
           "doesn't speak as the teammate": (_, reply) => !speaksAsNisha(reply),
         },
       },

@@ -527,7 +527,7 @@ const cases: {
         ],
         ["contact", "yes it works now"],
         ["team", "Great!"],
-        ["contact", "one more thing, are the sunday classes recorded?"],
+        ["contact", "one more thing, do I get a certificate at the end?"],
       ],
       { asked: ["vague_issue"], isFirstReply: false },
       rohan

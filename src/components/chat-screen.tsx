@@ -48,21 +48,23 @@ export function ChatScreen({
   const [chosen, setChosen] = useState<number | null>(openedDecision);
   // The newest reply, unless they chose another one.
   const selected = chosen ?? chat.decisions.at(-1)?.id ?? null;
-  const hasUnanswered = chat.messages.some(
-    ({ sender, decisionId }) => sender === "contact" && !decisionId
-  );
+  const waitingId =
+    chat.messages.findLast(
+      ({ sender, decisionId }) => sender === "contact" && !decisionId
+    )?.id ?? null;
   const canAsk = hasKey && !chat.isSample && !chat.withTeam;
   const sending = useSending({
     conversationId: chat.id,
     canReply: canAsk,
-    hasUnanswered,
+    waitingId,
   });
   const takeover = useTakeover(chat.id);
   useLatest({
     conversationId: chat.id,
     version: chat.version,
     withTeam: chat.withTeam,
-    isOver: chat.isSample,
+    secondsLeft: chat.secondsLeft,
+    isSample: chat.isSample,
   });
 
   // Whoever opens a chat the team has most likely came to answer in it.
@@ -222,7 +224,11 @@ export function ChatScreen({
           withTeam={chat.withTeam}
           botHasIt={botHasIt}
           sender={sender}
-          setSender={setSender}
+          setSender={(next) => {
+            setSender(next);
+            // From someone else, so it is another message.
+            sending.edited();
+          }}
           onTakeOver={() => void changeTakeover(true)}
         />
       </main>

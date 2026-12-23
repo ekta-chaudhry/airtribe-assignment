@@ -10,7 +10,7 @@ import {
   messages,
   programs,
 } from "./schema";
-import { teamHasIt } from "./takeover";
+import { lockChat, teamHasIt } from "./takeover";
 
 type Db = ReturnType<typeof getDb>;
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -73,13 +73,13 @@ export async function nudgesFor(targets: NudgeTarget[]) {
  */
 export async function sendNudge(target: NudgeTarget, text: string) {
   return getDb().transaction(async (tx) => {
-    // Two nudges sent at once wait here for each other, so only one is sent,
-    // and nobody can take the chat over in between.
     const [chat] = await tx
       .select({ id: conversations.id })
       .from(conversations)
-      .where(eq(conversations.contactId, target.contactId))
-      .for("no key update");
+      .where(eq(conversations.contactId, target.contactId));
+    // Two nudges sent at once wait here for each other, so only one is sent,
+    // and nobody can take the chat over in between.
+    if (chat) await lockChat(tx, chat.id);
     const [found] = await check(tx, [target]);
     if (!found?.ok) return found;
     const conversationId = chat.id;

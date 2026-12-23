@@ -406,7 +406,6 @@ describe("taking a chat over", () => {
     };
     // Nobody is waiting yet, so no time runs.
     expect(await change(() => setTakenOver(chat, true))).toEqual({
-      withTeam: true,
       secondsLeft: null,
     });
     const { secondsLeft } = await change(() => sendMessage(chat, "hello"));
@@ -417,7 +416,6 @@ describe("taking a chat over", () => {
     });
     await change(() => sendMessage(chat, "is it live?"));
     expect(await change(() => letMinutesPass(11))).toEqual({
-      withTeam: false,
       secondsLeft: null,
     });
 

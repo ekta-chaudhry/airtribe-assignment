@@ -102,8 +102,8 @@ export const conversations = pgTable(
     /** When the team last nudged them in this chat. Empty if never. */
     nudgedAt: timestamp("nudged_at", { withTimezone: true }),
     /**
-     * When the team took this chat over. Empty while the bot has it. It can
-     * outlast the takeover: takeover.ts knows if the time to answer ran out.
+     * When the team took this chat over. Empty after a handback. It stays for a
+     * while after the time to answer ran out, so ask takeover.ts who has it.
      */
     takenOverAt: timestamp("taken_over_at", { withTimezone: true }),
     createdAt: createdAt(),

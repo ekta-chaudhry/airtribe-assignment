@@ -4,7 +4,8 @@ import { contacts, conversations, decisions, messages } from "./schema";
 
 /**
  * Who has a chat: the bot, or the team after someone took it over (ADR 0007).
- * Every change of that goes through this file, and locks the chat first.
+ * Every change of that locks the chat first. All of them are here, except that a
+ * reply taking its turn also ends a takeover whose time ran out (turn.ts).
  */
 
 type Db = ReturnType<typeof getDb>;
@@ -57,7 +58,7 @@ export async function lockChat(tx: Transaction, conversationId: number) {
 }
 
 /** What a page shows about who has the chat. For a query on conversations. */
-export const control = {
+export const controlColumns = {
   withTeam: teamHasIt,
   /** Until the bot takes the chat back. Empty while nobody is waiting. */
   secondsLeft: sql<
@@ -97,7 +98,8 @@ export async function takeOver(
         vagueIssue: null,
       })
       .where(eq(conversations.id, conversationId));
-    // That reply can't close its own log any more.
+    // That reply can't close its own log any more. It may not be the latest
+    // decision: a nudge has one too.
     await tx
       .update(decisions)
       .set({ outcome: "failed", error: "taken_over" })
@@ -105,9 +107,8 @@ export async function takeOver(
         and(
           eq(
             decisions.id,
-            sql`(select max(id) from decisions where conversation_id = ${conversationId})`
-          ),
-          eq(decisions.outcome, "working")
+            sql`(select max(id) from decisions where conversation_id = ${conversationId} and outcome = 'working')`
+          )
         )
       );
     return "ok";
@@ -135,16 +136,18 @@ export async function handBack(
  * message is saved, because that message would give the team another 10 minutes.
  */
 export async function endLateTakeover(conversationId: number) {
-  await getDb()
-    .update(conversations)
-    .set({ takenOverAt: null })
-    .where(
-      and(
-        eq(conversations.id, conversationId),
-        isNotNull(conversations.takenOverAt),
-        not(teamHasIt)
-      )
-    );
+  const isIt = eq(conversations.id, conversationId);
+  const [late] = await getDb()
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(isIt, isNotNull(conversations.takenOverAt), not(teamHasIt)));
+  if (!late) return;
+  await getDb().transaction(async (tx) => {
+    // An answer sent in time may still have been on its way.
+    const chat = await lockChat(tx, conversationId);
+    if (chat?.withTeam) return;
+    await tx.update(conversations).set({ takenOverAt: null }).where(isIt);
+  });
 }
 
 /**

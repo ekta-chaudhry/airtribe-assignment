@@ -31,12 +31,13 @@ export type Sender = "contact" | "team";
 export function useSending({
   conversationId,
   canReply,
-  hasUnanswered,
+  waitingId,
 }: {
   conversationId: number;
   /** There is a key, and the bot has the chat. */
   canReply: boolean;
-  hasUnanswered: boolean;
+  /** Their latest message without an answer. */
+  waitingId: string | null;
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -103,13 +104,13 @@ export function useSending({
 
   // A message can be left unanswered, for example because the page was closed.
   const answerWhatIsLeft = useEffectEvent(() => void askForReply());
-  const shouldAnswer = canReply && hasUnanswered;
   useEffect(() => {
-    if (!shouldAnswer) return;
+    if (!canReply || !waitingId) return;
     // React runs effects twice in development. The timer makes it ask once.
     const timer = setTimeout(answerWhatIsLeft);
     return () => clearTimeout(timer);
-  }, [shouldAnswer]);
+    // Each new message asks once more, also if an earlier one is still waiting.
+  }, [canReply, waitingId]);
 
   // Another tab may have changed this chat, so coming back shows the latest.
   useEffect(() => {
