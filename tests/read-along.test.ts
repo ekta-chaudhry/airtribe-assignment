@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { record } from "@/bot/record";
 import { readConversation } from "@/db/conversations";
 import { handBack, takeOver } from "@/db/takeover";
+import { dayAndMonth } from "@/india-time";
 import {
   fakeLlm,
   letMinutesPass,
   letTheMarkExpire,
   meanwhile,
   newChat,
+  nothing,
   replyTo,
   say,
   seedProgram,
@@ -161,6 +163,24 @@ describe("reading along while the team has the chat", () => {
       { role: "assistant", content: "I'm nisha@example.com. What's yours?" },
       { role: "user", content: "asha@example.com" },
     ]);
+  });
+
+  it("says when they wrote, if that wasn't today", async () => {
+    const chat = await chatWithTeam("my payment failed yesterday");
+    const late = fakeLlm(nothing);
+    await teamSays(chat, "Let me check");
+    await letMinutesPass(24 * 60);
+    await say(chat, "thanks");
+    await record(chat, late.llm);
+    const [yesterday] = (await readConversation(chat))!.messages;
+    expect(late.requests[0].messages[0].content).toContain(
+      `They wrote some of the new messages on an earlier day, the first on ${dayAndMonth(yesterday.createdAt)}. Count words like "yesterday" from the day they wrote.`
+    );
+
+    await say(chat, "any news?");
+    const soon = fakeLlm(nothing);
+    await record(chat, soon.llm);
+    expect(soon.requests[0].messages[0].content).not.toContain("earlier day");
   });
 
   it("reads the oldest of many messages first, then the rest", async () => {

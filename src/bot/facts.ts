@@ -70,10 +70,14 @@ export type Facts = {
 /**
  * The fields for these facts. Each one says what it means. How to behave is in
  * the instructions, and only there. The bot is asked about its own questions
- * and offers, and whoever reads along about everyone's on our side.
+ * and offers. Once someone on the team wrote too, and for whoever reads along,
+ * it is about everyone's on our side.
  */
 export function factFields(situation: Situation, reader: "bot" | "read_along") {
-  const [our, us] = reader === "bot" ? ["your", "you"] : ["our", "us"];
+  const isBotAlone =
+    reader === "bot" &&
+    !situation.history.some(({ sender }) => sender === "team");
+  const [our, us] = isBotAlone ? ["your", "you"] : ["our", "us"];
   const programNames = situation.programs.map((program) => program.name);
   const numbers = situation.tickets.map(({ id }) => ticketNumber(id));
   const given = (what: string) =>
@@ -218,5 +222,5 @@ export function answersNudge({
 }: Situation) {
   const program = programs.find(({ id }) => id === lastProgramId);
   if (!answeringNudge || !program) return null;
-  return `Our team wrote to them about ${program.name}, and their new messages answer that: a yes means they want to join ${program.name}.`;
+  return `Our team wrote to them about ${program.name}. If their new messages answer that, a yes means they want to join it.`;
 }

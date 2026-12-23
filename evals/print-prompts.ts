@@ -3,12 +3,13 @@ import { programSummaries } from "../src/db/seed-data";
 import type { AskLlm } from "../src/llm";
 import type { Done } from "../src/bot/save";
 import type { Situation } from "../src/bot/situation";
+import { readAlong } from "../src/bot/read-along";
 import { understand } from "../src/bot/understand";
 import { writeReply } from "../src/bot/write-reply";
 
 /**
- * Prints both prompts exactly as the LLM receives them, the form included, for
- * a few different situations. It makes no LLM call:
+ * Prints every prompt exactly as the LLM receives it, the form included, for a
+ * few different situations. It makes no LLM call:
  *
  *   npx tsx evals/print-prompts.ts ["word in a situation's name" ...]
  */
@@ -40,6 +41,7 @@ function situation(
   known: Partial<Omit<Situation, "person">>,
   person: Partial<Situation["person"]> = {}
 ): Situation {
+  const now = new Date("2026-12-16T13:00:00Z");
   const history = chat.map(([sender, text, choices], i) => ({
     id: String(i),
     position: i,
@@ -49,11 +51,11 @@ function situation(
     choices: choices ?? null,
     decisionId: null,
     readBy: null,
-    createdAt: new Date(),
+    createdAt: now,
   }));
   return {
     conversationId: 1,
-    now: new Date("2026-12-16T13:00:00Z"),
+    now,
     programId: null,
     callTime: null,
     lastProgramId: null,
@@ -85,6 +87,22 @@ function situation(
       createdAt: new Date(),
       ...person,
     },
+  };
+}
+
+/** While the team has the chat. The new messages start at the given line. */
+function readingAlong(
+  chat: Line[],
+  newFrom: number,
+  ...known: [Partial<Omit<Situation, "person">>, Partial<Situation["person"]>?]
+): Situation {
+  const all = situation(chat, ...known);
+  return {
+    ...all,
+    mode: "read_along",
+    newMessages: all.history
+      .slice(newFrom)
+      .filter(({ sender }) => sender === "contact"),
   };
 }
 
@@ -374,7 +392,7 @@ const cases: {
     situation: situation(
       [
         [
-          "bot",
+          "team",
           "Hi Karthik, you asked us about Backend Engineering earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
           ["Yes, I'm interested", "Maybe later", "No, thanks"],
         ],
@@ -394,7 +412,7 @@ const cases: {
     situation: situation(
       [
         [
-          "bot",
+          "team",
           "Hi, you asked us about Product Management earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
         ],
         ["contact", "not now. but I paid the fee last week and got no receipt"],
@@ -535,6 +553,109 @@ const cases: {
       rohan
     ),
   },
+  {
+    name: "Reads along: details for a teammate who gave her own email",
+    situation: readingAlong(
+      [
+        ["contact", "is data analytics live?"],
+        [
+          "bot",
+          "Hi! I'm the program assistant. Yes, it's live, on Saturdays and Sundays.",
+        ],
+        [
+          "team",
+          "Hi, this is Nisha from admissions, nisha@example.com. Shall I set up a call? I need your name, email, role and experience.",
+        ],
+        ["contact", "yes pls"],
+        ["contact", "Asha Rao, asha.rao@example.com"],
+        ["team", "Thanks! And your role?"],
+        ["contact", "accountant, 3 years"],
+      ],
+      3,
+      { lastProgramId: dataAnalytics.id }
+    ),
+  },
+  {
+    name: "Reads along: a yes to a nudge",
+    situation: readingAlong(
+      [
+        [
+          "team",
+          "Hi Karthik, you asked us about Backend Engineering earlier. Are you still interested? I can help you get started and set up a call with our team. If not, just say so and we won't message you again.",
+          ["Yes, I'm interested", "Maybe later", "No, thanks"],
+        ],
+        ["contact", "Yes, I'm interested"],
+      ],
+      1,
+      {
+        nudgedAt: new Date(),
+        answeringNudge: true,
+        lastProgramId: backendEngineering.id,
+      },
+      { name: "Karthik Rao", email: "karthik.rao@example.com" }
+    ),
+  },
+  {
+    name: "Reads along: a vague problem becomes clear",
+    situation: readingAlong(
+      [
+        ["contact", "its not working"],
+        ["team", "Hi Rohan, this is Nisha from support. What do you see?"],
+        ["contact", "yesterday's class video stops after 10 minutes"],
+        ["team", "Got it, I'll ask the video team to upload it again."],
+        ["contact", "ok thanks"],
+      ],
+      2,
+      {},
+      rohan
+    ),
+  },
+  {
+    name: "Reads along: says a problem is solved, and has another one",
+    situation: readingAlong(
+      [
+        ["contact", "my payment failed"],
+        ["team", "Hi Rohan, Nisha here. I've fixed it, please check."],
+        ["contact", "yes it went through now. but I can't log in today"],
+      ],
+      2,
+      { tickets: [failedPayment("15 Dec")] },
+      rohan
+    ),
+  },
+  {
+    name: "Reads along: stop messaging me",
+    situation: readingAlong(
+      [
+        ["contact", "is product management online?"],
+        ["team", "Hi, this is Nisha. Yes! Shall I call you today?"],
+        ["contact", "no. stop messaging me please"],
+      ],
+      2,
+      { lastProgramId: productManagement.id }
+    ),
+  },
+  {
+    name: "Handed back, with a ticket made while the team had the chat",
+    situation: situation(
+      [["contact", "my payment failed yesterday"]],
+      { tickets: [failedPayment("15 Dec")], isFirstReply: true },
+      rohan
+    ),
+    then: {
+      answers: null,
+      done: {
+        ...nothingDone,
+        tickets: [
+          {
+            number: "T-1012",
+            status: "created",
+            summary: "Payment failed on 15 Dec.",
+          },
+        ],
+      },
+    },
+  },
 ];
 
 async function main() {
@@ -546,7 +667,8 @@ async function main() {
       wanted.some((word) => name.toLowerCase().includes(word))
   )) {
     console.log(`\n================ ${name}`);
-    await understand(printer, situation);
+    const read = situation.mode === "read_along" ? readAlong : understand;
+    await read(printer, situation);
     if (then)
       await writeReply(printer, situation, then.done, {
         answers: then.answers,

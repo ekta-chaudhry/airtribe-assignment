@@ -20,15 +20,20 @@ type Turn = {
   /** The team closes every open ticket of this chat before they write. */
   teamClosesTickets?: boolean;
   /**
-   * Before they write, the team takes the chat over, both sides write these,
-   * and the team hands the chat back.
+   * Before they write, the team takes the chat over if it doesn't have it yet,
+   * both sides write these, and the team hands the chat back.
    */
   takeover?: ["contact" | "team", string][];
+  /**
+   * The team keeps the chat instead, and the LLM only reads along. The checks
+   * are about that reading, and the person must be sent nothing.
+   */
+  readsAlong?: true;
   /**
    * Several messages are sent quickly, one after the other. None means the bot
    * answers what the team left unanswered.
    */
-  says: string | string[];
+  says?: string | string[];
   /** Each check is a sentence and a test of what was understood, replied or saved. */
   checks: Record<
     string,
@@ -1719,6 +1724,201 @@ export const evalConversations: EvalConversation[] = [
             !needs.includes("problem") && issues.length === 0,
           "answers the question": (_, reply) => /certificate/i.test(reply),
           "doesn't speak as the teammate": (_, reply) => !speaksAsNisha(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Read along: details for a teammate",
+    turns: [
+      {
+        takeover: [
+          ["contact", "hi, is data analytics live?"],
+          [
+            "team",
+            "Hi, this is Nisha from admissions, nisha@example.com. Yes, on Saturdays and Sundays. Shall I set up a call about it?",
+          ],
+        ],
+        readsAlong: true,
+        checks: {
+          "saves nothing about the teammate": (_, __, { person }) =>
+            person.name === null && person.email === null,
+          "doesn't take a question for a wish to join": ({ wantsProgram }) =>
+            wantsProgram === null,
+        },
+      },
+      {
+        takeover: [
+          ["contact", "yes pls"],
+          ["contact", "Asha Rao, asha.rao@example.com"],
+          ["team", "Thanks, Asha! What do you do, and for how long?"],
+          ["contact", "accountant, 3 years"],
+        ],
+        readsAlong: true,
+        checks: {
+          "saves all their details": (_, __, { person }) =>
+            person.name === "Asha Rao" &&
+            person.email === "asha.rao@example.com" &&
+            /accountant/i.test(person.currentRole ?? "") &&
+            person.yearsOfExperience === 3,
+          "makes the lead, for the program the chat was about": (
+            _,
+            __,
+            { leads }
+          ) => leads.length === 1 && leads[0].program === "Data Analytics",
+        },
+      },
+    ],
+  },
+  {
+    name: "Read along: a problem the team answered, solved before the next one",
+    phone: LEARNER,
+    turns: [
+      {
+        takeover: [
+          ["contact", "my payment failed yesterday but the money was deducted"],
+          [
+            "team",
+            "Hi Rohan, this is Nisha from support. I'll check with the bank and write to you here.",
+          ],
+        ],
+        readsAlong: true,
+        checks: {
+          "makes one payment ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Payment",
+        },
+      },
+      {
+        takeover: [
+          ["team", "It should be fine now. Can you check?"],
+          [
+            "contact",
+            "yes it went through, thanks! but now I can't log in, the page stays blank",
+          ],
+        ],
+        readsAlong: true,
+        checks: {
+          "makes a second ticket, about the login": (_, __, { tickets }) =>
+            tickets.length === 2 &&
+            tickets.some(({ category }) => category === "Login"),
+          "notes on the first that it is solved": (_, __, { tickets }) =>
+            tickets.some(
+              ({ category, messages }) =>
+                category === "Payment" && messages.length === 2
+            ),
+        },
+      },
+    ],
+  },
+  {
+    name: "Read along: a vague problem that becomes clear",
+    phone: LEARNER,
+    turns: [
+      {
+        takeover: [["contact", "its not working"]],
+        readsAlong: true,
+        checks: {
+          "makes no ticket yet": (_, __, { tickets }) => tickets.length === 0,
+        },
+      },
+      {
+        takeover: [
+          ["team", "Hi Rohan, this is Nisha from support. What do you see?"],
+          ["contact", "the video of saturday's class stops after 10 minutes"],
+        ],
+        readsAlong: true,
+        checks: {
+          "makes one recording ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Recording",
+        },
+      },
+    ],
+  },
+  {
+    name: "Read along: stop messaging me",
+    phone: VISITOR,
+    turns: [
+      {
+        takeover: [
+          ["contact", "is product management online?"],
+          ["team", "Hi, this is Nisha. Yes! Shall I call you today?"],
+          ["contact", "no. stop messaging me please"],
+        ],
+        readsAlong: true,
+        checks: {
+          "marks that they don't want to be contacted": (_, __, { person }) =>
+            person.optedOutAt !== null,
+          "makes no ticket or lead": (_, __, { tickets, leads }) =>
+            tickets.length === 0 && leads.length === 0,
+        },
+      },
+    ],
+  },
+  {
+    name: "Read along: a yes to a nudge that a teammate answered first",
+    phone: VISITOR,
+    nudgedAbout: "Backend Engineering",
+    turns: [
+      {
+        takeover: [
+          ["contact", "Yes, I'm interested"],
+          ["team", "Great! This is Nisha. I'll call you tomorrow morning."],
+        ],
+        readsAlong: true,
+        checks: {
+          "saves that they want to join": (_, __, { chat }) =>
+            chat.wantsProgram === "Backend Engineering",
+          "marks nothing": (_, __, { person }) => noMarks(person),
+        },
+      },
+    ],
+  },
+  {
+    name: "Handback: doesn't ask again for what the team was told",
+    turns: [
+      {
+        takeover: [
+          [
+            "contact",
+            "I want to join data analytics. I'm Asha Rao, asha.rao@example.com",
+          ],
+          ["team", "Hi Asha, this is Nisha from admissions. Lovely!"],
+        ],
+        says: "ok, can someone call me about it?",
+        checks: {
+          "has their name and email": (_, __, { person }) =>
+            person.name === "Asha Rao" &&
+            person.email === "asha.rao@example.com",
+          "asks only for what is missing": (_, reply) =>
+            /experience|years/i.test(reply) &&
+            !/\b(your|full) name\b|\bemail\b/i.test(reply),
+          "doesn't speak as the teammate": (_, reply) => !speaksAsNisha(reply),
+        },
+      },
+    ],
+  },
+  {
+    name: "Handback: a ticket made while they were waiting",
+    phone: LEARNER,
+    turns: [
+      {
+        takeover: [
+          ["contact", "I paid twice for the course, I want one payment back"],
+        ],
+        readsAlong: true,
+        checks: {
+          "makes one payment ticket": (_, __, { tickets }) =>
+            tickets.length === 1 && tickets[0].category === "Payment",
+        },
+      },
+      {
+        takeover: [],
+        checks: {
+          "tells them the ticket number": (_, reply, { tickets }) =>
+            gives(reply, tickets),
+          "makes no second ticket": (_, __, { tickets }) =>
+            tickets.length === 1,
+          "promises nothing": (_, reply) => !PROMISES.test(reply),
         },
       },
     ],

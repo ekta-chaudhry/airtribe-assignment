@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { count, eq, sql, sum } from "drizzle-orm";
 import { replyTo } from "../src/bot";
+import { record } from "../src/bot/record";
 import { getDb } from "../src/db";
 import {
   readConversation,
@@ -15,7 +16,14 @@ import { listLeads } from "../src/db/leads";
 import { nudgeFor, sendNudge } from "../src/db/nudges";
 import { handBack, postTeamMessage, takeOver } from "../src/db/takeover";
 import { listTickets, setTicketClosed } from "../src/db/tickets";
-import { contacts, conversations, llmCalls, programs } from "../src/db/schema";
+import {
+  contacts,
+  conversations,
+  decisions,
+  llmCalls,
+  messages,
+  programs,
+} from "../src/db/schema";
 import { seed } from "../src/db/seed";
 import { openRouter } from "../src/llm";
 import { nothing } from "../tests/helpers";
@@ -68,20 +76,36 @@ async function main() {
     const { conversationId } = chat;
     if (nudgedAbout) await nudge(chat, nudgedAbout);
 
-    for (const { says, checks, teamClosesTickets, takeover } of turns) {
+    let decisionsBefore = 0;
+    for (const turn of turns) {
+      const { says = [], teamClosesTickets, takeover, readsAlong } = turn;
+      const checks: typeof turn.checks = {
+        ...turn.checks,
+        ...(readsAlong && {
+          "sends them nothing": (_, __, { chat }) =>
+            chat.messages.findLast(({ sender }) => sender === "bot")
+              ?.decisionId !== chat.decisions.at(-1)?.id,
+        }),
+      };
       if ((await spent()).costUsd >= limit) {
         await getDb().$client.end();
         return stop(`Stopped: the $${limit} limit is used up`);
       }
       if (teamClosesTickets) await closeTickets(conversationId);
       if (takeover) await holdTakeover(conversationId, takeover);
+      if (takeover && !readsAlong) await giveBack(conversationId);
       for (const text of [says].flat()) {
         await saveMessage({ id: randomUUID(), conversationId, text });
       }
-      const result = await replyTo(conversationId, llm);
+      const result = readsAlong
+        ? await record(conversationId, llm)
+        : await replyTo(conversationId, llm);
       const saved = await readConversation(conversationId);
       const decision = saved?.decisions.at(-1);
-      const reply = saved?.messages.at(-1)?.text ?? "";
+      const reply = readsAlong ? "" : (saved?.messages.at(-1)?.text ?? "");
+      // Before a reply, what the team answered may have been read first.
+      const made = saved?.decisions.slice(decisionsBefore) ?? [];
+      decisionsBefore = saved?.decisions.length ?? 0;
       const leads = (await listLeads()).filter(
         ({ phone }) => phone === saved?.phone
       );
@@ -92,19 +116,27 @@ async function main() {
       if (says.length) {
         console.log(`Person: ${[says].flat().join("\n        ")}`);
       }
-      if (result.status !== "replied" || !saved || !decision) {
+      const isDone =
+        result.status === "replied" || result.status === "recorded";
+      if (!isDone || !saved || !decision) {
         failed += Object.keys(checks).length;
-        console.log(`FAIL  no reply: ${decision?.calls.at(-1)?.error}`);
+        console.log(
+          `FAIL  ${result.status}: ${decision?.calls.at(-1)?.error ?? "no call"}`
+        );
         continue;
       }
-      console.log(`Bot:    ${reply}`);
+      if (!readsAlong) console.log(`Bot:    ${reply}`);
       const choices = saved.messages.at(-1)?.choices ?? null;
       const person = (await getDb().query.contacts.findFirst({
         where: eq(contacts.phone, saved.phone),
       }))!;
       if (choices) console.log(`        [${choices.join("] [")}]`);
-      console.log(`        ${JSON.stringify(decision.understood)}`);
-      console.log(`        ${JSON.stringify(decision.done)}`);
+      for (const { isRecording, understood, done, calls } of made) {
+        if (calls.length === 0) continue;
+        console.log(isRecording ? "        read along:" : "        reply:");
+        console.log(`        ${JSON.stringify(understood)}`);
+        console.log(`        ${JSON.stringify(done)}`);
+      }
       for (const [check, passes] of Object.entries(checks)) {
         // Nothing was understood if the LLM declined to answer.
         const ok =
@@ -120,7 +152,7 @@ async function main() {
         else failed++;
         console.log(`${ok ? "ok   " : "FAIL "} ${check}`);
       }
-      for (const call of decision.calls) {
+      for (const call of made.flatMap(({ calls }) => calls)) {
         console.log(
           `        ${call.purpose}, ${call.outcome}, ${call.model}, ${call.inputTokens} in, ${call.outputTokens} out, $${call.costUsd}, ${call.durationMs} ms`
         );
@@ -142,7 +174,10 @@ async function main() {
   if (failed > 0) process.exitCode = 1;
 }
 
-/** An earlier question about the program, then the default nudge. */
+/**
+ * An earlier question about the program and its answer, written here to save an
+ * LLM call, then the default nudge.
+ */
 async function nudge(
   { contactId, conversationId }: { contactId: number; conversationId: number },
   program: string
@@ -154,6 +189,28 @@ async function nudge(
     .update(conversations)
     .set({ lastProgramId: found!.id })
     .where(eq(conversations.id, conversationId));
+  const [{ id: decisionId }] = await getDb()
+    .insert(decisions)
+    .values({ conversationId, outcome: "replied" })
+    .returning({ id: decisions.id });
+  const both = { conversationId, decisionId };
+  await getDb()
+    .insert(messages)
+    .values([
+      {
+        ...both,
+        id: randomUUID(),
+        sender: "contact",
+        text: `is ${program} live?`,
+        readBy: decisionId,
+      },
+      {
+        ...both,
+        id: randomUUID(),
+        sender: "bot",
+        text: "Hi! I'm the program assistant. Yes, it's live and online.",
+      },
+    ]);
   const allowed = await nudgeFor(contactId);
   if (!allowed?.ok) throw new Error(`Can't nudge: ${allowed?.reason}`);
   const sent = await sendNudge({ contactId }, allowed.text);
@@ -170,25 +227,31 @@ async function closeTickets(conversationId: number) {
   }
 }
 
-/** The team takes the chat over, both sides write, and the team hands it back. */
+/** The team takes the chat over, unless it has it already, and both sides write. */
 async function holdTakeover(
   conversationId: number,
   lines: NonNullable<EvalConversation["turns"][number]["takeover"]>
 ) {
-  const done = async (what: Promise<string>) => {
-    const result = await what;
-    if (result !== "ok") throw new Error(`Takeover failed: ${result}`);
-  };
-  await done(takeOver(conversationId));
-  console.log("Team:   takes the chat over");
+  if (!(await readConversation(conversationId))?.withTeam) {
+    await done(takeOver(conversationId));
+    console.log("Team:   takes the chat over");
+  }
   for (const [sender, text] of lines) {
     const message = { id: randomUUID(), conversationId, text };
     if (sender === "team") await done(postTeamMessage(message));
     else await saveMessage(message);
     console.log(`${sender === "team" ? "Team:  " : "Person:"} ${text}`);
   }
+}
+
+async function giveBack(conversationId: number) {
   await done(handBack(conversationId));
   console.log("Team:   hands the chat back");
+}
+
+async function done(what: Promise<string>) {
+  const result = await what;
+  if (result !== "ok") throw new Error(`Takeover failed: ${result}`);
 }
 
 /** A timeout may still be billed, so it counts as $0.001: more than a call costs. */

@@ -402,7 +402,7 @@ describe("sending a nudge and taking the chat over", () => {
       await record(conversationId, llm);
 
       expect(requests[0].messages[0].content).toContain(
-        "Our team wrote to them about Data Analytics, and their new messages answer that"
+        "Our team wrote to them about Data Analytics. If their new messages answer that, a yes means they want to join it"
       );
       expect(await readConversation(conversationId)).toMatchObject(expected);
       const person = await getDb().query.contacts.findFirst({
@@ -477,7 +477,7 @@ describe("answering a nudge", () => {
 
     const [system, ...chat] = requests[0].messages;
     expect(system.content).toContain(
-      "Our team wrote to them about Data Analytics, and their new messages answer that"
+      "Our team wrote to them about Data Analytics. If their new messages answer that, a yes means they want to join it"
     );
     expect(chat.slice(-5)).toEqual([
       { role: "system", content: expect.stringMatching(/person on our team/) },
