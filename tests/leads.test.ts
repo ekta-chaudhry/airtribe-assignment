@@ -576,6 +576,8 @@ describe("the time for a call", () => {
       now: new Date(`2026-12-${day}T${time}:00+05:30`),
       toFake: ["Date"],
     });
+  // Without this, the times below would pass one day and be refused.
+  beforeEach(() => void at("11:30"));
   afterEach(() => void vi.useRealTimers());
 
   it.each([
