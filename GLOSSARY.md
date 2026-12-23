@@ -33,7 +33,7 @@ _Avoid_: Batch, class
 ## Chats and results
 
 **Conversation**:
-A contact's one chat with the bot, like a WhatsApp chat. Every visit and every nudge goes into it, so it holds everything they and the bot have said.
+A contact's one chat with us, like a WhatsApp chat. Every visit, nudge and team message goes into it, so it holds everything they, the bot and the team have said.
 _Avoid_: Session, thread
 
 **Context**:
@@ -59,6 +59,18 @@ _Avoid_: Revived, escalated
 **Nudge**:
 A message the team writes to a visitor who asked about a program, about that program, posted in their conversation. Someone on the team sends each one; nothing is sent on a timer.
 _Avoid_: Follow-up, reminder, campaign
+
+**Takeover**:
+The time in which the team has a conversation and the bot sends nothing in it. It ends with a handback, or when a message from the person has waited 10 minutes for the team.
+_Avoid_: Admin mode, escalation, pause
+
+**Handback**:
+Someone on the team giving the conversation back to the bot, which then answers whatever the team left unanswered.
+_Avoid_: Release, resume
+
+**Team message**:
+A message someone on the team writes during a takeover, sent as written.
+_Avoid_: Admin message, agent reply
 
 **Decision log**:
 The record of what the bot understood from a message, what it did, and what that cost.
