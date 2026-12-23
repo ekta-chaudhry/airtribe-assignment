@@ -72,6 +72,10 @@ _Avoid_: Release, resume
 A message someone on the team writes during a takeover, sent as written.
 _Avoid_: Admin message, agent reply
 
+**Read-along**:
+The LLM reading what a person tells the team, so that their details, leads, tickets and wishes are saved. It sends the person nothing.
+_Avoid_: Recording (a kind of ticket), background worker, monitoring
+
 **Decision log**:
-The record of what the bot understood from a message, what it did, and what that cost.
+The record of what the LLM understood from a message, what was saved or sent, and what that cost.
 _Avoid_: Trace, audit log
