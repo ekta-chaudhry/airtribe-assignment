@@ -78,7 +78,7 @@ From the last full eval run:
 - **About $0.0005 per conversation** on average ($0.00048).
 - **About $0.0012 for a full lead conversation** ($0.00116). The spec's target was under $0.003.
 - An `understand` call reads about 4,200 input tokens. Letting the team close tickets added about 115 more, about $0.00001 per message.
-- While the team has a chat, each reading along costs one `record` call. After a handback, the notes about what a teammate wrote add about 100 input tokens.
+- While the team has a chat, each reading along costs one `record` call: about 1,900 input tokens, at most about $0.0003. After a handback, the notes about what a teammate wrote add about 100 input tokens.
 
 Three things keep it there. Most replies need one call, a second call runs only when something happened, and the history is capped at 20 messages. The hard limits above also cap any single reply at 3 calls of at most 600 output tokens each.
 
@@ -99,7 +99,7 @@ npm run evals -- --limit 0.02 "hinglish" "burst"  # only the ones whose names ma
 
 - The last full run, of 56 conversations, passed **252 of 258 checks**.
 - The 3 closed-ticket conversations were added later and run once. One check still fails there.
-- The 3 handback conversations were added last and run once. All 14 checks passed, at $0.00045 per conversation.
+- The 3 handback and 7 reading-along conversations were added last, and run with the 6 nudge ones. 60 of 63 checks passed, at $0.00045 per conversation. After a fix, the 3 conversations that failed and 2 nudge ones close to them were run again, and all 20 of their checks passed. The other 11 were not re-run after that fix.
 
 Checks that still fail:
 
